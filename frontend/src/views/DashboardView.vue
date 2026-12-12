@@ -10,10 +10,14 @@
           <strong>{{ stats.todo }}</strong> 项待办任务
         </p>
       </div>
-      <!-- 标语居中：好看字体 + 稍斜 -->
-      <p class="home__hero-slogan">专注高效 · 从每一场会议开始</p>
-      <!-- IP 形象（使用 robot，避免与工作台鹦鹉重复） -->
-      <img class="home__hero-ip" :src="robotUrl" alt="" aria-hidden="true" />
+      <!-- 标语：两行错落居中，细体艺术字 -->
+      <div class="home__hero-slogan">
+        <span class="home__hero-slogan-line">专注高效</span>
+        <span class="home__hero-slogan-line home__hero-slogan-line--offset">从每一场会议开始</span>
+        <span class="home__hero-slogan-rule" aria-hidden="true" />
+      </div>
+      <!-- 鹦鹉 IP -->
+      <img class="home__hero-ip" :src="parrotUrl" alt="" aria-hidden="true" />
     </section>
 
     <ErrorMessage
@@ -158,7 +162,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import { listMeetings } from '@/api/meetings'
 import { listTasks, updateTask } from '@/api/tasks'
-import robotUrl from '@/assets/ip/assistant-robot.png'
+import parrotUrl from '@/assets/homepage-ip.png'
 import AppButton from '@/components/AppButton.vue'
 import CreateMeetingDialog from '@/components/CreateMeetingDialog.vue'
 import EmptyState from '@/components/EmptyState.vue'
@@ -381,28 +385,51 @@ watch(
   font-weight: 700;
 }
 
-/* 标语：居中浮于 Hero，好看字体 + 稍斜 */
+/* 标语：两行错落居中，细体艺术字 + 渐变横线 */
 .home__hero-slogan {
   position: absolute;
   top: 50%;
   left: 50%;
-  transform: translate(-50%, -50%) skewX(-4deg);
+  transform: translate(-50%, -50%);
   z-index: 1;
-  margin: 0;
-  padding: 0.35rem 1.2rem;
-  color: rgba(255, 255, 255, 0.92);
-  font-family: var(--font-display);
-  font-size: 1.0625rem;
-  font-weight: 600;
-  font-style: italic;
-  letter-spacing: 0.04em;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  pointer-events: none;
+}
+
+.home__hero-slogan-line {
+  color: rgba(255, 255, 255, 0.95);
+  font-family: "STKaiti", "KaiTi", "楷体", "Noto Serif SC", serif;
+  font-size: 1.375rem;
+  font-weight: 300;
+  letter-spacing: 0.18em;
   white-space: nowrap;
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: var(--radius-pill);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
-  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.1);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.15);
+}
+
+/* 第二行向右偏移，上下错落 */
+.home__hero-slogan-line--offset {
+  margin-left: 2.2rem;
+  font-size: 1.0625rem;
+  letter-spacing: 0.12em;
+  opacity: 0.85;
+}
+
+/* 渐变白色横线 */
+.home__hero-slogan-rule {
+  display: block;
+  width: 7rem;
+  height: 2px;
+  margin-top: 0.5rem;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.8) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  border-radius: 1px;
 }
 
 /* IP 形象：右侧浮在 Hero 上 */
@@ -662,13 +689,24 @@ watch(
     display: none;
   }
 
-  /* 小屏下标语缩小并下移，避免与左侧文案重叠 */
+  /* 小屏下标语缩小，避免与左侧文案重叠 */
   .home__hero-slogan {
-    font-size: 0.8125rem;
-    padding: 0.25rem 0.7rem;
     top: auto;
-    bottom: 0.6rem;
-    transform: translate(-50%, 0) skewX(-4deg);
+    bottom: 0.5rem;
+    transform: translate(-50%, 0);
+  }
+
+  .home__hero-slogan-line {
+    font-size: 1rem;
+  }
+
+  .home__hero-slogan-line--offset {
+    font-size: 0.8125rem;
+    margin-left: 1.2rem;
+  }
+
+  .home__hero-slogan-rule {
+    width: 4rem;
   }
 
   .home__meeting {
