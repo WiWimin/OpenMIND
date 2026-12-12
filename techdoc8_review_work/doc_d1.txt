@@ -1,0 +1,11 @@
+# Dimension 1: sections
+source: D:\aaa用户\项目\Ai Web项目\OpenMIND\techdoc8_review_work\SOURCE_DOCX.docx
+syntax: SECTION is OOXML data and API_SECTION is python-docx data.
+section_defaults: columns={"space":"720","num":"1"}, footer_references=[{"r:id":"rId8","type":"default"}], header_references=[{"r:id":"rId7","type":"first"},{"r:id":"rId5","type":"default"},{"r:id":"rId6","type":"even"}], height=16838, margins={"top":"1417","right":"1587","bottom":"1417","left":"1587","header":"720","footer":"720","gutter":"0"}, orientation="portrait", page_size={"w":"11906","h":"16838"}, part="word/document.xml", width=11906
+api_section_defaults: footer_distance=720, header_distance=720, height=16838, margin_bottom=1417, margin_left=1587, margin_right=1587, margin_top=1417, orientation="PORTRAIT (0)", start="NEW_PAGE (2)", width=11906
+omitted: record_type; repeated defaults; raw sectPr XML.
+normalized: geometry is in twips.
+
+[SECTION1]
+
+[API_SECTION1]

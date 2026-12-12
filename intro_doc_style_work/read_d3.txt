@@ -1,0 +1,387 @@
+# Dimension 3: inline run formatting
+source: D:\aaa用户\项目\Ai Web项目\OpenMIND\intro_doc_style_work\SOURCE_DOCX.docx
+syntax: [P<n> ...] starts a paragraph; each <r i=<n> loc=<path> ...> element is one source Run.
+defaults: font="eastAsia", size=12pt
+run_location_base: /w:document/w:body/
+text_policy: full text is emitted without truncation.
+omitted: repeated source_path; font, size, and paragraph style equal to defaults; raw XML; empty runs without text or semantic objects.
+notes: paragraph layout belongs to dimension 3; tabs, breaks, and symbols are preserved; script-specific font declarations equal to the default font are normalized.
+
+[P1 section=1 loc="/word/document.xml/w:body/*[1]" style="35"]
+<r i=1 loc="w:p[1]/w:r">OpenMIND</r>
+
+[P2 section=1 loc="/word/document.xml/w:body/*[2]" style="27"]
+<r i=1 loc="w:p[2]/w:r">AI 会议个人助理 · 作品介绍文档</r>
+
+[P3 section=1 loc="/word/document.xml/w:body/*[3]"]
+<r i=1 loc="w:p[3]/w:r[1]" font_ascii="Times New Roman" font_hAnsi="Times New Roman" font_eastAsia="宋体" b=false color="#000000">参赛赛事：</r><r i=2 loc="w:p[3]/w:r[2]" font_ascii="Times New Roman" font_hAnsi="Times New Roman" font_eastAsia="宋体" b color="#000000">2026 第九届传智杯 AI WEB 网页开发挑战赛</r>
+
+[P4 section=1 loc="/word/document.xml/w:body/*[4]"]
+<r i=1 loc="w:p[4]/w:r[1]" font_ascii="Times New Roman" font_hAnsi="Times New Roman" font_eastAsia="宋体" b=false color="#000000">参赛院校：</r><r i=2 loc="w:p[4]/w:r[2]" font_ascii="Times New Roman" font_hAnsi="Times New Roman" font_eastAsia="宋体" b color="#000000">东莞理工学院 </r>
+
+[P5 section=1 loc="/word/document.xml/w:body/*[5]"]
+<r i=1 loc="w:p[5]/w:r[1]" font_ascii="Times New Roman" font_hAnsi="Times New Roman" font_eastAsia="宋体" b=false color="#000000">参赛者：</r><r i=2 loc="w:p[5]/w:r[2]" font_ascii="Times New Roman" font_hAnsi="Times New Roman" font_eastAsia="宋体" b color="#000000">陈福明</r><r i=3 loc="w:p[5]/w:r[3]" b color="#000000" lang={"w:eastAsia":"zh-CN"}>、</r><r i=4 loc="w:p[5]/w:r[4]" b color="#000000" lang={"w:val":"en-US","w:eastAsia":"zh-CN"}>赵程程、潘丽萍</r>
+
+[P6 section=1 loc="/word/document.xml/w:body/*[6]"]
+<r i=1 loc="w:p[6]/w:r[1]" font_ascii="Times New Roman" font_hAnsi="Times New Roman" font_eastAsia="宋体" b=false color="#000000">完成日期：</r><r i=2 loc="w:p[6]/w:r[2]" font_ascii="Times New Roman" font_hAnsi="Times New Roman" font_eastAsia="宋体" b color="#000000">2026 年 11 月</r>
+
+[P7 section=1 loc="/word/document.xml/w:body/*[7]"]
+<r i=1 loc="w:p[7]/w:r" font_ascii="Times New Roman" font_hAnsi="Times New Roman" font_eastAsia="宋体" b=false color="#000000">Github访问地址：https://github.com/WiWimin/OpenMIND</r>
+
+[P8 section=1 loc="/word/document.xml/w:body/*[8]"]
+<r i=1 loc="w:p[8]/w:r" font_ascii="Times New Roman" font_hAnsi="Times New Roman" font_eastAsia="宋体" b=false color="#000000">公网访问地址：</r>
+
+[P9 section=1 loc="/word/document.xml/w:body/*[9]"]
+<r i=1 loc="w:p[9]/w:r[1]" font_ascii="Times New Roman" font_hAnsi="Times New Roman" font_eastAsia="楷体" b=false color="#595959">实现会议从建会</r><r i=2 loc="w:p[9]/w:r[2]" font_eastAsia="楷体" b=false color="#595959" lang={"w:val":"en-US","w:eastAsia":"zh-CN"}>到</r><r i=3 loc="w:p[9]/w:r[3]" font_ascii="Times New Roman" font_hAnsi="Times New Roman" font_eastAsia="楷体" b=false color="#595959">行动项跟进的全流程闭环</r>
+
+[P11 section=2 loc="/word/document.xml/w:body/*[11]"]
+<r i=1 loc="w:p[11]/w:r" font_ascii="Times New Roman" font_hAnsi="Times New Roman" font_eastAsia="黑体" size=16pt b color="#000000">目　　录</r>
+
+[P12 section=2 loc="/word/document.xml/w:body/*[12]" style="26"]
+<r i=2 loc="w:p[12]/w:r[2]" font_ascii="Times New Roman" font_hAnsi="Times New Roman" font_eastAsia="宋体" size=10.5pt b=false color="#000000" fields=["TOC \\o \"1-2\" \\h \\z \\u"]/><r i=5 loc="w:p[12]/w:r[5]" font_ascii="Times New Roman" font_hAnsi="Times New Roman" font_eastAsia="宋体" fields=[" HYPERLINK \\l _Toc1315 "]/><r i=7 loc="w:p[12]/w:r[7]">1 项目详情与使用方式</r><r i=8 loc="w:p[12]/w:r[8]">	</r><r i=10 loc="w:p[12]/w:r[10]" fields=[" PAGEREF _Toc1315 \\h "]/><r i=12 loc="w:p[12]/w:r[12]">1</r>
+
+[P13 section=2 loc="/word/document.xml/w:body/*[13]" style="29"]
+<r i=2 loc="w:p[13]/w:r[2]" font_ascii="Times New Roman" font_hAnsi="Times New Roman" font_eastAsia="宋体" fields=[" HYPERLINK \\l _Toc5630 "]/><r i=4 loc="w:p[13]/w:r[4]">1.1 作品定位</r><r i=5 loc="w:p[13]/w:r[5]">	</r><r i=7 loc="w:p[13]/w:r[7]" fields=[" PAGEREF _Toc5630 \\h "]/><r i=9 loc="w:p[13]/w:r[9]">1</r>
+
+[P14 section=2 loc="/word/document.xml/w:body/*[14]" style="29"]
+<r i=2 loc="w:p[14]/w:r[2]" font_ascii="Times New Roman" font_hAnsi="Times New Roman" font_eastAsia="宋体" fields=[" HYPERLINK \\l _Toc13207 "]/><r i=4 loc="w:p[14]/w:r[4]">1.2 问题与场景</r><r i=5 loc="w:p[14]/w:r[5]">	</r><r i=7 loc="w:p[14]/w:r[7]" fields=[" PAGEREF _Toc13207 \\h "]/><r i=9 loc="w:p[14]/w:r[9]">1</r>
+
+[P15 section=2 loc="/word/document.xml/w:body/*[15]" style="29"]
+<r i=2 loc="w:p[15]/w:r[2]" font_ascii="Times New Roman" font_hAnsi="Times New Roman" font_eastAsia="宋体" fields=[" HYPERLINK \\l _Toc14718 "]/><r i=4 loc="w:p[15]/w:r[4]">1.3 使用方式</r><r i=5 loc="w:p[15]/w:r[5]">	</r><r i=7 loc="w:p[15]/w:r[7]" fields=[" PAGEREF _Toc14718 \\h "]/><r i=9 loc="w:p[15]/w:r[9]">1</r>
+
+[P16 section=2 loc="/word/document.xml/w:body/*[16]" style="26"]
+<r i=2 loc="w:p[16]/w:r[2]" font_ascii="Times New Roman" font_hAnsi="Times New Roman" font_eastAsia="宋体" fields=[" HYPERLINK \\l _Toc24099 "]/><r i=4 loc="w:p[16]/w:r[4]">2 项目亮点</r><r i=5 loc="w:p[16]/w:r[5]">	</r><r i=7 loc="w:p[16]/w:r[7]" fields=[" PAGEREF _Toc24099 \\h "]/><r i=9 loc="w:p[16]/w:r[9]">2</r>
+
+[P17 section=2 loc="/word/document.xml/w:body/*[17]" style="29"]
+<r i=2 loc="w:p[17]/w:r[2]" font_ascii="Times New Roman" font_hAnsi="Times New Roman" font_eastAsia="宋体" fields=[" HYPERLINK \\l _Toc5589 "]/><r i=4 loc="w:p[17]/w:r[4]">2.1 </r><r i=5 loc="w:p[17]/w:r[5]">聚焦个人参会全周期辅助</r><r i=6 loc="w:p[17]/w:r[6]">	</r><r i=8 loc="w:p[17]/w:r[8]" fields=[" PAGEREF _Toc5589 \\h "]/><r i=10 loc="w:p[17]/w:r[10]">2</r>
+
+[P18 section=2 loc="/word/document.xml/w:body/*[18]" style="29"]
+<r i=2 loc="w:p[18]/w:r[2]" font_ascii="Times New Roman" font_hAnsi="Times New Roman" font_eastAsia="宋体" fields=[" HYPERLINK \\l _Toc25550 "]/><r i=4 loc="w:p[18]/w:r[4]">2.2 统一接入、意图分流、按复杂度编排</r><r i=5 loc="w:p[18]/w:r[5]">	</r><r i=7 loc="w:p[18]/w:r[7]" fields=[" PAGEREF _Toc25550 \\h "]/><r i=9 loc="w:p[18]/w:r[9]">2</r>
+
+[P19 section=2 loc="/word/document.xml/w:body/*[19]" style="29"]
+<r i=2 loc="w:p[19]/w:r[2]" font_ascii="Times New Roman" font_hAnsi="Times New Roman" font_eastAsia="宋体" fields=[" HYPERLINK \\l _Toc10472 "]/><r i=4 loc="w:p[19]/w:r[4]">2.3 三层记忆，检索有据</r><r i=5 loc="w:p[19]/w:r[5]">	</r><r i=7 loc="w:p[19]/w:r[7]" fields=[" PAGEREF _Toc10472 \\h "]/><r i=9 loc="w:p[19]/w:r[9]">2</r>
+
+[P20 section=2 loc="/word/document.xml/w:body/*[20]" style="29"]
+<r i=2 loc="w:p[20]/w:r[2]" font_ascii="Times New Roman" font_hAnsi="Times New Roman" font_eastAsia="宋体" fields=[" HYPERLINK \\l _Toc25078 "]/><r i=4 loc="w:p[20]/w:r[4]">2.4 </r><r i=5 loc="w:p[20]/w:r[5]">候选确认、熔断重试机制</r><r i=6 loc="w:p[20]/w:r[6]">	</r><r i=8 loc="w:p[20]/w:r[8]" fields=[" PAGEREF _Toc25078 \\h "]/><r i=10 loc="w:p[20]/w:r[10]">2</r>
+
+[P21 section=2 loc="/word/document.xml/w:body/*[21]" style="29"]
+<r i=2 loc="w:p[21]/w:r[2]" font_ascii="Times New Roman" font_hAnsi="Times New Roman" font_eastAsia="宋体" fields=[" HYPERLINK \\l _Toc7529 "]/><r i=4 loc="w:p[21]/w:r[4]">2.5 </r><r i=5 loc="w:p[21]/w:r[5]">长音频异步队列与僵尸任务回收</r><r i=6 loc="w:p[21]/w:r[6]">	</r><r i=8 loc="w:p[21]/w:r[8]" fields=[" PAGEREF _Toc7529 \\h "]/><r i=10 loc="w:p[21]/w:r[10]">3</r>
+
+[P22 section=2 loc="/word/document.xml/w:body/*[22]" style="29"]
+<r i=2 loc="w:p[22]/w:r[2]" font_ascii="Times New Roman" font_hAnsi="Times New Roman" font_eastAsia="宋体" fields=[" HYPERLINK \\l _Toc30766 "]/><r i=4 loc="w:p[22]/w:r[4]">2.6 本地对账与查询隔离</r><r i=5 loc="w:p[22]/w:r[5]">	</r><r i=7 loc="w:p[22]/w:r[7]" fields=[" PAGEREF _Toc30766 \\h "]/><r i=9 loc="w:p[22]/w:r[9]">3</r>
+
+[P23 section=2 loc="/word/document.xml/w:body/*[23]" style="26"]
+<r i=2 loc="w:p[23]/w:r[2]" font_ascii="Times New Roman" font_hAnsi="Times New Roman" font_eastAsia="宋体" fields=[" HYPERLINK \\l _Toc15797 "]/><r i=4 loc="w:p[23]/w:r[4]">3 AI 测试技术落地概述</r><r i=5 loc="w:p[23]/w:r[5]">	</r><r i=7 loc="w:p[23]/w:r[7]" fields=[" PAGEREF _Toc15797 \\h "]/><r i=9 loc="w:p[23]/w:r[9]">4</r>
+
+[P24 section=2 loc="/word/document.xml/w:body/*[24]" style="26"]
+<r i=2 loc="w:p[24]/w:r[2]" font_ascii="Times New Roman" font_hAnsi="Times New Roman" font_eastAsia="宋体" fields=[" HYPERLINK \\l _Toc13322 "]/><r i=4 loc="w:p[24]/w:r[4]">4 关键技术</r><r i=5 loc="w:p[24]/w:r[5]">	</r><r i=7 loc="w:p[24]/w:r[7]" fields=[" PAGEREF _Toc13322 \\h "]/><r i=9 loc="w:p[24]/w:r[9]">5</r>
+
+[P25 section=2 loc="/word/document.xml/w:body/*[25]" style="29"]
+<r i=2 loc="w:p[25]/w:r[2]" font_ascii="Times New Roman" font_hAnsi="Times New Roman" font_eastAsia="宋体" fields=[" HYPERLINK \\l _Toc25341 "]/><r i=4 loc="w:p[25]/w:r[4]">4.1 分层架构与依赖边界</r><r i=5 loc="w:p[25]/w:r[5]">	</r><r i=7 loc="w:p[25]/w:r[7]" fields=[" PAGEREF _Toc25341 \\h "]/><r i=9 loc="w:p[25]/w:r[9]">5</r>
+
+[P26 section=2 loc="/word/document.xml/w:body/*[26]" style="29"]
+<r i=2 loc="w:p[26]/w:r[2]" font_ascii="Times New Roman" font_hAnsi="Times New Roman" font_eastAsia="宋体" fields=[" HYPERLINK \\l _Toc11325 "]/><r i=4 loc="w:p[26]/w:r[4]">4.2 统一接入、意图路由与声明式工作流</r><r i=5 loc="w:p[26]/w:r[5]">	</r><r i=7 loc="w:p[26]/w:r[7]" fields=[" PAGEREF _Toc11325 \\h "]/><r i=9 loc="w:p[26]/w:r[9]">5</r>
+
+[P27 section=2 loc="/word/document.xml/w:body/*[27]" style="29"]
+<r i=2 loc="w:p[27]/w:r[2]" font_ascii="Times New Roman" font_hAnsi="Times New Roman" font_eastAsia="宋体" fields=[" HYPERLINK \\l _Toc27234 "]/><r i=4 loc="w:p[27]/w:r[4]">4.3 双链路 RAG 与相关性 Judge</r><r i=5 loc="w:p[27]/w:r[5]">	</r><r i=7 loc="w:p[27]/w:r[7]" fields=[" PAGEREF _Toc27234 \\h "]/><r i=9 loc="w:p[27]/w:r[9]">6</r>
+
+[P28 section=2 loc="/word/document.xml/w:body/*[28]" style="29"]
+<r i=2 loc="w:p[28]/w:r[2]" font_ascii="Times New Roman" font_hAnsi="Times New Roman" font_eastAsia="宋体" fields=[" HYPERLINK \\l _Toc19894 "]/><r i=4 loc="w:p[28]/w:r[4]">4.4 结构化输出、三层重试与错误语义</r><r i=5 loc="w:p[28]/w:r[5]">	</r><r i=7 loc="w:p[28]/w:r[7]" fields=[" PAGEREF _Toc19894 \\h "]/><r i=9 loc="w:p[28]/w:r[9]">6</r>
+
+[P29 section=2 loc="/word/document.xml/w:body/*[29]" style="29"]
+<r i=2 loc="w:p[29]/w:r[2]" font_ascii="Times New Roman" font_hAnsi="Times New Roman" font_eastAsia="宋体" fields=[" HYPERLINK \\l _Toc18464 "]/><r i=4 loc="w:p[29]/w:r[4]">4.5 异步执行、流式与可观测</r><r i=5 loc="w:p[29]/w:r[5]">	</r><r i=7 loc="w:p[29]/w:r[7]" fields=[" PAGEREF _Toc18464 \\h "]/><r i=9 loc="w:p[29]/w:r[9]">6</r>
+
+[P30 section=2 loc="/word/document.xml/w:body/*[30]" style="29"]
+<r i=2 loc="w:p[30]/w:r[2]" font_ascii="Times New Roman" font_hAnsi="Times New Roman" font_eastAsia="宋体" fields=[" HYPERLINK \\l _Toc12962 "]/><r i=4 loc="w:p[30]/w:r[4]">4.6 本地对账、幂等与安全隔离</r><r i=5 loc="w:p[30]/w:r[5]">	</r><r i=7 loc="w:p[30]/w:r[7]" fields=[" PAGEREF _Toc12962 \\h "]/><r i=9 loc="w:p[30]/w:r[9]">7</r>
+
+[P31 section=2 loc="/word/document.xml/w:body/*[31]" style="26"]
+<r i=2 loc="w:p[31]/w:r[2]" font_ascii="Times New Roman" font_hAnsi="Times New Roman" font_eastAsia="宋体" fields=[" HYPERLINK \\l _Toc20746 "]/><r i=4 loc="w:p[31]/w:r[4]">5 项目图片</r><r i=5 loc="w:p[31]/w:r[5]">	</r><r i=7 loc="w:p[31]/w:r[7]" fields=[" PAGEREF _Toc20746 \\h "]/><r i=9 loc="w:p[31]/w:r[9]">8</r>
+
+[P32 section=2 loc="/word/document.xml/w:body/*[32]" style="29"]
+<r i=2 loc="w:p[32]/w:r[2]" font_ascii="Times New Roman" font_hAnsi="Times New Roman" font_eastAsia="宋体" fields=[" HYPERLINK \\l _Toc23162 "]/><r i=4 loc="w:p[32]/w:r[4]">5.1 会议工作台</r><r i=5 loc="w:p[32]/w:r[5]">	</r><r i=7 loc="w:p[32]/w:r[7]" fields=[" PAGEREF _Toc23162 \\h "]/><r i=9 loc="w:p[32]/w:r[9]">8</r>
+
+[P33 section=2 loc="/word/document.xml/w:body/*[33]" style="29"]
+<r i=2 loc="w:p[33]/w:r[2]" font_ascii="Times New Roman" font_hAnsi="Times New Roman" font_eastAsia="宋体" fields=[" HYPERLINK \\l _Toc21725 "]/><r i=4 loc="w:p[33]/w:r[4]">5.2 会后智能处理</r><r i=5 loc="w:p[33]/w:r[5]">	</r><r i=7 loc="w:p[33]/w:r[7]" fields=[" PAGEREF _Toc21725 \\h "]/><r i=9 loc="w:p[33]/w:r[9]">9</r>
+
+[P34 section=2 loc="/word/document.xml/w:body/*[34]" style="29"]
+<r i=2 loc="w:p[34]/w:r[2]" font_ascii="Times New Roman" font_hAnsi="Times New Roman" font_eastAsia="宋体" fields=[" HYPERLINK \\l _Toc5001 "]/><r i=4 loc="w:p[34]/w:r[4]">5.3 会议管理与记忆</r><r i=5 loc="w:p[34]/w:r[5]">	</r><r i=7 loc="w:p[34]/w:r[7]" fields=[" PAGEREF _Toc5001 \\h "]/><r i=9 loc="w:p[34]/w:r[9]">10</r>
+
+[P35 section=2 loc="/word/document.xml/w:body/*[35]" style="26"]
+<r i=2 loc="w:p[35]/w:r[2]" font_ascii="Times New Roman" font_hAnsi="Times New Roman" font_eastAsia="宋体" fields=[" HYPERLINK \\l _Toc14391 "]/><r i=4 loc="w:p[35]/w:r[4]">6 总结</r><r i=5 loc="w:p[35]/w:r[5]">	</r><r i=7 loc="w:p[35]/w:r[7]" fields=[" PAGEREF _Toc14391 \\h "]/><r i=9 loc="w:p[35]/w:r[9]">12</r>
+
+[P38 section=3 loc="/word/document.xml/w:body/*[38]" style="3"]
+<r i=1 loc="w:p[38]/w:r" bookmarks=["0"]>1 项目详情与使用方式</r>
+
+[P39 section=3 loc="/word/document.xml/w:body/*[39]" style="4"]
+<r i=1 loc="w:p[39]/w:r" bookmarks=["1"]>1.1 作品定位</r>
+
+[P40 section=3 loc="/word/document.xml/w:body/*[40]"]
+<r i=1 loc="w:p[40]/w:r">OpenMIND 是面向个人参会者的 AI 会议助理。它并非替代现有音视频会议平台，而是聚焦会议全周期辅助能力：会前完成海量会议资料的提炼精简，会中高效留存会议关键信息，会后将会议共识转化为可执行任务，打通从资料输入到任务落地的完整链路。</r>
+
+[P41 section=3 loc="/word/document.xml/w:body/*[41]"]
+<r i=1 loc="w:p[41]/w:r">系统采用浏览器/服务器架构：前端为 Vue 3 + TypeScript，后端为 FastAPI，数据层为 PostgreSQL 16 + pgvector，模型经 OpenAI 兼容接口接入并支持用户自带密钥，语音转写可选用本地 FunASR。当前版本包含 103 个 HTTP 端点、19 个数据仓储、23 张数据表与 33 个数据库迁移版本。</r>
+
+[P42 section=3 loc="/word/document.xml/w:body/*[42]" style="4"]
+<r i=1 loc="w:p[42]/w:r" bookmarks=["2"]>1.2 问题与场景</r>
+
+[P43 section=3 loc="/word/document.xml/w:body/*[43]"]
+<r i=1 loc="w:p[43]/w:r[1]">个人参会者的负担集中在会前与会后：资料散落在邮件和群文件里，逐份读完再提炼议题费时；会中既要听又要记，重点、决议与疑问混在流水账中；会后纪要需要重新组织语言，行动项散落聊天记录，最终无人跟进。通用 AI 能总结单篇文档，却看不到用户的会议资料，也不为结论标注出处；团队协作平台对单个参会人又过重。因此</r><r i=2 loc="w:p[43]/w:r[2]" lang={"w:val":"en-US","w:eastAsia":"zh-CN"}>OpenMIND</r><r i=3 loc="w:p[43]/w:r[3]">只服务一个人：数据按用户隔离，AI 只产出候选，是否采信由用户决定</r><r i=4 loc="w:p[43]/w:r[4]" lang={"w:eastAsia":"zh-CN"}>，</r><r i=5 loc="w:p[43]/w:r[5]">在现有会议生态之上做轻量化的个人信息辅助。</r>
+
+[P44 section=3 loc="/word/document.xml/w:body/*[44]" style="4"]
+<r i=1 loc="w:p[44]/w:r" bookmarks=["3"]>1.3 使用方式</r>
+
+[P45 section=3 loc="/word/document.xml/w:body/*[45]"]
+<r i=1 loc="w:p[45]/w:r[1]" font_hint="default" lang={"w:val":"en-US","w:eastAsia":"zh-CN"}>前置条件：Docker Desktop，建议 8 GB 以上内存</r><r i=2 loc="w:p[45]/w:r[2]" lang={"w:val":"en-US","w:eastAsia":"zh-CN"}>，</r><r i=3 loc="w:p[45]/w:r[3]" font_hint="default" lang={"w:val":"en-US","w:eastAsia":"zh-CN"}>首次构建需联网拉取镜像与依赖</r><r i=4 loc="w:p[45]/w:r[4]" lang={"w:val":"en-US","w:eastAsia":"zh-CN"}>，</r><r i=5 loc="w:p[45]/w:r[5]" font_hint="default" lang={"w:val":"en-US","w:eastAsia":"zh-CN"}>浏览器建议使用 Chromium 内核。</r>
+
+[P46 section=3 loc="/word/document.xml/w:body/*[46]"]
+<r i=1 loc="w:p[46]/w:r">启动只需四步：</r>
+
+[P47 section=3 loc="/word/document.xml/w:body/*[47]"]
+<r i=1 loc="w:p[47]/w:r">1. 将 docker/.env.example 复制为 docker/.env填写 SECRET_KEY</r>
+
+[P48 section=3 loc="/word/document.xml/w:body/*[48]"]
+<r i=1 loc="w:p[48]/w:r">2. 启动全部服务：docker compose -f docker/compose.dev.yml up -d --build</r>
+
+[P49 section=3 loc="/word/document.xml/w:body/*[49]"]
+<r i=1 loc="w:p[49]/w:r">3. 初始化数据库结构：docker compose -f docker/compose.dev.yml exec backend alembic upgrade head</r>
+
+[P50 section=3 loc="/word/document.xml/w:body/*[50]"]
+<r i=1 loc="w:p[50]/w:r">4. 浏览器浏览器打开 http://localhost:5173完成注册，在【设置 - 模型】填写模型密钥。</r>
+
+[P51 section=3 loc="/word/document.xml/w:body/*[51]" style="3"]
+<r i=1 loc="w:p[51]/w:r" bookmarks=["4"]>2 项目亮点</r>
+
+[P52 section=3 loc="/word/document.xml/w:body/*[52]" style="4"]
+<r i=1 loc="w:p[52]/w:r[1]" bookmarks=["5"]>2.1 </r><r i=2 loc="w:p[52]/w:r[2]" bookmarks=["5"]>聚焦个人参会全周期辅助</r>
+
+[P53 section=3 loc="/word/document.xml/w:body/*[53]"]
+<r i=1 loc="w:p[53]/w:r[1]">产品的边界是明确的：不提供音视频会议能力，也不试图替代会议软件，</r><r i=2 loc="w:p[53]/w:r[2]" font_ascii="宋体" font_hAnsi="宋体" font_eastAsia="宋体" font_cs="宋体">而是与各类会议平台协同，完善从资料研读、会议记录到行动任务沉淀的全链路个人辅助能力。</r><r i=3 loc="w:p[53]/w:r[3]">它把用户上传的会议材料变成可检索、可引用、可落地的个人知识，把会中记录变成可确认的纪要，把纪要里的承诺变成能跟进的任务。定位收窄带来的是边界清晰：不碰会议主持与组织权限，所有能力围绕“一个人开完一场会”展开，会议有阶段，材料有解析状态，纪要有草稿与已确认，任务有待办与已完成。</r>
+
+[P54 section=3 loc="/word/document.xml/w:body/*[54]" style="4"]
+<r i=1 loc="w:p[54]/w:r" bookmarks=["6"]>2.2 统一接入、意图分流、按复杂度编排</r>
+
+[P55 section=3 loc="/word/document.xml/w:body/*[55]"]
+<r i=1 loc="w:p[55]/w:r[1]">所有请求进入同一套鉴权、权限、日志与流式通道，再由意图路由决定去向：显式指令优先，规则命中直接执行，规则未命中才走一次低温 LLM 分类，仍不确定就反问。</r><r i=2 loc="w:p[55]/w:r[2]">任务执行划分三类处理链路：润色、文本精简这类简单请求走单步快捷链路；会前速览类只读运算通过专用只读管道处理；纪要生成、音频转写、联网查询等存在业务副作用、需要多轮重试的任务，则进入完整工作流执行。简单任务无需复杂编排开销，仅复杂任务启用确认门、异常重试等保障机制。</r>
+
+[P56 section=3 loc="/word/document.xml/w:body/*[56]" style="4"]
+<r i=1 loc="w:p[56]/w:r" bookmarks=["7"]>2.3 三层记忆，检索有据</r>
+
+[P57 section=3 loc="/word/document.xml/w:body/*[57]"]
+<r i=1 loc="w:p[57]/w:r">记忆分三层：实体记忆存放角色、工作场景、表达偏好与默认纪要模板，注入时限制总长；会话记忆保留最近几轮已完成的对话，只用于理解指代；向量库承担长期语义记忆。检索时先在数据库按 user_id 与范围过滤，再做近邻排序，答案带来源分块；最高分低于 0.6 时交 Judge 复核前三名，证据不足整体拒答，而不是编造结论。</r>
+
+[P58 section=3 loc="/word/document.xml/w:body/*[58]" style="4"]
+<r i=1 loc="w:p[58]/w:r[1]" bookmarks=["8"]>2.4 </r><r i=2 loc="w:p[58]/w:r[2]" bookmarks=["8"]>候选确认、熔断重试机制</r>
+
+[P59 section=3 loc="/word/document.xml/w:body/*[59]"]
+<r i=1 loc="w:p[59]/w:r">系统实现 AI 输出候选与业务变更执行相分离，大模型仅生成内容草稿候选，数据库写入、业务状态流转等关键操作必须经由用户确认后方可生效，从流程层面规避模型幻觉带来的非预期数据改动。任务执行层面配套多层重试逻辑、执行步数与时长双重预算熔断策略，当任务超出资源约束时自动终止运行并保留执行快照，实现异常任务可追溯、资源消耗可管控，提升 Agent 工具调用过程的安全性与可控性。</r>
+
+[P60 section=3 loc="/word/document.xml/w:body/*[60]" style="4"]
+<r i=1 loc="w:p[60]/w:r[1]" bookmarks=["9"]>2.5 </r><r i=2 loc="w:p[60]/w:r[2]" bookmarks=["9"]>长音频异步队列与僵尸任务回收</r>
+
+[P61 section=3 loc="/word/document.xml/w:body/*[61]"]
+<r i=1 loc="w:p[61]/w:r">针对大体积音频转写这类耗时较长的 IO 密集型任务，系统采用持久化异步任务队列进行调度处理。工作节点通过行锁机制抢占任务，依托心跳标记作业运行状态；针对进程崩溃、异常中断产生的僵尸任务，设计专门的回收逻辑，自动识别超时任务并标记失败，避免任务卡死、资源持续占用问题，保障长耗时音频处理任务的可靠性。</r>
+
+[P62 section=3 loc="/word/document.xml/w:body/*[62]" style="4"]
+<r i=1 loc="w:p[62]/w:r" bookmarks=["10"]>2.6 本地对账与查询隔离</r>
+
+[P63 section=3 loc="/word/document.xml/w:body/*[63]"]
+<r i=1 loc="w:p[63]/w:r">支持本地文件夹与服务端知识库双向对账同步，通过基线比对识别文件新增、修改与删除变更，高危回写操作需要用户确认，兼顾本地工作流与 AI 知识库联动。在数据查询层前置增加用户身份过滤条件，在检索计算之前完成数据隔离，而非检索后再过滤结果，从底层杜绝跨用户的数据泄露风险，保障多用户场景下的业务数据安全。</r>
+
+[P64 section=3 loc="/word/document.xml/w:body/*[64]" style="4"]
+<r i=1 loc="w:p[64]/w:r[1]">2.</r><r i=2 loc="w:p[64]/w:r[2]" font_eastAsia="宋体" lang={"w:val":"en-US","w:eastAsia":"zh-CN"}>7</r><r i=3 loc="w:p[64]/w:r[3]"> </r><r i=4 loc="w:p[64]/w:r[4]" lang={"w:val":"en-US","w:eastAsia":"zh-CN"}>与通用工具的差异</r>
+
+[P66 section=3 table=1 row=1 cell=1 loc="/word/document.xml/w:body/*[66]/w:tr[1]/w:tc[1]/*[2]"]
+<r i=1 loc="w:tbl/w:tr[1]/w:tc[1]/w:p/w:r" size_cs=11pt b=false lang={"w:val":"en-US","w:eastAsia":"zh-CN"}>维度</r>
+
+[P67 section=3 table=1 row=1 cell=2 loc="/word/document.xml/w:body/*[66]/w:tr[1]/w:tc[2]/*[2]"]
+<r i=1 loc="w:tbl/w:tr[1]/w:tc[2]/w:p/w:r" size_cs=11pt b=false lang={"w:val":"en-US","w:eastAsia":"zh-CN"}>通用 AI 助手</r>
+
+[P68 section=3 table=1 row=1 cell=3 loc="/word/document.xml/w:body/*[66]/w:tr[1]/w:tc[3]/*[2]"]
+<r i=1 loc="w:tbl/w:tr[1]/w:tc[3]/w:p/w:r" size_cs=11pt b=false lang={"w:val":"en-US","w:eastAsia":"zh-CN"}>团队协作平台</r>
+
+[P69 section=3 table=1 row=1 cell=4 loc="/word/document.xml/w:body/*[66]/w:tr[1]/w:tc[4]/*[2]"]
+<r i=1 loc="w:tbl/w:tr[1]/w:tc[4]/w:p/w:r" size_cs=11pt b=false lang={"w:val":"en-US","w:eastAsia":"zh-CN"}>OpenMIND</r>
+
+[P70 section=3 table=1 row=2 cell=1 loc="/word/document.xml/w:body/*[66]/w:tr[2]/w:tc[1]/*[2]"]
+<r i=1 loc="w:tbl/w:tr[2]/w:tc[1]/w:p/w:r" size_cs=11pt b=false lang={"w:val":"en-US","w:eastAsia":"zh-CN"}>数据范围</r>
+
+[P71 section=3 table=1 row=2 cell=2 loc="/word/document.xml/w:body/*[66]/w:tr[2]/w:tc[2]/*[2]"]
+<r i=1 loc="w:tbl/w:tr[2]/w:tc[2]/w:p/w:r" size_cs=11pt b=false lang={"w:val":"en-US","w:eastAsia":"zh-CN"}>单篇文档，需手工粘贴</r>
+
+[P72 section=3 table=1 row=2 cell=3 loc="/word/document.xml/w:body/*[66]/w:tr[2]/w:tc[3]/*[2]"]
+<r i=1 loc="w:tbl/w:tr[2]/w:tc[3]/w:p/w:r" size_cs=11pt b=false lang={"w:val":"en-US","w:eastAsia":"zh-CN"}>团队空间，权限复杂</r>
+
+[P73 section=3 table=1 row=2 cell=4 loc="/word/document.xml/w:body/*[66]/w:tr[2]/w:tc[4]/*[2]"]
+<r i=1 loc="w:tbl/w:tr[2]/w:tc[4]/w:p/w:r" size_cs=11pt b=false lang={"w:val":"en-US","w:eastAsia":"zh-CN"}>用户自己的会议与知识库，按 user_id 隔离</r>
+
+[P74 section=3 table=1 row=3 cell=1 loc="/word/document.xml/w:body/*[66]/w:tr[3]/w:tc[1]/*[2]"]
+<r i=1 loc="w:tbl/w:tr[3]/w:tc[1]/w:p/w:r" size_cs=11pt b=false lang={"w:val":"en-US","w:eastAsia":"zh-CN"}>结论出处</r>
+
+[P75 section=3 table=1 row=3 cell=2 loc="/word/document.xml/w:body/*[66]/w:tr[3]/w:tc[2]/*[2]"]
+<r i=1 loc="w:tbl/w:tr[3]/w:tc[2]/w:p/w:r" size_cs=11pt b=false lang={"w:val":"en-US","w:eastAsia":"zh-CN"}>通常不给来源</r>
+
+[P76 section=3 table=1 row=3 cell=3 loc="/word/document.xml/w:body/*[66]/w:tr[3]/w:tc[3]/*[2]"]
+<r i=1 loc="w:tbl/w:tr[3]/w:tc[3]/w:p/w:r" size_cs=11pt b=false lang={"w:val":"en-US","w:eastAsia":"zh-CN"}>不涉及 AI 归纳</r>
+
+[P77 section=3 table=1 row=3 cell=4 loc="/word/document.xml/w:body/*[66]/w:tr[3]/w:tc[4]/*[2]"]
+<r i=1 loc="w:tbl/w:tr[3]/w:tc[4]/w:p/w:r" size_cs=11pt b=false lang={"w:val":"en-US","w:eastAsia":"zh-CN"}>回答带来源分块，证据不足即拒答</r>
+
+[P78 section=3 table=1 row=4 cell=1 loc="/word/document.xml/w:body/*[66]/w:tr[4]/w:tc[1]/*[2]"]
+<r i=1 loc="w:tbl/w:tr[4]/w:tc[1]/w:p/w:r" size_cs=11pt b=false lang={"w:val":"en-US","w:eastAsia":"zh-CN"}>产出形态</r>
+
+[P79 section=3 table=1 row=4 cell=2 loc="/word/document.xml/w:body/*[66]/w:tr[4]/w:tc[2]/*[2]"]
+<r i=1 loc="w:tbl/w:tr[4]/w:tc[2]/w:p/w:r" size_cs=11pt b=false lang={"w:val":"en-US","w:eastAsia":"zh-CN"}>一次性文本</r>
+
+[P80 section=3 table=1 row=4 cell=3 loc="/word/document.xml/w:body/*[66]/w:tr[4]/w:tc[3]/*[2]"]
+<r i=1 loc="w:tbl/w:tr[4]/w:tc[3]/w:p/w:r" size_cs=11pt b=false lang={"w:val":"en-US","w:eastAsia":"zh-CN"}>协作任务</r>
+
+[P81 section=3 table=1 row=4 cell=4 loc="/word/document.xml/w:body/*[66]/w:tr[4]/w:tc[4]/*[2]"]
+<r i=1 loc="w:tbl/w:tr[4]/w:tc[4]/w:p/w:r" size_cs=11pt b=false lang={"w:val":"en-US","w:eastAsia":"zh-CN"}>候选稿 → 用户确认 → 落库</r>
+
+[P82 section=3 table=1 row=5 cell=1 loc="/word/document.xml/w:body/*[66]/w:tr[5]/w:tc[1]/*[2]"]
+<r i=1 loc="w:tbl/w:tr[5]/w:tc[1]/w:p/w:r" size_cs=11pt b=false lang={"w:val":"en-US","w:eastAsia":"zh-CN"}>使用成本</r>
+
+[P83 section=3 table=1 row=5 cell=2 loc="/word/document.xml/w:body/*[66]/w:tr[5]/w:tc[2]/*[2]"]
+<r i=1 loc="w:tbl/w:tr[5]/w:tc[2]/w:p/w:r" size_cs=11pt b=false lang={"w:val":"en-US","w:eastAsia":"zh-CN"}>需要反复整理上下文</r>
+
+[P84 section=3 table=1 row=5 cell=3 loc="/word/document.xml/w:body/*[66]/w:tr[5]/w:tc[3]/*[2]"]
+<r i=1 loc="w:tbl/w:tr[5]/w:tc[3]/w:p/w:r" size_cs=11pt b=false lang={"w:val":"en-US","w:eastAsia":"zh-CN"}>需要团队配置</r>
+
+[P85 section=3 table=1 row=5 cell=4 loc="/word/document.xml/w:body/*[66]/w:tr[5]/w:tc[4]/*[2]"]
+<r i=1 loc="w:tbl/w:tr[5]/w:tc[4]/w:p/w:r" size_cs=11pt b=false lang={"w:val":"en-US","w:eastAsia":"zh-CN"}>一个人、一场会、一条链路</r>
+
+[P87 section=3 loc="/word/document.xml/w:body/*[68]" style="3"]
+<r i=1 loc="w:p[67]/w:r" bookmarks=["11"]>3 AI 测试技术落地概述</r>
+
+[P88 section=3 loc="/word/document.xml/w:body/*[69]"]
+<r i=1 loc="w:p[68]/w:r">AI应用测试面临模型输出不确定、外部依赖不可控、故障形态复杂等难点。本项目采用分层测试策略：通过Mock固化模型响应，覆盖异常语义；使用固定评测集量化检索效果；再基于真实模型、数据库、浏览器完成核心闭环验证。不满足执行条件的用例标记为阻塞/未执行，不计入通过统计。</r>
+
+[P89 section=3 loc="/word/document.xml/w:body/*[70]"]
+<r i=1 loc="w:p[69]/w:r">Mock可模拟限流、鉴权失败、额度不足、非法JSON、向量维度异常等场景，完成22项状态码与错误码断言。检索评测基于18篇语料、36条正样本、16条负样本，hit@5=0.972，MRR=0.944，负样本拦截率1.000，全部指标达标。浏览器E2E覆盖注册到行动项转任务全链路，8个核心用例连续3轮通过，并增加后端关键数据二次断言。</r>
+
+[P90 section=3 loc="/word/document.xml/w:body/*[71]"]
+<r i=1 loc="w:p[70]/w:r">工程基线包含ruff规范校验、后端pytest 745用例全量通过、前端508个用例、PostgreSQL 13项集成测试及重启持久性验证。暂未覆盖云端ASR、并发压测、跨浏览器兼容、本地目录真实读写，测试结论不做外推。</r>
+
+[P91 section=3 loc="/word/document.xml/w:body/*[72]" style="3"]
+<r i=1 loc="w:p[71]/w:r" bookmarks=["12"]>4 关键技术</r>
+
+[P92 section=3 loc="/word/document.xml/w:body/*[73]" style="4"]
+<r i=1 loc="w:p[72]/w:r" bookmarks=["13"]>4.1 分层架构与依赖边界</r>
+
+[P93 section=3 loc="/word/document.xml/w:body/*[74]"]
+<r i=1 loc="w:p[73]/w:r">系统是前后端分离的单体后端加一个独立异步进程，自上而下分为客户端、接入、编排、业务服务、数据访问、AI 能力与存储。接入层统一处理 JWT 鉴权、限流、SSE、统一错误体、CORS 与上传守卫；编排层只做意图路由、工作流与确认门；业务服务承载权限与状态流转；AI 能力层封装模型、检索与转写，不反向侵入业务规则。当前 103 个端点中，88 个为业务端点、15 个为 Agent 编排端点；数据侧为 19 个仓储、23 张表、33 个迁移。依赖单向，越权查询在仓储层即被 user_id 条件截断。</r>
+
+[P94 section=3 loc="/word/document.xml/w:body/*[75]"]
+<r i=1 loc="w:p[74]/w:r" drawings=[{"relationship_id":"rId8","relationship_ids":["rId8"],"target":"media/image1.png","resolved_target":"word/media/image1.png","targets":[{"relationship_id":"rId8","target":"media/image1.png","resolved_target":"word/media/image1.png","target_mode":null}],"name":"Picture 1","alt_text":null,"size_emu":{"cx":"5759450","cy":"4066540"},"positioning":"wp:inline","location":"/w:document/w:body/w:p[74]/w:r/w:drawing","xml":"<w:drawing xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:wpc=\"http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas\" xmlns:cx=\"http://schemas.microsoft.com/office/drawing/2014/chartex\" xmlns:cx1=\"http://schemas.microsoft.com/office/drawing/2015/9/8/chartex\" xmlns:cx2=\"http://schemas.microsoft.com/office/drawing/2015/10/21/chartex\" xmlns:cx3=\"http://schemas.microsoft.com/office/drawing/2016/5/9/chartex\" xmlns:cx4=\"http://schemas.microsoft.com/office/drawing/2016/5/10/chartex\" xmlns:cx5=\"http://schemas.microsoft.com/office/drawing/2016/5/11/chartex\" xmlns:cx6=\"http://schemas.microsoft.com/office/drawing/2016/5/12/chartex\" xmlns:cx7=\"http://schemas.microsoft.com/office/drawing/2016/5/13/chartex\" xmlns:cx8=\"http://schemas.microsoft.com/office/drawing/2016/5/14/chartex\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:wp14=\"http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\" xmlns:w10=\"urn:schemas-microsoft-com:office:word\" xmlns:w15=\"http://schemas.microsoft.com/office/word/2012/wordml\" xmlns:wpg=\"http://schemas.microsoft.com/office/word/2010/wordprocessingGroup\" xmlns:wpi=\"http://schemas.microsoft.com/office/word/2010/wordprocessingInk\" xmlns:wne=\"http://schemas.microsoft.com/office/word/2006/wordml\" xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\" xmlns:wpsCustomData=\"http://www.wps.cn/officeDocument/2013/wpsCustomData\"><wp:inline distT=\"0\" distB=\"0\" distL=\"114300\" distR=\"114300\"><wp:extent cx=\"5759450\" cy=\"4066540\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"1270\" b=\"2540\"/><wp:docPr id=\"1\" name=\"Picture 1\"/><wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" noChangeAspect=\"1\"/></wp:cNvGraphicFramePr><a:graphic xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:nvPicPr><pic:cNvPr id=\"1\" name=\"Picture 1\"/><pic:cNvPicPr><a:picLocks noChangeAspect=\"1\"/></pic:cNvPicPr></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"rId8\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"5760000\" cy=\"4066759\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>"}]/>
+
+[P95 section=3 loc="/word/document.xml/w:body/*[76]" style="170"]
+<r i=1 loc="w:p[75]/w:r">图 4-1 分层架构与 AI 检索链路</r>
+
+[P96 section=3 loc="/word/document.xml/w:body/*[77]" style="4"]
+<r i=1 loc="w:p[76]/w:r" bookmarks=["14"]>4.2 统一接入、意图路由与声明式工作流</r>
+
+[P97 section=3 loc="/word/document.xml/w:body/*[78]"]
+<r i=1 loc="w:p[77]/w:r">请求先进入统一接入层，再按意图分流。意图判定四级收敛：显式指令直接采用；规则层覆盖高频表达，命中即返回且不产生模型调用；规则未命中才走一次温度 0、3 秒超时的 LLM 分类；仍不确定则反问，页面场景只作为弱先验。执行分三条通道：润色、精简走单步快捷链路；会前速览走只读管道；纪要、转写、联网等有副作用或多步重试的任务才升格为工作流。工作流以 Step 声明工具与重试、Edge 声明条件分支，Runner 负责状态合并、暂停、恢复与预算控制：20 步、600 秒为上限，超限失败并保留快照。确认门在写操作前暂停，待确认动作落库并挂到助手消息，有效期 60 分钟，批准后从断点继续，拒绝则以取消收尾。</r>
+
+[P98 section=3 loc="/word/document.xml/w:body/*[79]" style="4"]
+<r i=1 loc="w:p[78]/w:r" bookmarks=["15"]>4.3 双链路 RAG 与相关性 Judge</r>
+
+[P99 section=3 loc="/word/document.xml/w:body/*[80]"]
+<r i=1 loc="w:p[79]/w:r">检索不是先全库近邻再过滤，而是 SQL 先按 user_id 与会议范围过滤，再做 HNSW 召回。会议材料与个人知识库各走一条链路，临时材料不进入长期库。索引为 1024 维余弦，HNSW 取 m=16、ef_construction=64、ef_search=40，过采样 4 倍、候选上限 200，取 top5、阈值 0.3；最高分低于 0.6 时交 LLM Judge 复核前三名，全部无关则整体拒答并说明材料中没有依据，Judge 不可用时回退分数判定。写入侧按句子边界分块 800/120，以内容哈希与索引指纹复用分块，同内容不重复调用 Embedding；检索与记录都无证据时，联网补救须先经用户确认。</r>
+
+[P100 section=3 loc="/word/document.xml/w:body/*[81]" style="4"]
+<r i=1 loc="w:p[80]/w:r" bookmarks=["16"]>4.4 结构化输出、三层重试与错误语义</r>
+
+[P101 section=3 loc="/word/document.xml/w:body/*[82]"]
+<r i=1 loc="w:p[81]/w:r">结构化场景统一走一条管线：解析预处理、schema 与业务字段校验、最多一次修复重试、统一报错或降级。输出被截断时用括号栈做确定性补齐，不额外发请求、不臆造字段值，截断与内容过滤不消耗修复预算。重试分三层：传输层按错误类型退避，结构化层只修一次，业务层由工作流按步骤重试，三层职责不重叠、不层层放大。错误按语义映射：429 为限流、401 为密钥无效、402 为额度不足、输出非法为 502、维度错误让材料落为 failed、超时为 504、内容过滤为 422，前端据此给出不同提示与重试入口。</r>
+
+[P102 section=3 loc="/word/document.xml/w:body/*[83]" style="4"]
+<r i=1 loc="w:p[82]/w:r" bookmarks=["17"]>4.5 异步执行、流式与可观测</r>
+
+[P103 section=3 loc="/word/document.xml/w:body/*[84]"]
+<r i=1 loc="w:p[83]/w:r">长任务进入持久化 async_jobs 队列，由独立 worker 以 FOR UPDATE SKIP LOCKED 认领，避免多进程抢同一行；执行期定期写心跳，超过 30 分钟无心跳的 running 任务由僵尸回收置为 failed JOB_TIMEOUT，启动时再兜底一次，进程崩溃不会留下永久卡住的任务。失败按指数退避重试，队列关闭时可回落到进程内执行，便于单机演示。问答与 Agent 文本走 SSE，15 秒心跳注释保活，客户端断开即停读上游、不写半条消息；调用审计记录模型、用途、用量、首 token 时延与估算成本，成本与失败率可按会话追溯。</r>
+
+[P104 section=3 loc="/word/document.xml/w:body/*[85]" style="4"]
+<r i=1 loc="w:p[84]/w:r" bookmarks=["18"]>4.6 本地对账、幂等与安全隔离</r>
+
+[P105 section=3 loc="/word/document.xml/w:body/*[86]"]
+<r i=1 loc="w:p[85]/w:r">本地工作区经 File System Access API 授权，前端用 FileSystemObserver 或轮询感知变更，扫描本地快照、拉取远端快照，并与上次基线做三方对账，按大小、修改时间与内容哈希区分新增、修改、双改、删除与冲突。拉取自动增量；回写与删除列为待确认项，携带乐观锁版本与幂等键，版本不一致返回 409、幂等键复用返回冲突，冲突保留两侧而非静默覆盖。安全侧使用 bcrypt 口令、JWT、上传类型与 20 MB 大小校验、SSRF 地址检查与提示词注入防护；所有业务查询在 SQL 阶段按 user_id 前置过滤，不做全库检索再筛选，越权统一返回 404。</r>
+
+[P106 section=3 loc="/word/document.xml/w:body/*[87]" style="3"]
+<r i=1 loc="w:p[86]/w:r" bookmarks=["19"]>5 项目图片</r>
+
+[P107 section=3 loc="/word/document.xml/w:body/*[88]"]
+<r i=1 loc="w:p[87]/w:r">以下截图取自项目本地运行的真实界面，数据为实际使用记录。</r>
+
+[P108 section=3 loc="/word/document.xml/w:body/*[89]" style="4"]
+<r i=1 loc="w:p[88]/w:r" bookmarks=["20"]>5.1 会议工作台</r>
+
+[P109 section=3 loc="/word/document.xml/w:body/*[90]"]
+<r i=1 loc="w:p[89]/w:r" drawings=[{"relationship_id":"rId9","relationship_ids":["rId9"],"target":"media/image2.png","resolved_target":"word/media/image2.png","targets":[{"relationship_id":"rId9","target":"media/image2.png","resolved_target":"word/media/image2.png","target_mode":null}],"name":"Picture 2","alt_text":null,"size_emu":{"cx":"5219700","cy":"2752725"},"positioning":"wp:inline","location":"/w:document/w:body/w:p[89]/w:r/w:drawing","xml":"<w:drawing xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:wpc=\"http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas\" xmlns:cx=\"http://schemas.microsoft.com/office/drawing/2014/chartex\" xmlns:cx1=\"http://schemas.microsoft.com/office/drawing/2015/9/8/chartex\" xmlns:cx2=\"http://schemas.microsoft.com/office/drawing/2015/10/21/chartex\" xmlns:cx3=\"http://schemas.microsoft.com/office/drawing/2016/5/9/chartex\" xmlns:cx4=\"http://schemas.microsoft.com/office/drawing/2016/5/10/chartex\" xmlns:cx5=\"http://schemas.microsoft.com/office/drawing/2016/5/11/chartex\" xmlns:cx6=\"http://schemas.microsoft.com/office/drawing/2016/5/12/chartex\" xmlns:cx7=\"http://schemas.microsoft.com/office/drawing/2016/5/13/chartex\" xmlns:cx8=\"http://schemas.microsoft.com/office/drawing/2016/5/14/chartex\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:wp14=\"http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\" xmlns:w10=\"urn:schemas-microsoft-com:office:word\" xmlns:w15=\"http://schemas.microsoft.com/office/word/2012/wordml\" xmlns:wpg=\"http://schemas.microsoft.com/office/word/2010/wordprocessingGroup\" xmlns:wpi=\"http://schemas.microsoft.com/office/word/2010/wordprocessingInk\" xmlns:wne=\"http://schemas.microsoft.com/office/word/2006/wordml\" xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\" xmlns:wpsCustomData=\"http://www.wps.cn/officeDocument/2013/wpsCustomData\"><wp:inline distT=\"0\" distB=\"0\" distL=\"114300\" distR=\"114300\"><wp:extent cx=\"5219700\" cy=\"2752725\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"7620\" b=\"5715\"/><wp:docPr id=\"2\" name=\"Picture 2\"/><wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" noChangeAspect=\"1\"/></wp:cNvGraphicFramePr><a:graphic xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:nvPicPr><pic:cNvPr id=\"2\" name=\"Picture 2\"/><pic:cNvPicPr><a:picLocks noChangeAspect=\"1\"/></pic:cNvPicPr></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"rId9\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"5220000\" cy=\"2752958\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>"}]/>
+
+[P110 section=3 loc="/word/document.xml/w:body/*[91]" style="170"]
+<r i=1 loc="w:p[90]/w:r">图 5-1 工作台三段入口：资料预处理、实时录音转写、会后智能处理</r>
+
+[P111 section=3 loc="/word/document.xml/w:body/*[92]"]
+<r i=1 loc="w:p[91]/w:r">三张卡片对应会议的三段主线，每张先给出结论式说明，再列出三步产出。用户进入工作台即可判断当前会议走到哪一步、下一步该做什么。</r>
+
+[P112 section=3 loc="/word/document.xml/w:body/*[93]"]
+<r i=1 loc="w:p[92]/w:r" drawings=[{"relationship_id":"rId10","relationship_ids":["rId10"],"target":"media/image3.png","resolved_target":"word/media/image3.png","targets":[{"relationship_id":"rId10","target":"media/image3.png","resolved_target":"word/media/image3.png","target_mode":null}],"name":"Picture 3","alt_text":null,"size_emu":{"cx":"5219700","cy":"2820670"},"positioning":"wp:inline","location":"/w:document/w:body/w:p[92]/w:r/w:drawing","xml":"<w:drawing xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:wpc=\"http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas\" xmlns:cx=\"http://schemas.microsoft.com/office/drawing/2014/chartex\" xmlns:cx1=\"http://schemas.microsoft.com/office/drawing/2015/9/8/chartex\" xmlns:cx2=\"http://schemas.microsoft.com/office/drawing/2015/10/21/chartex\" xmlns:cx3=\"http://schemas.microsoft.com/office/drawing/2016/5/9/chartex\" xmlns:cx4=\"http://schemas.microsoft.com/office/drawing/2016/5/10/chartex\" xmlns:cx5=\"http://schemas.microsoft.com/office/drawing/2016/5/11/chartex\" xmlns:cx6=\"http://schemas.microsoft.com/office/drawing/2016/5/12/chartex\" xmlns:cx7=\"http://schemas.microsoft.com/office/drawing/2016/5/13/chartex\" xmlns:cx8=\"http://schemas.microsoft.com/office/drawing/2016/5/14/chartex\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:wp14=\"http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\" xmlns:w10=\"urn:schemas-microsoft-com:office:word\" xmlns:w15=\"http://schemas.microsoft.com/office/word/2012/wordml\" xmlns:wpg=\"http://schemas.microsoft.com/office/word/2010/wordprocessingGroup\" xmlns:wpi=\"http://schemas.microsoft.com/office/word/2010/wordprocessingInk\" xmlns:wne=\"http://schemas.microsoft.com/office/word/2006/wordml\" xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\" xmlns:wpsCustomData=\"http://www.wps.cn/officeDocument/2013/wpsCustomData\"><wp:inline distT=\"0\" distB=\"0\" distL=\"114300\" distR=\"114300\"><wp:extent cx=\"5219700\" cy=\"2820670\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"7620\" b=\"13970\"/><wp:docPr id=\"3\" name=\"Picture 3\"/><wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" noChangeAspect=\"1\"/></wp:cNvGraphicFramePr><a:graphic xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:nvPicPr><pic:cNvPr id=\"3\" name=\"Picture 3\"/><pic:cNvPicPr><a:picLocks noChangeAspect=\"1\"/></pic:cNvPicPr></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"rId10\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"5220000\" cy=\"2821033\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>"}]/>
+
+[P113 section=3 loc="/word/document.xml/w:body/*[94]" style="170"]
+<r i=1 loc="w:p[93]/w:r">图 5-2 资料预处理：上传区、材料列表与 AI 助手</r>
+
+[P114 section=3 loc="/word/document.xml/w:body/*[95]"]
+<r i=1 loc="w:p[94]/w:r">左侧是上传区与材料列表，右侧 AI 助手按会前速览、会议议程、发言要点、资料速查、待确认项与准备清单给出快捷入口。上传、提问与生成在同一屏完成，不必在页面之间跳转。</r>
+
+[P115 section=3 loc="/word/document.xml/w:body/*[96]"]
+<r i=1 loc="w:p[95]/w:r" drawings=[{"relationship_id":"rId11","relationship_ids":["rId11"],"target":"media/image4.png","resolved_target":"word/media/image4.png","targets":[{"relationship_id":"rId11","target":"media/image4.png","resolved_target":"word/media/image4.png","target_mode":null}],"name":"Picture 4","alt_text":null,"size_emu":{"cx":"5219700","cy":"2852420"},"positioning":"wp:inline","location":"/w:document/w:body/w:p[95]/w:r/w:drawing","xml":"<w:drawing xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:wpc=\"http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas\" xmlns:cx=\"http://schemas.microsoft.com/office/drawing/2014/chartex\" xmlns:cx1=\"http://schemas.microsoft.com/office/drawing/2015/9/8/chartex\" xmlns:cx2=\"http://schemas.microsoft.com/office/drawing/2015/10/21/chartex\" xmlns:cx3=\"http://schemas.microsoft.com/office/drawing/2016/5/9/chartex\" xmlns:cx4=\"http://schemas.microsoft.com/office/drawing/2016/5/10/chartex\" xmlns:cx5=\"http://schemas.microsoft.com/office/drawing/2016/5/11/chartex\" xmlns:cx6=\"http://schemas.microsoft.com/office/drawing/2016/5/12/chartex\" xmlns:cx7=\"http://schemas.microsoft.com/office/drawing/2016/5/13/chartex\" xmlns:cx8=\"http://schemas.microsoft.com/office/drawing/2016/5/14/chartex\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:wp14=\"http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\" xmlns:w10=\"urn:schemas-microsoft-com:office:word\" xmlns:w15=\"http://schemas.microsoft.com/office/word/2012/wordml\" xmlns:wpg=\"http://schemas.microsoft.com/office/word/2010/wordprocessingGroup\" xmlns:wpi=\"http://schemas.microsoft.com/office/word/2010/wordprocessingInk\" xmlns:wne=\"http://schemas.microsoft.com/office/word/2006/wordml\" xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\" xmlns:wpsCustomData=\"http://www.wps.cn/officeDocument/2013/wpsCustomData\"><wp:inline distT=\"0\" distB=\"0\" distL=\"114300\" distR=\"114300\"><wp:extent cx=\"5219700\" cy=\"2852420\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"7620\" b=\"12700\"/><wp:docPr id=\"4\" name=\"Picture 4\"/><wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" noChangeAspect=\"1\"/></wp:cNvGraphicFramePr><a:graphic xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:nvPicPr><pic:cNvPr id=\"4\" name=\"Picture 4\"/><pic:cNvPicPr><a:picLocks noChangeAspect=\"1\"/></pic:cNvPicPr></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"rId11\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"5220000\" cy=\"2852981\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>"}]/>
+
+[P116 section=3 loc="/word/document.xml/w:body/*[97]" style="170"]
+<r i=1 loc="w:p[96]/w:r">图 5-3 实时录音转写：本地录音与音频上传入口</r>
+
+[P117 section=3 loc="/word/document.xml/w:body/*[98]"]
+<r i=1 loc="w:p[97]/w:r">页面把开始实时录音与上传音频并列为两个入口：前者在浏览器内采集、按段增量转写，后者交由后台异步队列处理长音频。录音开始后转写流按段追加，发言人与时间戳同页呈现，结束后可直接进入会后处理。</r>
+
+[P118 section=3 loc="/word/document.xml/w:body/*[99]" style="4"]
+<r i=1 loc="w:p[98]/w:r" bookmarks=["21"]>5.2 会后智能处理</r>
+
+[P119 section=3 loc="/word/document.xml/w:body/*[100]"]
+<r i=1 loc="w:p[99]/w:r" drawings=[{"relationship_id":"rId12","relationship_ids":["rId12"],"target":"media/image5.png","resolved_target":"word/media/image5.png","targets":[{"relationship_id":"rId12","target":"media/image5.png","resolved_target":"word/media/image5.png","target_mode":null}],"name":"Picture 5","alt_text":null,"size_emu":{"cx":"5219700","cy":"2839720"},"positioning":"wp:inline","location":"/w:document/w:body/w:p[99]/w:r/w:drawing","xml":"<w:drawing xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:wpc=\"http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas\" xmlns:cx=\"http://schemas.microsoft.com/office/drawing/2014/chartex\" xmlns:cx1=\"http://schemas.microsoft.com/office/drawing/2015/9/8/chartex\" xmlns:cx2=\"http://schemas.microsoft.com/office/drawing/2015/10/21/chartex\" xmlns:cx3=\"http://schemas.microsoft.com/office/drawing/2016/5/9/chartex\" xmlns:cx4=\"http://schemas.microsoft.com/office/drawing/2016/5/10/chartex\" xmlns:cx5=\"http://schemas.microsoft.com/office/drawing/2016/5/11/chartex\" xmlns:cx6=\"http://schemas.microsoft.com/office/drawing/2016/5/12/chartex\" xmlns:cx7=\"http://schemas.microsoft.com/office/drawing/2016/5/13/chartex\" xmlns:cx8=\"http://schemas.microsoft.com/office/drawing/2016/5/14/chartex\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:wp14=\"http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\" xmlns:w10=\"urn:schemas-microsoft-com:office:word\" xmlns:w15=\"http://schemas.microsoft.com/office/word/2012/wordml\" xmlns:wpg=\"http://schemas.microsoft.com/office/word/2010/wordprocessingGroup\" xmlns:wpi=\"http://schemas.microsoft.com/office/word/2010/wordprocessingInk\" xmlns:wne=\"http://schemas.microsoft.com/office/word/2006/wordml\" xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\" xmlns:wpsCustomData=\"http://www.wps.cn/officeDocument/2013/wpsCustomData\"><wp:inline distT=\"0\" distB=\"0\" distL=\"114300\" distR=\"114300\"><wp:extent cx=\"5219700\" cy=\"2839720\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"7620\" b=\"10160\"/><wp:docPr id=\"5\" name=\"Picture 5\"/><wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" noChangeAspect=\"1\"/></wp:cNvGraphicFramePr><a:graphic xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:nvPicPr><pic:cNvPr id=\"5\" name=\"Picture 5\"/><pic:cNvPicPr><a:picLocks noChangeAspect=\"1\"/></pic:cNvPicPr></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"rId12\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"5220000\" cy=\"2840094\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>"}]/>
+
+[P120 section=3 loc="/word/document.xml/w:body/*[101]" style="170"]
+<r i=1 loc="w:p[100]/w:r">图 5-4 会后处理：纪要、记录、待办、检索与未解决问题</r>
+
+[P121 section=3 loc="/word/document.xml/w:body/*[102]"]
+<r i=1 loc="w:p[101]/w:r[1]">五类产出以卡片并列，每张卡片对应一个明确结果</r><r i=2 loc="w:p[101]/w:r[2]" lang={"w:eastAsia":"zh-CN"}>，</r><r i=3 loc="w:p[101]/w:r[3]">统一输入框接收各类整理、生成指令，入口集中，</r><r i=4 loc="w:p[101]/w:r[4]">避免用户在多个入口之间反复切换</r><r i=5 loc="w:p[101]/w:r[5]">。</r>
+
+[P122 section=3 loc="/word/document.xml/w:body/*[103]"]
+<r i=1 loc="w:p[102]/w:r[1]" drawings=[{"relationship_id":"rId13","relationship_ids":["rId13"],"target":"media/image6.png","resolved_target":"word/media/image6.png","targets":[{"relationship_id":"rId13","target":"media/image6.png","resolved_target":"word/media/image6.png","target_mode":null}],"name":"图片 1","alt_text":null,"size_emu":{"cx":"5749925","cy":"3145155"},"positioning":"wp:inline","location":"/w:document/w:body/w:p[102]/w:r[1]/w:drawing","xml":"<w:drawing xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:wpc=\"http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas\" xmlns:cx=\"http://schemas.microsoft.com/office/drawing/2014/chartex\" xmlns:cx1=\"http://schemas.microsoft.com/office/drawing/2015/9/8/chartex\" xmlns:cx2=\"http://schemas.microsoft.com/office/drawing/2015/10/21/chartex\" xmlns:cx3=\"http://schemas.microsoft.com/office/drawing/2016/5/9/chartex\" xmlns:cx4=\"http://schemas.microsoft.com/office/drawing/2016/5/10/chartex\" xmlns:cx5=\"http://schemas.microsoft.com/office/drawing/2016/5/11/chartex\" xmlns:cx6=\"http://schemas.microsoft.com/office/drawing/2016/5/12/chartex\" xmlns:cx7=\"http://schemas.microsoft.com/office/drawing/2016/5/13/chartex\" xmlns:cx8=\"http://schemas.microsoft.com/office/drawing/2016/5/14/chartex\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:wp14=\"http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\" xmlns:w10=\"urn:schemas-microsoft-com:office:word\" xmlns:w15=\"http://schemas.microsoft.com/office/word/2012/wordml\" xmlns:wpg=\"http://schemas.microsoft.com/office/word/2010/wordprocessingGroup\" xmlns:wpi=\"http://schemas.microsoft.com/office/word/2010/wordprocessingInk\" xmlns:wne=\"http://schemas.microsoft.com/office/word/2006/wordml\" xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\" xmlns:wpsCustomData=\"http://www.wps.cn/officeDocument/2013/wpsCustomData\"><wp:inline distT=\"0\" distB=\"0\" distL=\"114300\" distR=\"114300\"><wp:extent cx=\"5749925\" cy=\"3145155\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"10795\" b=\"9525\"/><wp:docPr id=\"8\" name=\"图片 1\"/><wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" noChangeAspect=\"1\"/></wp:cNvGraphicFramePr><a:graphic xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:nvPicPr><pic:cNvPr id=\"8\" name=\"图片 1\"/><pic:cNvPicPr><a:picLocks noChangeAspect=\"1\"/></pic:cNvPicPr></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"rId13\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"5749925\" cy=\"3145155\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>"}]/><r i=2 loc="w:p[102]/w:r[2]">
+</r><r i=3 loc="w:p[102]/w:r[3]" lang={"w:val":"en-US","w:eastAsia":"zh-CN"}>        会后智能处理模块同时</r><r i=4 loc="w:p[102]/w:r[4]" b=false>支持一键打开纪要进行富文本编辑、</r><r i=5 loc="w:p[102]/w:r[5]" b=false lang={"w:val":"en-US","w:eastAsia":"zh-CN"}>顶部提供简单常用的编辑按钮修改编辑文档，</r><r i=6 loc="w:p[102]/w:r[6]" b=false>确认内容，可直接导出 DOCX</r><r i=7 loc="w:p[102]/w:r[7]" b=false lang={"w:val":"en-US","w:eastAsia":"zh-CN"}>。</r>
+
+[P123 section=3 loc="/word/document.xml/w:body/*[104]" style="4"]
+<r i=1 loc="w:p[103]/w:r" bookmarks=["22"]>5.3 会议管理与记忆</r>
+
+[P124 section=3 loc="/word/document.xml/w:body/*[105]"]
+<r i=1 loc="w:p[104]/w:r" drawings=[{"relationship_id":"rId14","relationship_ids":["rId14"],"target":"media/image7.png","resolved_target":"word/media/image7.png","targets":[{"relationship_id":"rId14","target":"media/image7.png","resolved_target":"word/media/image7.png","target_mode":null}],"name":"Picture 6","alt_text":null,"size_emu":{"cx":"5219700","cy":"2851150"},"positioning":"wp:inline","location":"/w:document/w:body/w:p[104]/w:r/w:drawing","xml":"<w:drawing xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:wpc=\"http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas\" xmlns:cx=\"http://schemas.microsoft.com/office/drawing/2014/chartex\" xmlns:cx1=\"http://schemas.microsoft.com/office/drawing/2015/9/8/chartex\" xmlns:cx2=\"http://schemas.microsoft.com/office/drawing/2015/10/21/chartex\" xmlns:cx3=\"http://schemas.microsoft.com/office/drawing/2016/5/9/chartex\" xmlns:cx4=\"http://schemas.microsoft.com/office/drawing/2016/5/10/chartex\" xmlns:cx5=\"http://schemas.microsoft.com/office/drawing/2016/5/11/chartex\" xmlns:cx6=\"http://schemas.microsoft.com/office/drawing/2016/5/12/chartex\" xmlns:cx7=\"http://schemas.microsoft.com/office/drawing/2016/5/13/chartex\" xmlns:cx8=\"http://schemas.microsoft.com/office/drawing/2016/5/14/chartex\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:wp14=\"http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\" xmlns:w10=\"urn:schemas-microsoft-com:office:word\" xmlns:w15=\"http://schemas.microsoft.com/office/word/2012/wordml\" xmlns:wpg=\"http://schemas.microsoft.com/office/word/2010/wordprocessingGroup\" xmlns:wpi=\"http://schemas.microsoft.com/office/word/2010/wordprocessingInk\" xmlns:wne=\"http://schemas.microsoft.com/office/word/2006/wordml\" xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\" xmlns:wpsCustomData=\"http://www.wps.cn/officeDocument/2013/wpsCustomData\"><wp:inline distT=\"0\" distB=\"0\" distL=\"114300\" distR=\"114300\"><wp:extent cx=\"5219700\" cy=\"2851150\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"7620\" b=\"13970\"/><wp:docPr id=\"6\" name=\"Picture 6\"/><wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" noChangeAspect=\"1\"/></wp:cNvGraphicFramePr><a:graphic xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:nvPicPr><pic:cNvPr id=\"6\" name=\"Picture 6\"/><pic:cNvPicPr><a:picLocks noChangeAspect=\"1\"/></pic:cNvPicPr></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"rId14\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"5220000\" cy=\"2851238\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>"}]/>
+
+[P125 section=3 loc="/word/document.xml/w:body/*[106]" style="170"]
+<r i=1 loc="w:p[105]/w:r">图 5-5 会议管理：分类导航、会议卡片与状态标记</r>
+
+[P126 section=3 loc="/word/document.xml/w:body/*[107]"]
+<r i=1 loc="w:p[106]/w:r[1]">左侧按场景分类，右侧双列卡片显示会议时间、资料状态与进行中标记，顶部提供本地文件夹与模板管理入口</r><r i=2 loc="w:p[106]/w:r[2]" lang={"w:eastAsia":"zh-CN"}>，</r><r i=3 loc="w:p[106]/w:r[3]">本地文件夹支持文件双向同步，模板可预设纪要与速览生成风格。</r><r i=4 loc="w:p[106]/w:r[4]">分类与状态同屏可见，会议再多也能快速定位。</r>
+
+[P127 section=3 loc="/word/document.xml/w:body/*[108]"]
+<r i=1 loc="w:p[107]/w:r" drawings=[{"relationship_id":"rId15","relationship_ids":["rId15"],"target":"media/image8.png","resolved_target":"word/media/image8.png","targets":[{"relationship_id":"rId15","target":"media/image8.png","resolved_target":"word/media/image8.png","target_mode":null}],"name":"Picture 7","alt_text":null,"size_emu":{"cx":"5219700","cy":"2817495"},"positioning":"wp:inline","location":"/w:document/w:body/w:p[107]/w:r/w:drawing","xml":"<w:drawing xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:wpc=\"http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas\" xmlns:cx=\"http://schemas.microsoft.com/office/drawing/2014/chartex\" xmlns:cx1=\"http://schemas.microsoft.com/office/drawing/2015/9/8/chartex\" xmlns:cx2=\"http://schemas.microsoft.com/office/drawing/2015/10/21/chartex\" xmlns:cx3=\"http://schemas.microsoft.com/office/drawing/2016/5/9/chartex\" xmlns:cx4=\"http://schemas.microsoft.com/office/drawing/2016/5/10/chartex\" xmlns:cx5=\"http://schemas.microsoft.com/office/drawing/2016/5/11/chartex\" xmlns:cx6=\"http://schemas.microsoft.com/office/drawing/2016/5/12/chartex\" xmlns:cx7=\"http://schemas.microsoft.com/office/drawing/2016/5/13/chartex\" xmlns:cx8=\"http://schemas.microsoft.com/office/drawing/2016/5/14/chartex\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:wp14=\"http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\" xmlns:w10=\"urn:schemas-microsoft-com:office:word\" xmlns:w15=\"http://schemas.microsoft.com/office/word/2012/wordml\" xmlns:wpg=\"http://schemas.microsoft.com/office/word/2010/wordprocessingGroup\" xmlns:wpi=\"http://schemas.microsoft.com/office/word/2010/wordprocessingInk\" xmlns:wne=\"http://schemas.microsoft.com/office/word/2006/wordml\" xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\" xmlns:wpsCustomData=\"http://www.wps.cn/officeDocument/2013/wpsCustomData\"><wp:inline distT=\"0\" distB=\"0\" distL=\"114300\" distR=\"114300\"><wp:extent cx=\"5219700\" cy=\"2817495\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"7620\" b=\"1905\"/><wp:docPr id=\"7\" name=\"Picture 7\"/><wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" noChangeAspect=\"1\"/></wp:cNvGraphicFramePr><a:graphic xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:nvPicPr><pic:cNvPr id=\"7\" name=\"Picture 7\"/><pic:cNvPicPr><a:picLocks noChangeAspect=\"1\"/></pic:cNvPicPr></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"rId15\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"5220000\" cy=\"2817925\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>"}]/>
+
+[P128 section=3 loc="/word/document.xml/w:body/*[109]" style="170"]
+<r i=1 loc="w:p[108]/w:r">图 5-6 记忆中心：角色、工作场景与表达偏好</r>
+
+[P129 section=3 loc="/word/document.xml/w:body/*[110]"]
+<r i=1 loc="w:p[109]/w:r">记忆中心只保留三项需要用户亲自确认的信息，保存后作为实体记忆注入上下文，并受总长限制；它只影响表达与模板偏好，不覆盖材料事实与权限规则。</r>
+
+[P130 section=3 loc="/word/document.xml/w:body/*[111]" style="3"]
+<r i=1 loc="w:p[110]/w:r" bookmarks=["23"]>6 总结</r>
+
+[P131 section=3 loc="/word/document.xml/w:body/*[112]"]
+<r i=1 loc="w:p[111]/w:r">OpenMIND 将会议拆解为可管理、可追溯、可确认的环节，构建会前研读、会中记录、会后纪要、行动跟进的完整闭环。项目坚持三条原则：回答必有来源、AI 结果仅作候选、数据与密钥归用户自主掌控。当前版本已验证核心链路，检索重排、MCP 接入，详细实现见技术文档。</r>

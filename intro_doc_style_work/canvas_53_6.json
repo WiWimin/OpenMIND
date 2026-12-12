@@ -1,0 +1,11 @@
+{
+  "ok": true,
+  "identity": "user",
+  "data": {
+    "document": {
+      "content": "<fragment mode=\"section\" requested-start=\"doxa0zprN43rSb6Sh77huPQ15VV\"><h2 id=\"doxa0zprN43rSb6Sh77huPQ15VV\"><bookmark-start id=\"22\" name=\"_Toc5001\"/>5.3 会议管理与记忆<bookmark-end id=\"22\"/></h2><p id=\"doxPoKRTUFz8obRaP3idCAesara\" align=\"center\" spacing-before=\"6pt\" spacing-after=\"0pt\" first-line-indent=\"0pt\" keep-next=\"true\"><img id=\"doxgJgVFNSiGqxztJhqd5BLHZhJ\" src=\"SRjzbER9gorReQxKP9EcaX8Qnrd\" width=\"411\" height=\"224.5\" name=\"image7.png\" mime=\"image/png\"/></p><p id=\"doxePxN4s6r2sy7WbSKg3U89fz0\" keep-next=\"false\">图 5-5 会议管理：分类导航、会议卡片与状态标记</p><p id=\"doxKDoWofFuBlRwpb76mnyMhWKC\">左侧按场景分类，右侧双列卡片显示会议时间、资料状态与进行中标记，顶部提供本地文件夹与模板管理入口<span font-hint=\"eastAsia\">，本地文件夹支持文件双向同步，模板可预设纪要与速览生成风格。</span>分类与状态同屏可见，会议再多也能快速定位。</p><p id=\"doxAXaWQXrrzPMaCkcIYcxhBGBX\" align=\"center\" spacing-before=\"6pt\" spacing-after=\"0pt\" first-line-indent=\"0pt\" keep-next=\"true\"><img id=\"doxNkOWPHV43aosJNC7VC1uIf2J\" src=\"XaIXbc1jho8mRAxvCvncKkjGnje\" width=\"411\" height=\"221.85\" name=\"image8.png\" mime=\"image/png\"/></p><p id=\"doxi1FkzxaQh3gUtLYypJANzR6u\" keep-next=\"false\">图 5-6 记忆中心：角色、工作场景与表达偏好</p><p id=\"doxKpdFXHyXDhl829NWwdIcbe2v\">记忆中心只保留三项需要用户亲自确认的信息，保存后作为实体记忆注入上下文，并受总长限制；它只影响表达与模板偏好，不覆盖材料事实与权限规则。</p></fragment>",
+      "document_id": "tDdYOLdzDF3jWgLK3jR0AL3sXzW",
+      "revision_id": 0
+    }
+  }
+}
