@@ -1,6 +1,6 @@
 <template>
   <section class="home">
-    <!-- Hero 横幅：渐变背景融入页面，保留鹦鹉 IP -->
+    <!-- Hero 横幅：渐变背景融入页面，标语居中，右侧 IP -->
     <section class="home__hero">
       <div class="home__hero-mask" aria-hidden="true" />
       <div class="home__hero-copy">
@@ -9,13 +9,11 @@
           今天有 <strong>{{ stats.scheduled }}</strong> 场会议和
           <strong>{{ stats.todo }}</strong> 项待办任务
         </p>
-        <span class="home__tag">
-          <NavIcon name="sparkle" :size="14" />
-          专注高效 · 从每一场会议开始
-        </span>
       </div>
-      <!-- 鹦鹉 IP -->
-      <img class="home__hero-ip" :src="parrotUrl" alt="" aria-hidden="true" />
+      <!-- 标语居中：好看字体 + 稍斜 -->
+      <p class="home__hero-slogan">专注高效 · 从每一场会议开始</p>
+      <!-- IP 形象（使用 robot，避免与工作台鹦鹉重复） -->
+      <img class="home__hero-ip" :src="robotUrl" alt="" aria-hidden="true" />
     </section>
 
     <ErrorMessage
@@ -25,28 +23,6 @@
       retryable
       @retry="loadStats"
     />
-
-    <!-- 今日概览数据条：2 个指标，无边框，分隔线区分 -->
-    <div class="home__stats-bar">
-      <div class="home__stat">
-        <span class="home__stat-icon home__stat-icon--blue">
-          <NavIcon name="video" :size="16" />
-        </span>
-        <div>
-          <div class="home__stat-num">{{ stats.scheduled }}</div>
-          <div class="home__stat-label">今日会议</div>
-        </div>
-      </div>
-      <div class="home__stat">
-        <span class="home__stat-icon home__stat-icon--amber">
-          <NavIcon name="tasks" :size="16" />
-        </span>
-        <div>
-          <div class="home__stat-num">{{ stats.todo }}</div>
-          <div class="home__stat-label">待办任务</div>
-        </div>
-      </div>
-    </div>
 
     <!-- 分隔线 -->
     <div class="home__divider" />
@@ -182,7 +158,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import { listMeetings } from '@/api/meetings'
 import { listTasks, updateTask } from '@/api/tasks'
-import parrotUrl from '@/assets/ip/assistant-parrot.png'
+import robotUrl from '@/assets/ip/assistant-robot.png'
 import AppButton from '@/components/AppButton.vue'
 import CreateMeetingDialog from '@/components/CreateMeetingDialog.vue'
 import EmptyState from '@/components/EmptyState.vue'
@@ -355,7 +331,7 @@ watch(
   gap: var(--space-4);
 }
 
-/* === Hero 横幅：融入背景，保留鹦鹉 IP === */
+/* === Hero 横幅：渐变背景，标语居中，右侧 IP === */
 .home__hero {
   position: relative;
   overflow: hidden;
@@ -405,23 +381,31 @@ watch(
   font-weight: 700;
 }
 
-.home__tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  margin-top: var(--space-3);
-  padding: 0.3rem 0.8rem;
-  color: #ffffff;
-  font-size: 0.75rem;
+/* 标语：居中浮于 Hero，好看字体 + 稍斜 */
+.home__hero-slogan {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) skewX(-4deg);
+  z-index: 1;
+  margin: 0;
+  padding: 0.35rem 1.2rem;
+  color: rgba(255, 255, 255, 0.92);
+  font-family: var(--font-display);
+  font-size: 1.0625rem;
   font-weight: 600;
-  background: rgba(255, 255, 255, 0.14);
-  border: 1px solid rgba(255, 255, 255, 0.24);
+  font-style: italic;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: var(--radius-pill);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.1);
 }
 
-/* 鹦鹉 IP：右侧浮在 Hero 上 */
+/* IP 形象：右侧浮在 Hero 上 */
 .home__hero-ip {
   position: absolute;
   right: 1.5rem;
@@ -431,63 +415,6 @@ watch(
   height: auto;
   filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.12));
   pointer-events: none;
-}
-
-/* === 今日概览数据条：2 个指标，无边框，分隔线区分 === */
-.home__stats-bar {
-  display: flex;
-  align-items: center;
-  padding: 0 0.25rem;
-}
-
-.home__stat {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.35rem 1.25rem;
-  position: relative;
-}
-
-.home__stat:not(:last-child)::after {
-  content: '';
-  position: absolute;
-  right: 0;
-  top: 25%;
-  bottom: 25%;
-  width: 1px;
-  background: var(--color-border);
-}
-
-.home__stat-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: var(--radius-sm);
-}
-
-.home__stat-icon--blue {
-  background: var(--color-primary-soft);
-  color: var(--color-primary);
-}
-
-.home__stat-icon--amber {
-  background: #fef3c7;
-  color: #b45309;
-}
-
-.home__stat-num {
-  font-size: 1.125rem;
-  font-weight: 700;
-  line-height: 1;
-  color: var(--color-foreground);
-}
-
-.home__stat-label {
-  font-size: 0.6875rem;
-  color: var(--color-muted-foreground);
-  margin-top: 2px;
 }
 
 /* === 分隔线 === */
@@ -733,6 +660,15 @@ watch(
 
   .home__hero-ip {
     display: none;
+  }
+
+  /* 小屏下标语缩小并下移，避免与左侧文案重叠 */
+  .home__hero-slogan {
+    font-size: 0.8125rem;
+    padding: 0.25rem 0.7rem;
+    top: auto;
+    bottom: 0.6rem;
+    transform: translate(-50%, 0) skewX(-4deg);
   }
 
   .home__meeting {
