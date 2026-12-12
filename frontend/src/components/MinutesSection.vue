@@ -9,7 +9,6 @@
     <EmptyState
       v-else-if="items.length === 0"
       title="还没有纪要"
-      description="基于会议记录生成会议纪要，确认后可提取行动项。"
     />
 
     <!-- 文档编辑区：打开即展示最新一版正文，操作按钮在编辑区上方工具栏右侧 -->

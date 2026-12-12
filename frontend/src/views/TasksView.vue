@@ -1,6 +1,6 @@
 <template>
   <section class="tasks-view">
-    <PageHeader title="我的任务">
+    <PageHeader title="我的任务" back>
       <template #actions>
         <AppButton variant="ghost" @click="goArchive">已归档任务</AppButton>
       </template>

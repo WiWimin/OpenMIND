@@ -1,6 +1,6 @@
 <template>
   <section class="meeting-manage">
-    <PageHeader title="会议管理">
+    <PageHeader title="会议管理" back>
       <template #actions>
         <AppButton variant="ghost" @click="onWorkspaceButton">{{ workspaceButtonLabel }}</AppButton>
         <AppButton variant="ghost" @click="goTemplates">模板管理</AppButton>
@@ -110,7 +110,6 @@
           <EmptyState
             v-else-if="activeFolderMeetings.length === 0"
             :title="emptyTitle"
-            :description="emptyDescription"
           >
             <AppButton @click="openCreate">新建会议</AppButton>
           </EmptyState>
@@ -358,16 +357,6 @@ const emptyTitle = computed(() => {
   return view.value === 'root' ? '还没有符合条件的会议' : '该分类下还没有会议'
 })
 
-const emptyDescription = computed(() => {
-  if (searchActive.value) {
-    return '换个关键词试试，或清空搜索查看全部会议。'
-  }
-  if (view.value === 'root') {
-    return '创建一场会议，开始资料预处理、录音转写与纪要生成。'
-  }
-  return '新建一场会议，或把已有会议归入此分类。'
-})
-
 const breadcrumbItems = computed(() => {
   if (view.value === 'meeting') {
     return [
@@ -429,8 +418,9 @@ function goWorkbench(): void {
   if (!activeMeeting.value) {
     return
   }
+  // 会议文件列表 → 会议工作台：直达资料预处理（跳过已移除的 3 卡片页）
   void router.push({
-    name: ROUTE_NAMES.newMeeting,
+    name: ROUTE_NAMES.preprocess,
     query: { meetingId: activeMeeting.value.meeting_id },
   })
 }

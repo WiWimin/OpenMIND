@@ -19,11 +19,12 @@ const { pushMock, routeState } = vi.hoisted(() => ({
     query: {} as Record<string, string>,
     params: {} as Record<string, string>,
     meta: {} as Record<string, unknown>,
+    hash: '',
   },
 }))
 
 vi.mock('vue-router', () => ({
-  useRouter: () => ({ push: pushMock }),
+  useRouter: () => ({ push: pushMock, replace: vi.fn() }),
   useRoute: () => routeState,
 }))
 
@@ -114,19 +115,25 @@ describe('WorkspaceLayout', () => {
     expect(wrapper.text()).toContain('Alice')
   })
 
-  it('renders the four top-level navigation entries without the settings and knowledge modules', () => {
+  it('renders the top-level navigation entries and the new-meeting button', () => {
     const { wrapper } = mountLayout()
 
+    // 顶部导航不包含新建会议（独立按钮）
     const labels = wrapper.findAll('.workspace__topnav-link').map((node) => node.text())
-    expect(labels).toEqual(['主页', '新建会议', '会议管理', '任务管理'])
+    expect(labels).toEqual(['主页', '会议管理', '任务管理'])
     expect(wrapper.text()).not.toContain('系统设置')
+
+    // 新建会议是独立按钮
+    const newBtn = wrapper.find('.workspace__new-btn')
+    expect(newBtn.exists()).toBe(true)
+    expect(newBtn.text()).toContain('新建会议')
   })
 
   it('renders the home group sidebar links and the settings menu entries', () => {
     const { wrapper } = mountLayout()
 
     const links = wrapper.findAll('.workspace__quick-link').map((node) => node.text())
-    expect(links).toEqual(['概览', '我的会议', '待办任务'])
+    expect(links).toEqual(['我的会议', '待办任务'])
     expect(wrapper.text()).toContain('设置')
     expect(wrapper.text()).toContain('模型配置')
     expect(wrapper.text()).toContain('记忆中心')
@@ -139,7 +146,7 @@ describe('WorkspaceLayout', () => {
     const { wrapper } = mountLayout()
 
     const links = wrapper.findAll('.workspace__quick-link').map((node) => node.text())
-    expect(links).toEqual(['会议列表', '模板中心', '会议工作台'])
+    expect(links).toEqual(['会议列表', '模板中心'])
   })
 
   it('renders the tasks group sidebar links on task routes', () => {
@@ -186,19 +193,16 @@ describe('WorkspaceLayout', () => {
     expect(pushMock).toHaveBeenCalledWith({ name: 'login' })
   })
 
-  it('opens the create dialog from the top-nav 新建会议 entry', async () => {
+  it('opens the create dialog from the new-meeting button', async () => {
     const { wrapper } = mountLayout()
     await flushPromises()
 
     expect(wrapper.find('.meeting-form').exists()).toBe(false)
 
-    const entry = wrapper
-      .findAll('.workspace__topnav-link')
-      .find((node) => node.text() === '新建会议')
-    await entry?.trigger('click')
+    await wrapper.get('.workspace__new-btn').trigger('click')
     await flushPromises()
 
-    // 顶部导航的「新建会议」不跳路由，直接弹出创建会议窗口
+    // 新建会议按钮不跳路由，直接弹出创建会议窗口
     expect(wrapper.find('.meeting-form').exists()).toBe(true)
     expect(pushMock).not.toHaveBeenCalled()
   })

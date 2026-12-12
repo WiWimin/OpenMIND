@@ -7,59 +7,55 @@
       </RouterLink>
 
       <nav class="workspace__topnav" aria-label="一级导航">
-        <template v-for="module in topModules" :key="module.key">
-          <!-- 新建会议：弹出创建窗口（与主页/会议管理/阶段页同一入口），不走路由跳转 -->
-          <button
-            v-if="module.key === 'new-meeting'"
-            type="button"
-            class="workspace__topnav-link workspace__topnav-link--button"
-            @click="openCreate"
-          >
-            <NavIcon class="workspace__topnav-icon" :name="module.icon" :size="16" />
-            {{ module.label }}
-          </button>
-          <RouterLink
-            v-else
-            class="workspace__topnav-link"
-            :to="{ name: module.routeName }"
-          >
-            <NavIcon class="workspace__topnav-icon" :name="module.icon" :size="16" />
-            {{ module.label }}
-          </RouterLink>
-        </template>
+        <RouterLink
+          v-for="module in navModules"
+          :key="module.key"
+          class="workspace__topnav-link"
+          :to="{ name: module.routeName }"
+        >
+          <NavIcon class="workspace__topnav-icon" :name="module.icon" :size="16" />
+          {{ module.label }}
+        </RouterLink>
       </nav>
 
+      <!-- 新建会议：独立按钮，弹出创建窗口 -->
+      <button type="button" class="workspace__new-btn" @click="openCreate">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        新建会议
+      </button>
+
+      <div class="workspace__topbar-divider" />
+
+      <!-- 快速搜索（Ctrl+K） -->
+      <button
+        type="button"
+        class="workspace__search-trigger"
+        aria-label="快速搜索"
+        @click="openSearch"
+      >
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.6"/>
+          <path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+        <span class="workspace__search-text">搜索或跳转…</span>
+        <kbd class="workspace__search-hint">Ctrl K</kbd>
+      </button>
+
       <div class="workspace__topbar-actions">
-        <details ref="noticeEl" class="workspace__notice">
-          <summary class="workspace__notice-summary" aria-label="消息提醒">
-            <NavIcon name="bell" :size="19" />
-            <span v-if="noticeCount > 0" class="workspace__notice-badge">
-              {{ noticeCount > 99 ? '99+' : noticeCount }}
-            </span>
-          </summary>
-          <div class="workspace__menu" role="menu" aria-label="消息提醒">
-            <p class="workspace__menu-head">
-              <strong>消息提醒</strong>
-              <span>会议与任务的最新动态</span>
-            </p>
-            <RouterLink
-              class="workspace__menu-item workspace__menu-item--stacked"
-              role="menuitem"
-              :to="{ name: ROUTE_NAMES.tasks }"
-            >
-              <strong>待办任务</strong>
-              <span>{{ noticeTodo > 0 ? `${noticeTodo} 项待处理` : '暂无待办' }}</span>
-            </RouterLink>
-            <RouterLink
-              class="workspace__menu-item workspace__menu-item--stacked"
-              role="menuitem"
-              :to="{ name: ROUTE_NAMES.meetings }"
-            >
-              <strong>会议安排</strong>
-              <span>{{ noticeScheduled > 0 ? `${noticeScheduled} 场待进行` : '暂无安排' }}</span>
-            </RouterLink>
-          </div>
-        </details>
+        <!-- 消息提醒：简化为徽章 + 点击跳转 -->
+        <button
+          type="button"
+          class="workspace__notice-btn"
+          aria-label="消息提醒"
+          @click="goNotifications"
+        >
+          <NavIcon name="bell" :size="19" />
+          <span v-if="noticeCount > 0" class="workspace__notice-badge">
+            {{ noticeCount > 99 ? '99+' : noticeCount }}
+          </span>
+        </button>
 
         <details ref="menuEl" class="workspace__account">
           <summary class="workspace__account-summary" aria-label="账户菜单">
@@ -131,17 +127,31 @@
         </button>
 
         <nav class="workspace__quicknav" aria-label="侧边导航">
-          <RouterLink
-            v-for="link in sideLinks"
-            :key="link.label"
-            class="workspace__quick-link"
-            :class="{ 'workspace__quick-link--active': isSideActive(link) }"
-            :title="asideCollapsed ? link.label : undefined"
-            :to="{ name: link.routeName, query: link.query }"
-          >
-            <NavIcon class="workspace__quick-icon" :name="link.icon" :size="17" />
-            <span class="workspace__quick-label">{{ link.label }}</span>
-          </RouterLink>
+          <template v-for="link in sideLinks" :key="link.label">
+            <!-- 跨路由链接：RouterLink -->
+            <RouterLink
+              v-if="link.routeName"
+              class="workspace__quick-link"
+              :class="{ 'workspace__quick-link--active': isSideActive(link) }"
+              :title="asideCollapsed ? link.label : undefined"
+              :to="{ name: link.routeName }"
+            >
+              <NavIcon class="workspace__quick-icon" :name="link.icon" :size="17" />
+              <span class="workspace__quick-label">{{ link.label }}</span>
+            </RouterLink>
+            <!-- 页内锚点 / 筛选：button 触发 router.replace -->
+            <button
+              v-else
+              type="button"
+              class="workspace__quick-link"
+              :class="{ 'workspace__quick-link--active': isSideActive(link) }"
+              :title="asideCollapsed ? link.label : undefined"
+              @click="onSideClick(link)"
+            >
+              <NavIcon class="workspace__quick-icon" :name="link.icon" :size="17" />
+              <span class="workspace__quick-label">{{ link.label }}</span>
+            </button>
+          </template>
         </nav>
 
         <div class="workspace__aside-foot">
@@ -295,7 +305,6 @@ function openCreate(): void {
   closeMenus()
   createDialog.value?.open()
 }
-const noticeEl = ref<HTMLDetailsElement | null>(null)
 const menuEl = ref<HTMLDetailsElement | null>(null)
 const settingsEl = ref<HTMLDetailsElement | null>(null)
 const isLoggingOut = ref(false)
@@ -330,19 +339,45 @@ const sideLinks = computed<SideLink[]>(() =>
   SIDE_GROUPS[sideGroupForRoute(route.name ? String(route.name) : undefined)],
 )
 
-// 侧边栏二级项按路由 + 状态筛选高亮；同一页面只高亮当前一项
+// 侧边栏高亮：按路由 + 筛选/锚点匹配
 function isSideActive(link: SideLink): boolean {
   if (!route.name || !link.match.includes(String(route.name))) {
     return false
   }
-  if (link.matchStatus !== undefined) {
-    return String(route.query.status ?? '') === link.matchStatus
+  // 筛选类：按 query.status 匹配
+  if (link.filter !== undefined) {
+    return String(route.query.status ?? '') === link.filter
+  }
+  // 锚点类：按 hash 匹配
+  if (link.anchor) {
+    return route.hash === `#${link.anchor}`
   }
   return true
 }
 
-// 系统设置入口收纳进左下角“设置”菜单，顶部一级导航不再展示
-const topModules = NAV_MODULES.filter((module) => module.key !== 'system')
+// 页内导航点击：锚点滚动 or 状态筛选（不跨路由）
+function onSideClick(link: SideLink): void {
+  if (link.anchor) {
+    void router.replace({ hash: `#${link.anchor}` })
+  } else if (link.filter !== undefined) {
+    void router.replace({ query: { status: link.filter }, hash: '' })
+  }
+}
+
+// 消息提醒：点击跳转任务页
+function goNotifications(): void {
+  void router.push({ name: ROUTE_NAMES.tasks })
+}
+
+// 快速搜索（预留入口，后续迭代接入命令面板）
+function openSearch(): void {
+  // TODO: 接入 Ctrl+K 命令面板
+}
+
+// 顶部导航：排除系统设置和新建会议（新建会议独立渲染为按钮）
+const navModules = NAV_MODULES.filter(
+  (module) => module.key !== 'system' && module.key !== 'new-meeting',
+)
 
 const noticeTodo = ref(0)
 const noticeScheduled = ref(0)
@@ -362,7 +397,7 @@ async function refreshNotices(): Promise<void> {
 }
 
 function closeMenus(): void {
-  for (const element of [noticeEl.value, menuEl.value, settingsEl.value]) {
+  for (const element of [menuEl.value, settingsEl.value]) {
     if (element) {
       element.open = false
     }
@@ -413,10 +448,9 @@ async function handleLogout(): Promise<void> {
   position: sticky;
   top: 0;
   z-index: 60;
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  display: flex;
   align-items: center;
-  gap: var(--space-5);
+  gap: var(--space-3);
   height: 56px;
   padding: 0 var(--space-5);
   background: rgba(255, 255, 255, 0.92);
@@ -430,7 +464,6 @@ async function handleLogout(): Promise<void> {
   align-items: center;
   gap: var(--space-2);
   flex: 0 0 auto;
-  justify-self: start;
   text-decoration: none;
 }
 
@@ -454,7 +487,7 @@ async function handleLogout(): Promise<void> {
 .workspace__topnav {
   display: flex;
   align-items: center;
-  justify-self: center;
+  flex: 0 1 auto;
   gap: var(--space-1);
   min-width: 0;
   height: 100%;
@@ -492,51 +525,114 @@ async function handleLogout(): Promise<void> {
   background: var(--color-primary-soft);
 }
 
-/* 顶部导航里的按钮型入口（新建会议弹窗）：还原按钮默认样式 */
-.workspace__topnav-link--button {
+/* 新建会议独立按钮 */
+.workspace__new-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  padding: 0.38rem 0.85rem;
+  color: #ffffff;
   font: inherit;
-  font-size: 0.875rem;
-  font-weight: 550;
-  background: transparent;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--color-primary);
   border: 0;
+  border-radius: var(--radius-pill);
   cursor: pointer;
+  transition:
+    background var(--transition-fast),
+    box-shadow var(--transition-fast);
+}
+
+.workspace__new-btn:hover {
+  background: var(--color-primary-strong);
+  box-shadow: 0 2px 8px rgba(21, 94, 239, 0.28);
+}
+
+/* 顶栏分隔线 */
+.workspace__topbar-divider {
+  flex: 0 0 auto;
+  width: 1px;
+  height: 20px;
+  background: var(--color-border);
+}
+
+/* 快速搜索触发器 */
+.workspace__search-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  max-width: 22rem;
+  min-width: 8rem;
+  padding: 0.38rem 0.7rem;
+  color: var(--color-muted-foreground);
+  font: inherit;
+  font-size: 0.8125rem;
+  text-align: left;
+  background: var(--color-surface-muted);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition:
+    border-color var(--transition-fast),
+    background var(--transition-fast);
+}
+
+.workspace__search-trigger:hover {
+  border-color: var(--color-border);
+  background: var(--color-surface-strong);
+}
+
+.workspace__search-text {
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspace__search-hint {
+  flex: 0 0 auto;
+  padding: 1px 5px;
+  color: var(--color-subtle-foreground);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  font-family: var(--font-mono, monospace);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
 }
 
 .workspace__topbar-actions {
   display: flex;
   align-items: center;
-  justify-self: end;
-  gap: var(--space-1);
   flex: 0 0 auto;
+  gap: var(--space-1);
+  margin-left: auto;
 }
 
-/* 消息提醒 */
-.workspace__notice {
-  position: relative;
-}
-
-.workspace__notice-summary {
+/* 消息提醒：简化为图标按钮 + 徽章 */
+.workspace__notice-btn {
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 2.35rem;
   height: 2.35rem;
+  flex: 0 0 auto;
   color: var(--color-muted-foreground);
+  background: transparent;
+  border: 0;
   border-radius: 50%;
   cursor: pointer;
-  list-style: none;
   transition:
     background var(--transition-fast),
     color var(--transition-fast);
 }
 
-.workspace__notice-summary::-webkit-details-marker {
-  display: none;
-}
-
-.workspace__notice-summary:hover,
-.workspace__notice[open] .workspace__notice-summary {
+.workspace__notice-btn:hover {
   color: var(--color-foreground);
   background: var(--color-surface-muted);
 }
@@ -1040,6 +1136,21 @@ async function handleLogout(): Promise<void> {
     mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 18px), transparent 100%);
   }
 
+  /* 小屏搜索只保留图标 */
+  .workspace__search-text,
+  .workspace__search-hint {
+    display: none;
+  }
+
+  .workspace__search-trigger {
+    flex: 0 0 auto;
+    max-width: none;
+    width: 2.35rem;
+    height: 2.35rem;
+    padding: 0;
+    justify-content: center;
+  }
+
   .workspace__body {
     flex-direction: column;
   }
@@ -1121,6 +1232,12 @@ async function handleLogout(): Promise<void> {
     display: none;
   }
 
+  /* 极小屏隐藏搜索和分隔线，腾出导航空间 */
+  .workspace__search-trigger,
+  .workspace__topbar-divider {
+    display: none;
+  }
+
   .workspace__menu-item {
     padding: 0.7rem var(--space-2);
   }
@@ -1132,6 +1249,11 @@ async function handleLogout(): Promise<void> {
   .workspace__topnav-link {
     padding: 0 var(--space-2);
     font-size: 0.8125rem;
+  }
+
+  .workspace__new-btn {
+    padding: 0.35rem 0.6rem;
+    font-size: 0.75rem;
   }
 
   .workspace__main {

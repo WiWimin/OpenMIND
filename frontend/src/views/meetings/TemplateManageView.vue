@@ -72,7 +72,6 @@
       <EmptyState
         v-else-if="filteredTemplates.length === 0"
         title="没有匹配的模板"
-        description="调整搜索关键词或筛选条件试试。"
       />
       <div v-else class="template-grid">
         <article

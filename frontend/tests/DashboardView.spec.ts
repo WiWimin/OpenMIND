@@ -108,28 +108,27 @@ describe('DashboardView', () => {
     routeState.query = {}
   })
 
-  it('renders the hero, intro card, meeting list and todo list', async () => {
+  it('renders the hero, meeting list and todo list', async () => {
     mockMeetings([meeting], 5)
     mockTasks([task], 4)
 
     const wrapper = mountView()
     await flushPromises()
 
-    expect(wrapper.text()).toContain('OpenMIND 智能会议助手')
-    expect(wrapper.text()).toContain('基于 AI 的会议纪要、日程与任务协作平台')
+    expect(wrapper.find('.home__hero').exists()).toBe(true)
+    expect(wrapper.find('.home__hero-ip').exists()).toBe(true)
     expect(wrapper.find('.home__summary').text()).toMatch(/今天有\s+1\s+场会议和\s+4\s+项待办任务/)
-    expect(wrapper.find('.home__hero-bg').exists()).toBe(true)
 
-    const panels = wrapper.findAll('.home__panel')
-    expect(panels).toHaveLength(2)
+    const sections = wrapper.findAll('.home__section')
+    expect(sections).toHaveLength(2)
     expect(wrapper.text()).toContain('项目周会')
     expect(wrapper.findAll('.home__meeting')).toHaveLength(1)
     expect(wrapper.text()).toContain('整理周会议程')
     expect(wrapper.findAll('.home__task')).toHaveLength(1)
   })
 
-  it('opens the create dialog from the intro CTA', async () => {
-    mockMeetings([meeting])
+  it('opens the create dialog from the empty state button', async () => {
+    mockMeetings([])
     mockTasks([task])
 
     const wrapper = mountView()
@@ -137,16 +136,17 @@ describe('DashboardView', () => {
 
     expect(wrapper.find('.meeting-form').exists()).toBe(false)
 
-    await wrapper.get('.home__cta').trigger('click')
+    // 空会议状态下的「新建会议」按钮触发创建弹窗
+    const emptyButton = wrapper.findAll('button').find((node) => node.text() === '新建会议')
+    await emptyButton?.trigger('click')
     await flushPromises()
 
-    // 新建统一走创建会议窗口（弹窗），不再跳转创建页
     expect(wrapper.find('.meeting-form').exists()).toBe(true)
     expect(pushMock).not.toHaveBeenCalled()
     expect(meetingsApi.createMeeting).not.toHaveBeenCalled()
   })
 
-  it('opens the meeting file list in meeting management when a meeting row is clicked', async () => {
+  it('opens the preprocess workbench when a meeting row is clicked', async () => {
     mockMeetings([meeting])
     mockTasks([task])
 
@@ -155,10 +155,10 @@ describe('DashboardView', () => {
 
     await wrapper.get('.home__meeting').trigger('click')
 
-    // 会议详情页已删除：跳到会议管理中该会议的文件列表
+    // 会议点击直达工作台（资料预处理），不再经过文件列表页
     expect(pushMock).toHaveBeenCalledWith({
-      name: 'meetings',
-      query: { meeting: 'mtg_1' },
+      name: 'new-meeting-preprocess',
+      query: { meetingId: 'mtg_1' },
     })
   })
 
@@ -170,7 +170,6 @@ describe('DashboardView', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('还没有会议')
-    expect(wrapper.text()).toContain('保持当前的会议节奏')
   })
 
   it('completes a task from the checklist', async () => {

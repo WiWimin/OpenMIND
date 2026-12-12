@@ -36,38 +36,6 @@
         </div>
       </div>
 
-      <nav class="stage-steps" aria-label="会议流程">
-        <RouterLink
-          v-for="(step, index) in steps"
-          :key="step.key"
-          class="stage-step"
-          :class="{
-            'stage-step--active': step.key === stage,
-            'stage-step--done': index < activeIndex,
-          }"
-          :to="step.to"
-        >
-          <span class="stage-step__index">{{ index + 1 }}</span>
-          <span class="stage-step__label">{{ step.label }}</span>
-          <svg
-            v-if="index < steps.length - 1"
-            class="stage-step__divider"
-            viewBox="0 0 24 24"
-            width="12"
-            height="12"
-            fill="none"
-            aria-hidden="true"
-          >
-            <path
-              d="M9 5.5 15.5 12 9 18.5"
-              stroke="currentColor"
-              stroke-width="1.8"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
-        </RouterLink>
-      </nav>
     </div>
 
     <ErrorMessage v-if="error" :error="error" retryable @retry="loadMeeting" />
@@ -78,7 +46,6 @@
       <EmptyState
         v-else-if="!meeting"
         title="先选择一场会议"
-        description="选择已有会议或新建一场会议，Agent 会基于该会议的上下文继续处理。"
       >
         <AppButton @click="openCreate">新建会议</AppButton>
       </EmptyState>
@@ -94,7 +61,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import * as meetingsApi from '@/api/meetings'
@@ -103,13 +70,12 @@ import CreateMeetingDialog from '@/components/CreateMeetingDialog.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import ErrorMessage from '@/components/ErrorMessage.vue'
 import LoadingSpinner from '@/components/LoadingSpinner.vue'
-import { ROUTE_NAMES } from '@/constants/routeNames'
 import type { Meeting, MeetingStatus } from '@/types/meeting'
 import { meetingStatusMeta } from '@/utils/statusLabels'
 
 type StageKey = 'preprocess' | 'asr' | 'minutes'
 
-const props = defineProps<{
+defineProps<{
   stage: StageKey
   title: string
   description?: string
@@ -125,25 +91,6 @@ const meeting = ref<Meeting | null>(null)
 const loading = ref(false)
 const error = ref<unknown>(null)
 const createDialog = ref<InstanceType<typeof CreateMeetingDialog> | null>(null)
-
-const steps = computed(() => {
-  const query = meetingId.value ? { meetingId: meetingId.value } : {}
-  return [
-    {
-      key: 'preprocess' as const,
-      label: '资料预处理',
-      to: { name: ROUTE_NAMES.preprocess, query },
-    },
-    { key: 'asr' as const, label: '实时录音转写', to: { name: ROUTE_NAMES.asr, query } },
-    {
-      key: 'minutes' as const,
-      label: '会后智能处理',
-      to: { name: ROUTE_NAMES.minutesGenerate, query },
-    },
-  ]
-})
-
-const activeIndex = computed(() => steps.value.findIndex((step) => step.key === props.stage))
 
 function statusLabel(status: MeetingStatus): string {
   return meetingStatusMeta[status]?.label ?? status
@@ -362,71 +309,6 @@ onMounted(() => {
   background: var(--color-primary-soft);
 }
 
-.stage-steps {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px;
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--color-border);
-}
-
-.stage-step {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0.35rem 0.65rem;
-  color: var(--color-muted-foreground);
-  font-size: 0.75rem;
-  font-weight: 550;
-  text-decoration: none;
-  border-radius: var(--radius-md);
-  transition:
-    color var(--transition-fast),
-    background var(--transition-fast);
-}
-
-.stage-step:hover {
-  color: var(--color-foreground);
-  background: var(--color-surface-muted);
-}
-
-.stage-step__index {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.1rem;
-  height: 1.1rem;
-  font-size: 0.6875rem;
-  font-variant-numeric: tabular-nums;
-  background: var(--color-surface-muted);
-  border: 1px solid var(--color-border);
-  border-radius: 50%;
-}
-
-.stage-step--active {
-  color: var(--color-primary-strong);
-  background: var(--color-primary-soft);
-}
-
-.stage-step--active .stage-step__index {
-  color: #ffffff;
-  background: var(--color-primary);
-  border-color: var(--color-primary);
-}
-
-.stage-step--done .stage-step__index {
-  color: var(--color-accent-strong);
-  background: var(--color-accent-soft);
-  border-color: rgba(13, 148, 136, 0.2);
-}
-
-.stage-step__divider {
-  flex: 0 0 auto;
-  margin-left: 2px;
-  color: var(--color-border-strong);
-}
-
 .stage-shell__state {
   display: flex;
   justify-content: center;
@@ -436,14 +318,6 @@ onMounted(() => {
 @media (max-width: 900px) {
   .stage-shell__card {
     padding: var(--space-3) var(--space-3);
-  }
-
-  .stage-step {
-    padding: 0.3rem 0.5rem;
-  }
-
-  .stage-step__label {
-    font-size: 0.6875rem;
   }
 }
 </style>
