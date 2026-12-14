@@ -2,6 +2,27 @@
   <section class="home">
     <!-- Hero 横幅：问候 + 主张 + IP -->
     <section class="home__hero">
+      <!-- 右侧：与 IP 融合的会议圆桌环形背景 -->
+      <div class="home__hero-art" aria-hidden="true">
+        <svg viewBox="0 0 320 320" fill="none">
+          <g stroke="#ffffff" stroke-opacity="0.22">
+            <circle cx="160" cy="160" r="74" />
+            <circle cx="160" cy="160" r="116" stroke-dasharray="3 11" stroke-opacity="0.26" />
+            <circle cx="160" cy="160" r="156" stroke-opacity="0.1" />
+          </g>
+          <g fill="#ffffff" fill-opacity="0.34">
+            <circle cx="160" cy="86" r="4" />
+            <circle cx="234" cy="160" r="4" />
+            <circle cx="160" cy="234" r="4" />
+            <circle cx="86" cy="160" r="4" />
+            <circle cx="212" cy="108" r="3" />
+            <circle cx="212" cy="212" r="3" />
+            <circle cx="108" cy="212" r="3" />
+            <circle cx="108" cy="108" r="3" />
+          </g>
+        </svg>
+      </div>
+
       <div class="home__hero-head">
         <p class="home__greeting">{{ greeting }}，{{ userName }}</p>
         <p class="home__summary" :aria-busy="statsLoading">
@@ -66,7 +87,7 @@
         </div>
         <img
           class="home__watermark home__watermark--ip"
-          :src="parrotUrl"
+          :src="resumeParrotUrl"
           alt=""
           aria-hidden="true"
         />
@@ -200,6 +221,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { listMeetings } from '@/api/meetings'
 import { listTasks, updateTask } from '@/api/tasks'
 import parrotUrl from '@/assets/ip/parrot-welcome.png'
+import resumeParrotUrl from '@/assets/ip/memory-parrot.png'
 import AppButton from '@/components/AppButton.vue'
 import CreateMeetingDialog from '@/components/CreateMeetingDialog.vue'
 import EmptyState from '@/components/EmptyState.vue'
@@ -409,8 +431,25 @@ watch(
   justify-content: center;
   min-height: 13.5rem;
   padding: 1.5rem 1.75rem 1.75rem;
-  background: var(--color-primary);
+  background: linear-gradient(102deg, #2f6bf2 0%, #4a83f7 56%, #74a4fb 100%);
   border-radius: var(--radius-xl);
+}
+
+/* 右侧光晕 + 圆桌环形：向外淡出，和鹦鹉蓝自然衔接 */
+.home__hero-art {
+  position: absolute;
+  right: -7rem;
+  bottom: -10rem;
+  width: 32rem;
+  height: 32rem;
+  pointer-events: none;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0) 68%);
+}
+
+.home__hero-art svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 /* 顶部信息：时间问候 + 今日压力 */
@@ -436,7 +475,7 @@ watch(
 .home__summary {
   margin: 0;
   font-size: var(--text-base);
-  color: rgba(255, 255, 255, 0.76);
+  color: rgba(255, 255, 255, 0.84);
 }
 
 .home__summary strong {
@@ -476,7 +515,7 @@ watch(
   line-height: 1.4;
   letter-spacing: 0.44em;
   text-indent: 0.44em;
-  color: rgba(255, 255, 255, 0.86);
+  color: rgba(255, 255, 255, 0.95);
 }
 
 /* IP 形象：贴住横幅底边，头顶为对话气泡 */
@@ -495,6 +534,7 @@ watch(
   width: 100%;
   height: auto;
   pointer-events: none;
+  filter: drop-shadow(0 10px 18px rgba(9, 38, 102, 0.28));
 }
 
 .home__hero-bubble {
@@ -578,6 +618,10 @@ watch(
   }
 
   .home__hero-ip-wrap {
+    display: none;
+  }
+
+  .home__hero-art {
     display: none;
   }
 }
@@ -681,7 +725,7 @@ watch(
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
-  padding-bottom: 1.7rem;
+  padding-bottom: 2.2rem;
   scroll-margin-top: 5rem;
 }
 
@@ -696,28 +740,28 @@ watch(
 }
 
 .home__watermark--ip {
-  width: 2.4rem;
+  width: 5rem;
   filter: grayscale(1);
-  opacity: 0.3;
+  opacity: 0.36;
 }
 
 .home__watermark--brand {
   font-family: var(--font-display);
-  font-size: 1rem;
+  font-size: 1.5rem;
   font-weight: 600;
-  letter-spacing: 0.14em;
-  color: var(--color-primary);
-  opacity: 0.1;
+  letter-spacing: 0.12em;
+  color: var(--color-muted-foreground);
+  opacity: 0.45;
 }
 
 .home__watermark--slogan {
   right: 0.5rem;
   bottom: 0.3rem;
   font-family: var(--font-slogan);
-  font-size: 1rem;
+  font-size: 1.375rem;
   letter-spacing: 0.18em;
-  color: var(--color-primary);
-  opacity: 0.14;
+  color: var(--color-muted-foreground);
+  opacity: 0.4;
 }
 
 .home__section-head {
