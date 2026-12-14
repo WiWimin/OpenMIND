@@ -467,7 +467,53 @@ watch(
   display: flex;
   flex-direction: column;
   gap: 0.3rem;
+  padding: 0.95rem 1.5rem 0.95rem 1.05rem;
   transform: translateY(-50%);
+  isolation: isolate;
+}
+
+/* 文字背后的会议日程渐变：横向日程线 + 左上高光，向右淡出与主张衔接 */
+.home__hero-head::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: var(--radius-lg);
+  background:
+    repeating-linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.15) 0 1px,
+      rgba(255, 255, 255, 0) 1px 1.2rem
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.065) 0 1px,
+      rgba(255, 255, 255, 0) 1px 3rem
+    ),
+    radial-gradient(130% 130% at 0% 0%, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0) 62%),
+    linear-gradient(
+      118deg,
+      rgba(10, 40, 108, 0.32) 0%,
+      rgba(10, 40, 108, 0.08) 56%,
+      rgba(255, 255, 255, 0) 100%
+    );
+  -webkit-mask-image: linear-gradient(90deg, #000 62%, rgba(0, 0, 0, 0) 100%);
+  mask-image: linear-gradient(90deg, #000 62%, rgba(0, 0, 0, 0) 100%);
+  pointer-events: none;
+}
+
+/* 左侧细高光边，像一张日程卡的起始页签 */
+.home__hero-head::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: 0.7rem;
+  bottom: 0.7rem;
+  left: 0;
+  width: 2px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0));
+  border-radius: 2px;
+  pointer-events: none;
 }
 
 .home__greeting {
@@ -602,7 +648,14 @@ watch(
   .home__hero-head {
     position: static;
     margin-bottom: 1.75rem;
+    padding: 0.85rem 1.25rem 0.85rem 0.9rem;
     transform: none;
+  }
+
+  .home__hero-head::before {
+    opacity: 0.7;
+    -webkit-mask-image: linear-gradient(90deg, #000 34%, rgba(0, 0, 0, 0) 82%);
+    mask-image: linear-gradient(90deg, #000 34%, rgba(0, 0, 0, 0) 82%);
   }
 
   .home__greeting {
@@ -640,7 +693,7 @@ watch(
 
 .home__resume-item {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 6.5rem minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 6.5rem minmax(0, 1.35fr);
   align-items: center;
   gap: 0.6rem;
   width: 100%;
@@ -820,7 +873,7 @@ watch(
 
 .home__meeting {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 6.5rem minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 6.5rem minmax(0, 1.35fr);
   align-items: center;
   gap: 0.6rem;
   width: 100%;
@@ -916,7 +969,7 @@ watch(
 
 .home__task {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 6.5rem minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 6.5rem minmax(0, 1.35fr);
   align-items: center;
   gap: 0.6rem;
   padding: 0.5rem 0.4rem;
