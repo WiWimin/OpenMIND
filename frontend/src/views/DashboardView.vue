@@ -30,7 +30,6 @@
           <strong>{{ stats.todo }}</strong> 项待办任务
         </p>
       </div>
-
       <!-- 主张：细瘦字体两行错落 -->
       <p class="home__slogan">
         <span class="home__slogan-main">专注高效</span>
@@ -472,50 +471,39 @@ watch(
   isolation: isolate;
 }
 
-/* 文字背后的会议日程渐变：横向日程线 + 左上高光，向右淡出与主张衔接 */
+/* 文字底：一层柔光 + 半透明渐变的磨砂底，像一张浮在主色上的会议面板 */
 .home__hero-head::before {
   content: '';
   position: absolute;
-  z-index: -1;
-  inset: 0;
-  border-radius: var(--radius-lg);
-  background:
-    repeating-linear-gradient(
-      180deg,
-      rgba(255, 255, 255, 0.15) 0 1px,
-      rgba(255, 255, 255, 0) 1px 1.2rem
-    ),
-    repeating-linear-gradient(
-      90deg,
-      rgba(255, 255, 255, 0.065) 0 1px,
-      rgba(255, 255, 255, 0) 1px 3rem
-    ),
-    radial-gradient(130% 130% at 0% 0%, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0) 62%),
-    linear-gradient(
-      118deg,
-      rgba(10, 40, 108, 0.32) 0%,
-      rgba(10, 40, 108, 0.08) 56%,
-      rgba(255, 255, 255, 0) 100%
-    );
-  -webkit-mask-image: linear-gradient(90deg, #000 62%, rgba(0, 0, 0, 0) 100%);
-  mask-image: linear-gradient(90deg, #000 62%, rgba(0, 0, 0, 0) 100%);
+  z-index: -2;
+  inset: -1.4rem -2.6rem -1.4rem -1.9rem;
+  background: radial-gradient(
+    60% 100% at 22% 50%,
+    rgba(255, 255, 255, 0.22) 0%,
+    rgba(255, 255, 255, 0.06) 48%,
+    rgba(255, 255, 255, 0) 76%
+  );
+  filter: blur(22px);
   pointer-events: none;
 }
 
-/* 左侧细高光边，像一张日程卡的起始页签 */
 .home__hero-head::after {
   content: '';
   position: absolute;
   z-index: -1;
-  top: 0.7rem;
-  bottom: 0.7rem;
-  left: 0;
-  width: 2px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0));
-  border-radius: 2px;
+  inset: 0;
+  background: linear-gradient(
+    148deg,
+    rgba(255, 255, 255, 0.2) 0%,
+    rgba(255, 255, 255, 0.07) 46%,
+    rgba(255, 255, 255, 0.02) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: var(--radius-lg);
+  -webkit-mask-image: linear-gradient(90deg, #000 58%, rgba(0, 0, 0, 0) 100%);
+  mask-image: linear-gradient(90deg, #000 58%, rgba(0, 0, 0, 0) 100%);
   pointer-events: none;
 }
-
 .home__greeting {
   margin: 0;
   font-size: 1.5rem;
@@ -653,9 +641,13 @@ watch(
   }
 
   .home__hero-head::before {
-    opacity: 0.7;
-    -webkit-mask-image: linear-gradient(90deg, #000 34%, rgba(0, 0, 0, 0) 82%);
-    mask-image: linear-gradient(90deg, #000 34%, rgba(0, 0, 0, 0) 82%);
+    opacity: 0.85;
+    inset: -1rem -1.6rem -1rem -1.4rem;
+  }
+
+  .home__hero-head::after {
+    -webkit-mask-image: linear-gradient(90deg, #000 62%, rgba(0, 0, 0, 0) 100%);
+    mask-image: linear-gradient(90deg, #000 62%, rgba(0, 0, 0, 0) 100%);
   }
 
   .home__greeting {
