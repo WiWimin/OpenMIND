@@ -2,6 +2,9 @@
   <StageShell stage="minutes" title="会后智能处理">
     <template #default="{ meeting }">
       <div class="minutes-page">
+        <p v-if="meeting.status === 'archived'" class="minutes-page__notice">
+          会议已归档，可以继续提问与查看，新生成的内容不会写回这场会议
+        </p>
         <AgentChat
           ref="chatRef"
           v-model:thinking="thinking"
@@ -291,6 +294,17 @@ async function handleSend(
   gap: var(--space-4);
   flex: 1;
   min-height: 0;
+}
+
+/* 归档会议只读提示 */
+.minutes-page__notice {
+  margin: 0;
+  padding: 0.6rem 0.9rem;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
 }
 
 /* 对话区占满页头以下空间 */

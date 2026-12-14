@@ -1,18 +1,26 @@
 import { describe, expect, it } from 'vitest'
 
 import { formatDate, formatDateTime, fromDatetimeLocal, toDatetimeLocal } from '@/utils/datetime'
+import { formatRelativeDate, formatRelativeDateTime } from '@/utils/datetime'
+
+/** 造一个本地日期字符串（YYYY-MM-DD），days 相对今天 */
+function localDate(days: number): string {
+  const date = new Date()
+  date.setDate(date.getDate() + days)
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${date.getFullYear()}-${month}-${day}`
+}
 
 describe('formatDateTime', () => {
   it('formats a valid ISO timestamp to minute precision', () => {
-    expect(formatDateTime('2026-10-01T09:00:00+08:00')).toMatch(
-      /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/,
-    )
+    expect(formatDateTime('2026-10-01T09:00:00+08:00')).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/)
   })
 
   it('includes seconds when requested', () => {
-    expect(
-      formatDateTime('2026-10-01T09:00:30+08:00', { withSeconds: true }),
-    ).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/)
+    expect(formatDateTime('2026-10-01T09:00:30+08:00', { withSeconds: true })).toMatch(
+      /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/,
+    )
   })
 
   it('returns the placeholder for empty values', () => {
@@ -42,6 +50,36 @@ describe('formatDate', () => {
   it('returns the placeholder for empty and invalid values', () => {
     expect(formatDate(null)).toBe('—')
     expect(formatDate('bad')).toBe('—')
+  })
+})
+
+describe('formatRelativeDate', () => {
+  it('says 今天 / 明天 / 昨天 for nearby days', () => {
+    expect(formatRelativeDate(localDate(0))).toBe('今天')
+    expect(formatRelativeDate(localDate(1))).toBe('明天')
+    expect(formatRelativeDate(localDate(-1))).toBe('昨天')
+  })
+
+  it('falls back to month-day for this year and adds the year otherwise', () => {
+    expect(formatRelativeDate(localDate(10))).toMatch(/^\d{1,2}月\d{1,2}日$/)
+    expect(formatRelativeDate('2019-03-08')).toBe('2019年3月8日')
+  })
+
+  it('returns the placeholder for empty and invalid values', () => {
+    expect(formatRelativeDate(null)).toBe('—')
+    expect(formatRelativeDate('', { placeholder: '未安排' })).toBe('未安排')
+    expect(formatRelativeDate('bad')).toBe('—')
+  })
+})
+
+describe('formatRelativeDateTime', () => {
+  it('joins the relative day with the clock time', () => {
+    expect(formatRelativeDateTime(`${localDate(0)}T09:30:00`)).toMatch(/^今天 \d{2}:\d{2}$/)
+  })
+
+  it('returns the placeholder for empty and invalid values', () => {
+    expect(formatRelativeDateTime(null)).toBe('—')
+    expect(formatRelativeDateTime('bad')).toBe('—')
   })
 })
 

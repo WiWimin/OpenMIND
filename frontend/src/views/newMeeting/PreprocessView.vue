@@ -1,12 +1,14 @@
 <template>
-  <StageShell stage="preprocess" title="资料预处理">
-
+  <StageShell stage="preprocess" title="资料预处理" v-slot="{ meeting }">
     <div class="preprocess">
       <aside class="preprocess__aside">
         <section class="aside-section">
           <h2 class="aside-section__title">上传资料</h2>
           <template v-if="meetingId">
-            <MaterialUploader :uploading="uploading" :error="uploadError" @upload="upload" />
+            <p v-if="meeting.status === 'archived'" class="aside-section__hint">
+              会议已归档，不再接收新资料
+            </p>
+            <MaterialUploader v-else :uploading="uploading" :error="uploadError" @upload="upload" />
           </template>
         </section>
 
@@ -27,7 +29,9 @@
               <h2 class="aside-section__title">会前准备稿</h2>
             </div>
             <StatusBadge
-              :label="preparationStatusMeta[lastPreparation.status]?.label ?? lastPreparation.status"
+              :label="
+                preparationStatusMeta[lastPreparation.status]?.label ?? lastPreparation.status
+              "
               :tone="preparationStatusMeta[lastPreparation.status]?.tone ?? 'neutral'"
             />
           </div>
@@ -48,7 +52,7 @@
 
           <div class="aside-section__actions">
             <AppButton
-              v-if="lastPreparation.status !== 'confirmed'"
+              v-if="lastPreparation.status !== 'confirmed' && meeting.status !== 'archived'"
               :loading="confirming"
               @click="savePreparation"
             >
@@ -136,7 +140,13 @@ import { useSettingsPanels } from '@/composables/useSettingsPanels'
 import { useToast } from '@/composables/useToast'
 import { agentEnabled } from '@/config/flags'
 import { PREPROCESS_QUICK_ACTIONS, type QuickActionSpec } from '@/config/quickActions'
-import type { AgentReply, AgentResultEvent, AgentSource, AgentStreamHandlers, AgentTurnOptions } from '@/types/agent'
+import type {
+  AgentReply,
+  AgentResultEvent,
+  AgentSource,
+  AgentStreamHandlers,
+  AgentTurnOptions,
+} from '@/types/agent'
 import type { ChatMode, ChatPayload, ChatResult, ChatSource } from '@/types/chat'
 import type { MaterialUploadError, MaterialUploadPayload } from '@/types/material'
 import type { Preparation } from '@/types/preparation'
@@ -402,6 +412,17 @@ async function savePreparation(): Promise<void> {
   margin: 0;
   font-size: 0.9375rem;
   font-weight: 650;
+}
+
+.aside-section__hint {
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.6;
 }
 
 .aside-section__eyebrow {

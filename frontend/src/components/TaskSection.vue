@@ -44,7 +44,7 @@
       </div>
     </form>
 
-    <LoadingSpinner v-if="store.loading && store.items.length === 0" class="task-section__state" />
+    <SkeletonRows v-if="store.loading && store.items.length === 0" :rows="4" />
 
     <ErrorMessage
       v-else-if="store.error"
@@ -77,7 +77,12 @@
         </div>
 
         <ul class="task-section__list">
-          <li v-for="task in store.items" :key="task.task_id" class="task-item">
+          <li
+            v-for="task in store.items"
+            :key="task.task_id"
+            class="task-item"
+            :class="{ 'task-item--new': highlightedId === task.task_id }"
+          >
             <form v-if="editId === task.task_id" class="task-item__edit" @submit.prevent="saveEdit">
               <FormField
                 :id="`task-edit-title-${task.task_id}`"
@@ -259,7 +264,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import taskEmptyUrl from '@/assets/task-empty.jpeg'
@@ -271,14 +276,14 @@ import ErrorMessage from '@/components/ErrorMessage.vue'
 import FormField from '@/components/FormField.vue'
 import FormSelect from '@/components/FormSelect.vue'
 import IconButton from '@/components/IconButton.vue'
-import LoadingSpinner from '@/components/LoadingSpinner.vue'
+import SkeletonRows from '@/components/SkeletonRows.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { useToast } from '@/composables/useToast'
 import { ROUTE_NAMES } from '@/constants/routeNames'
 import { useTasksStore, type TaskStatusFilter } from '@/stores/tasks'
 import type { PersonalTask, TaskPriority, TaskStatus } from '@/types/task'
 import type { SelectOption, StatusTone } from '@/types/ui'
-import { formatDate, formatDateTime } from '@/utils/datetime'
+import { formatDateTime, formatRelativeDate } from '@/utils/datetime'
 import { resolveErrorMessage } from '@/utils/errors'
 import { taskStatusMeta, type StatusMeta } from '@/utils/statusLabels'
 
@@ -290,12 +295,15 @@ const props = withDefaults(
     showFilter?: boolean
     autoLoad?: boolean
     readonly?: boolean
+    /** 深链：进入后直接打开该任务详情（命令面板 / 外部链接用） */
+    focusTaskId?: string
   }>(),
   {
     defaultStatus: '',
     showFilter: true,
     autoLoad: true,
     readonly: false,
+    focusTaskId: '',
   },
 )
 
@@ -347,6 +355,8 @@ const newPriority = ref<TaskPriority>('medium')
 const newFormError = ref('')
 const newError = ref<unknown>(null)
 const newSaving = ref(false)
+/** 刚创建的任务：短暂高亮，方便在一长串任务里找到它 */
+const highlightedId = ref<string | null>(null)
 
 // 归档撤回
 const revertingId = ref<string | null>(null)
@@ -358,7 +368,7 @@ function metaOf(task: PersonalTask) {
 }
 
 function dueOf(task: PersonalTask): string {
-  return formatDate(task.due_date)
+  return formatRelativeDate(task.due_date)
 }
 
 function isOverdue(task: PersonalTask): boolean {
@@ -379,6 +389,21 @@ function createdOf(task: PersonalTask): string {
 function openDetail(task: PersonalTask): void {
   detailTask.value = task
 }
+
+/** 深链定位：列表加载完成后若目标任务在列表里，自动展开详情 */
+watch(
+  () => [props.focusTaskId, store.items] as const,
+  ([focusId]) => {
+    if (!focusId || detailTask.value?.task_id === focusId) {
+      return
+    }
+    const target = store.items.find((task) => task.task_id === focusId)
+    if (target) {
+      openDetail(target)
+    }
+  },
+  { immediate: true },
+)
 
 function editFromDetail(): void {
   const task = detailTask.value
@@ -436,6 +461,10 @@ function startCreate(): void {
 function toggleCreate(): void {
   showCreate.value = !showCreate.value
   if (showCreate.value) {
+    // 打开表单就把光标放进标题，少一次点击
+    void nextTick(() => {
+      document.getElementById('task-create-title')?.focus()
+    })
     newTitle.value = ''
     newDue.value = ''
     newPriority.value = 'medium'
@@ -460,13 +489,20 @@ async function saveNew(): Promise<void> {
   newSaving.value = true
   newError.value = null
   try {
-    await store.createTask({
+    const created = await store.createTask({
       title,
       due_date: newDue.value || undefined,
       priority: newPriority.value,
     })
     showCreate.value = false
     toast.success('任务已创建')
+    // 新任务高亮一下，让用户确认它进了列表
+    highlightedId.value = created.task_id
+    window.setTimeout(() => {
+      if (highlightedId.value === created.task_id) {
+        highlightedId.value = null
+      }
+    }, 1800)
   } catch (caught) {
     newError.value = caught
   } finally {
@@ -682,6 +718,25 @@ async function confirmCancel(): Promise<void> {
 
 .task-item:hover {
   background: var(--color-surface-muted);
+}
+
+/* 刚创建的任务：短暂高亮后自动恢复 */
+.task-item--new {
+  background: var(--color-primary-soft);
+  box-shadow: inset 3px 0 0 var(--color-primary);
+  animation: task-item-new 1.8s ease-out forwards;
+}
+
+@keyframes task-item-new {
+  0%,
+  70% {
+    background: var(--color-primary-soft);
+  }
+
+  100% {
+    background: transparent;
+    box-shadow: inset 3px 0 0 transparent;
+  }
 }
 
 .task-item__head {

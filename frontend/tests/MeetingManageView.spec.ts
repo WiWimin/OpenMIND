@@ -9,13 +9,14 @@ import * as recordsApi from '@/api/records'
 import type { Meeting } from '@/types/meeting'
 import MeetingManageView from '@/views/meetings/MeetingManageView.vue'
 
-const { pushMock, routeState } = vi.hoisted(() => ({
+const { pushMock, replaceMock, routeState } = vi.hoisted(() => ({
   pushMock: vi.fn(),
+  replaceMock: vi.fn(),
   routeState: { query: {} as Record<string, string> },
 }))
 
 vi.mock('vue-router', () => ({
-  useRouter: () => ({ push: pushMock }),
+  useRouter: () => ({ push: pushMock, replace: replaceMock }),
   useRoute: () => routeState,
   RouterLink: { template: '<a><slot /></a>' },
 }))
@@ -141,7 +142,7 @@ describe('MeetingManageView', () => {
     const wrapper = mountView()
     await flushPromises()
 
-    expect(meetingsApi.getMeeting).toHaveBeenCalledWith('mtg_2')
+    // 列表里已有该会议时直接用缓存展开，不必再请求详情
     expect(wrapper.find('.meeting-toolbar__current').text()).toBe('需求评审会')
     expect(wrapper.find('.meeting-files-panel').exists()).toBe(true)
   })

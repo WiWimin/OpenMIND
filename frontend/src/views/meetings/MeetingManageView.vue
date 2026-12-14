@@ -145,7 +145,7 @@
 
         <!-- 内容区：文件夹 / 会议文件 -->
         <template v-if="view === 'meeting'">
-          <LoadingSpinner v-if="loading && items.length === 0" class="meeting-panel__state" />
+          <SkeletonRows v-if="loading && items.length === 0" :rows="6" />
           <ErrorMessage v-else-if="error" :error="error" retryable @retry="load()" />
           <div v-else class="meeting-files-view">
             <MeetingFilesPanel v-if="activeMeeting" :meeting-id="activeMeeting.meeting_id" />
@@ -153,7 +153,7 @@
         </template>
 
         <template v-else>
-          <LoadingSpinner v-if="loading && items.length === 0" class="meeting-panel__state" />
+          <SkeletonRows v-if="loading && items.length === 0" :rows="6" />
           <ErrorMessage v-else-if="error" :error="error" retryable @retry="load()" />
           <EmptyState v-else-if="showEmpty" :title="emptyTitle" :description="emptyDescription">
             <AppButton @click="openCreate">新建会议</AppButton>
@@ -247,7 +247,7 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import CreateMeetingDialog from '@/components/CreateMeetingDialog.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import ErrorMessage from '@/components/ErrorMessage.vue'
-import LoadingSpinner from '@/components/LoadingSpinner.vue'
+import SkeletonRows from '@/components/SkeletonRows.vue'
 import MeetingFilesPanel from '@/components/MeetingFilesPanel.vue'
 import MeetingFormDialog, { type MeetingFormPayload } from '@/components/MeetingFormDialog.vue'
 import CategoryTree, { type TreeCategory } from '@/components/meetings/CategoryTree.vue'
@@ -453,6 +453,7 @@ function enterCategory(categoryId: string | null): void {
     : null
   view.value = 'category'
   ensureExpanded(categoryId ?? 'uncategorized')
+  syncQuery()
 }
 
 /** 点击会议（卡片或树子节点）：右栏切换为该会议的文件列表 */
@@ -464,17 +465,20 @@ function enterMeeting(meeting: Meeting): void {
     : null
   view.value = 'meeting'
   ensureExpanded(categoryId ?? 'uncategorized')
+  syncQuery()
 }
 
 function goRoot(): void {
   view.value = 'root'
   activeCategory.value = null
   activeMeeting.value = null
+  syncQuery()
 }
 
 function goCategory(): void {
   activeMeeting.value = null
   view.value = 'category'
+  syncQuery()
 }
 
 /** 地址栏「上一级」：会议 → 所在分类 → 根目录 */
@@ -598,6 +602,50 @@ async function openFromQuery(): Promise<void> {
     toast.error('会议不存在或无权访问')
     goRoot()
   }
+}
+
+/* ===== 视图地址栏化：文件夹 / 会议都写进 URL，刷新后停在原位置 ===== */
+
+/** 把当前视图写回 URL：?folder=<分类 id 或 uncategorized>&meeting=<会议 id> */
+function syncQuery(): void {
+  const query: Record<string, string> = { ...(route.query as Record<string, string>) }
+  if (view.value === 'meeting' && activeMeeting.value) {
+    query.meeting = activeMeeting.value.meeting_id
+  } else {
+    delete query.meeting
+  }
+  if (view.value === 'root') {
+    delete query.folder
+  } else {
+    query.folder = activeCategory.value?.id ?? 'uncategorized'
+  }
+  const sameAsRoute =
+    String(route.query.meeting ?? '') === (query.meeting ?? '') &&
+    String(route.query.folder ?? '') === (query.folder ?? '')
+  if (sameAsRoute) {
+    return
+  }
+  void router.replace({ query })
+}
+
+/** 按 URL 还原视图（刷新、前进后退、外部深链共用） */
+async function restoreFromQuery(): Promise<void> {
+  const meetingId = String(route.query.meeting ?? '')
+  const folder = String(route.query.folder ?? '')
+  if (meetingId) {
+    const cached = items.value.find((item) => item.meeting_id === meetingId)
+    if (cached) {
+      enterMeeting(cached)
+      return
+    }
+    await openFromQuery()
+    return
+  }
+  if (folder) {
+    enterCategory(folder === 'uncategorized' ? null : folder)
+    return
+  }
+  goRoot()
 }
 
 async function load(): Promise<void> {
@@ -739,16 +787,14 @@ async function onRestore(): Promise<void> {
 
 onMounted(() => {
   refreshCategories()
-  void load().then(() => openFromQuery())
+  void load().then(() => restoreFromQuery())
 })
 
-// 深链：从主页「我的会议」/任务跳转过来时直接进入该会议的文件列表
+// 地址栏变化（刷新、前进后退、外部深链）时还原到对应视图
 watch(
-  () => route.query.meeting,
-  (value) => {
-    if (value) {
-      void openFromQuery()
-    }
+  () => [route.query.meeting, route.query.folder],
+  () => {
+    void restoreFromQuery()
   },
 )
 </script>

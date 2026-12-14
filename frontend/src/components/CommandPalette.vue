@@ -19,24 +19,15 @@
           role="combobox"
           aria-expanded="true"
           aria-controls="cmdk-listbox"
-          aria-label="搜索页面、动作或会议"
-          placeholder="搜索页面、动作或会议…"
+          aria-label="搜索页面、动作、会议或任务"
+          placeholder="搜索页面、动作、会议或任务…"
           @keydown="onInputKeydown"
         />
         <kbd class="cmdk__esc">Esc</kbd>
       </div>
 
-      <ul
-        id="cmdk-listbox"
-        class="cmdk__list"
-        role="listbox"
-        aria-label="搜索结果"
-      >
-        <li
-          v-for="group in groups"
-          :key="group.label"
-          class="cmdk__group"
-        >
+      <ul id="cmdk-listbox" class="cmdk__list" role="listbox" aria-label="搜索结果">
+        <li v-for="group in groups" :key="group.label" class="cmdk__group">
           <p class="cmdk__group-label">{{ group.label }}</p>
           <button
             v-for="command in group.commands"
@@ -68,7 +59,7 @@
         </li>
 
         <li v-if="groups.length === 0" class="cmdk__empty" aria-live="polite">
-          没有匹配的页面、动作或会议
+          没有匹配的页面、动作、会议或任务
         </li>
       </ul>
 
@@ -86,10 +77,12 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { listMeetings } from '@/api/meetings'
+import { listTasks } from '@/api/tasks'
 import NavIcon from '@/components/NavIcon.vue'
 import { ROUTE_NAMES } from '@/constants/routeNames'
 import type { Meeting } from '@/types/meeting'
-import { formatDateTime } from '@/utils/datetime'
+import type { PersonalTask } from '@/types/task'
+import { formatDateTime, formatRelativeDate } from '@/utils/datetime'
 
 const props = defineProps<{
   open: boolean
@@ -109,6 +102,8 @@ const query = ref('')
 const activeIndex = ref(0)
 const meetings = ref<Meeting[]>([])
 const meetingsLoading = ref(false)
+const tasks = ref<PersonalTask[]>([])
+const tasksLoading = ref(false)
 
 const inputEl = ref<HTMLInputElement | null>(null)
 const panelEl = ref<HTMLElement | null>(null)
@@ -241,6 +236,22 @@ const meetingCommands = computed<PaletteCommand[]>(() =>
   })),
 )
 
+/** 未完成的任务才值得在面板里出现：完成/取消的都进归档页了 */
+const taskCommands = computed<PaletteCommand[]>(() =>
+  tasks.value.slice(0, 6).map((task) => ({
+    id: `task-${task.task_id}`,
+    label: task.title,
+    hint: task.due_date ? `截止 ${formatRelativeDate(task.due_date)}` : '未设截止时间',
+    icon: 'tasks',
+    group: '任务',
+    run: () =>
+      void router.push({
+        name: ROUTE_NAMES.tasks,
+        query: { focus: task.task_id },
+      }),
+  })),
+)
+
 function matchesQuery(command: PaletteCommand): boolean {
   const keyword = query.value.trim().toLowerCase()
   if (!keyword) {
@@ -256,9 +267,12 @@ const results = computed<PaletteCommand[]>(() => {
   const isMeetingQuery = query.value.trim().length > 0
   const matchedStatic = staticCommands.filter(matchesQuery)
   const matchedMeetings = meetingCommands.value.filter(matchesQuery)
+  const matchedTasks = taskCommands.value.filter(matchesQuery)
   // 无关键词时会议组只展示最近会议；有关键词时与页面/动作一起参与匹配
   const meetingPart = isMeetingQuery || meetings.value.length > 0 ? matchedMeetings : []
-  return [...matchedStatic, ...meetingPart]
+  // 任务条目多，只在输入关键词时才出现，避免一打开就一大片
+  const taskPart = isMeetingQuery ? matchedTasks : []
+  return [...matchedStatic, ...meetingPart, ...taskPart]
 })
 
 const groups = computed(() => {
@@ -330,6 +344,24 @@ async function loadMeetings(): Promise<void> {
   }
 }
 
+async function loadTasks(): Promise<void> {
+  if (tasksLoading.value) {
+    return
+  }
+  tasksLoading.value = true
+  try {
+    const result = await listTasks({ page: 1, page_size: 30 })
+    tasks.value = result.items.filter(
+      (task) => task.status !== 'completed' && task.status !== 'cancelled',
+    )
+  } catch {
+    // 任务组失败同样静默降级，不影响页面跳转与会议搜索
+    tasks.value = []
+  } finally {
+    tasksLoading.value = false
+  }
+}
+
 watch(
   () => props.open,
   (open) => {
@@ -337,6 +369,7 @@ watch(
       query.value = ''
       activeIndex.value = 0
       void loadMeetings()
+      void loadTasks()
       void nextTick(() => inputEl.value?.focus())
     }
   },

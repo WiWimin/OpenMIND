@@ -31,13 +31,13 @@
     </div>
 
     <div class="tasks-view__panel">
-      <TaskSection ref="section" :show-filter="false" />
+      <TaskSection ref="section" :show-filter="false" :focus-task-id="focusTaskId" />
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import NavIcon from '@/components/NavIcon.vue'
@@ -49,6 +49,9 @@ const route = useRoute()
 const router = useRouter()
 const store = useTasksStore()
 const section = ref<InstanceType<typeof TaskSection> | null>(null)
+
+/** 深链 /tasks?focus=<taskId>：命令面板点任务时直接展开这条任务的详情 */
+const focusTaskId = computed(() => String(route.query.focus ?? ''))
 
 /** 筛选只留「未完成」的三个视角；已完成任务统一走「已归档任务」页，避免两个入口看到同一份数据 */
 const statusChips: { value: TaskStatusFilter; label: string }[] = [

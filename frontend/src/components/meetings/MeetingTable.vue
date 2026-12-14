@@ -55,7 +55,7 @@
 import NavIcon from '@/components/NavIcon.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import type { Meeting } from '@/types/meeting'
-import { formatDateTime } from '@/utils/datetime'
+import { formatRelativeDateTime } from '@/utils/datetime'
 import { meetingStatusMeta, type StatusMeta } from '@/utils/statusLabels'
 
 defineProps<{
@@ -75,7 +75,7 @@ function meta(meeting: Meeting): StatusMeta {
 }
 
 function timeLabel(meeting: Meeting): string {
-  return meeting.meeting_time ? formatDateTime(meeting.meeting_time) : '时间未设置'
+  return meeting.meeting_time ? formatRelativeDateTime(meeting.meeting_time) : '时间未设置'
 }
 
 /** 已安排且还没有纪要的会议：行内给出「生成纪要」下一步 */

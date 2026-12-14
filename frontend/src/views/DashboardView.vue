@@ -236,6 +236,7 @@ import { ROUTE_NAMES } from '@/constants/routeNames'
 import { useAuthStore } from '@/stores/auth'
 import { useMeetingsStore } from '@/stores/meetings'
 import type { PersonalTask } from '@/types/task'
+import { formatRelativeDate, formatRelativeDateTime } from '@/utils/datetime'
 import { meetingStatusMeta } from '@/utils/statusLabels'
 
 const MEETING_LIMIT = 5
@@ -296,34 +297,13 @@ const recentMeetings = computed(() =>
     .slice(0, MEETING_LIMIT),
 )
 
+/** 会议时间与截止日期统一用 utils/datetime 的人话格式，避免各页面写法不一致 */
 function formatMeetingTime(value: string | null): string {
-  const date = new Date(value ?? '')
-  if (!value || Number.isNaN(date.getTime())) {
-    return '未安排时间'
-  }
-  const startOfDay = (input: Date): number =>
-    new Date(input.getFullYear(), input.getMonth(), input.getDate()).getTime()
-  const dayOffset = Math.round((startOfDay(date) - startOfDay(new Date())) / 86_400_000)
-  const time = `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
-  if (dayOffset === 0) return `今天 ${time}`
-  if (dayOffset === 1) return `明天 ${time}`
-  if (dayOffset === -1) return `昨天 ${time}`
-  return `${date.getMonth() + 1}月${date.getDate()}日 ${time}`
+  return value ? formatRelativeDateTime(value, { placeholder: '未安排时间' }) : '未安排时间'
 }
 
-/** 截止日期按「今天 / 明天 / M月D日」展示，避免整串 ISO 日期占宽 */
 function formatDueDate(value: string): string {
-  const date = new Date(`${value}T00:00:00`)
-  if (Number.isNaN(date.getTime())) {
-    return value
-  }
-  const startOfDay = (input: Date): number =>
-    new Date(input.getFullYear(), input.getMonth(), input.getDate()).getTime()
-  const dayOffset = Math.round((startOfDay(date) - startOfDay(new Date())) / 86_400_000)
-  if (dayOffset === 0) return '今天'
-  if (dayOffset === 1) return '明天'
-  if (dayOffset === -1) return '昨天'
-  return `${date.getMonth() + 1}月${date.getDate()}日`
+  return formatRelativeDate(value, { placeholder: value })
 }
 
 async function loadStats(): Promise<void> {

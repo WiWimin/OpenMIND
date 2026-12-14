@@ -32,10 +32,7 @@ export function formatDateTime(
   return withSeconds ? `${base}:${pad(date.getSeconds())}` : base
 }
 
-export function formatDate(
-  value: string | null | undefined,
-  options: FormatOptions = {},
-): string {
+export function formatDate(value: string | null | undefined, options: FormatOptions = {}): string {
   const { placeholder = EMPTY_PLACEHOLDER } = options
   if (!value) {
     return placeholder
@@ -45,6 +42,55 @@ export function formatDate(
     return `${match[1]}-${match[2]}-${match[3]}`
   }
   return formatDateTime(value, { placeholder }).split(' ')[0] ?? placeholder
+}
+
+function startOfDay(date: Date): number {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
+}
+
+/** 与今天相差几天（今天 0、明天 1、昨天 -1） */
+function dayOffset(date: Date): number {
+  return Math.round((startOfDay(date) - startOfDay(new Date())) / 86_400_000)
+}
+
+/**
+ * 日期的人话表达：今天 / 明天 / 昨天 / 9月28日 / 2027年1月5日。
+ * 会议时间、任务截止日期统一走这里，避免同一个日期在不同页面出现三种写法。
+ */
+export function formatRelativeDate(
+  value: string | null | undefined,
+  options: FormatOptions = {},
+): string {
+  const { placeholder = EMPTY_PLACEHOLDER } = options
+  if (!value) {
+    return placeholder
+  }
+  // 纯日期（YYYY-MM-DD）按当天零点解析，其余交给 Date
+  const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00` : value)
+  if (Number.isNaN(date.getTime())) {
+    return placeholder
+  }
+  const offset = dayOffset(date)
+  if (offset === 0) return '今天'
+  if (offset === 1) return '明天'
+  if (offset === -1) return '昨天'
+  const monthDay = `${date.getMonth() + 1}月${date.getDate()}日`
+  return date.getFullYear() === new Date().getFullYear()
+    ? monthDay
+    : `${date.getFullYear()}年${monthDay}`
+}
+
+/** 日期 + 时间的人话表达：今天 15:30 / 明天 10:00 / 12月20日 10:00 */
+export function formatRelativeDateTime(
+  value: string | null | undefined,
+  options: FormatOptions = {},
+): string {
+  const { placeholder = EMPTY_PLACEHOLDER } = options
+  const date = toDate(value)
+  if (!date) {
+    return placeholder
+  }
+  return `${formatRelativeDate(value, { placeholder })} ${formatTime(date.getTime(), { placeholder })}`
 }
 
 export function formatTime(

@@ -136,6 +136,16 @@ export function createAppRouter(): Router {
   const router = createRouter({
     history: createWebHistory(import.meta.env.BASE_URL),
     routes,
+    // 返回上一页恢复原位置，其余情况回到顶部；带锚点时滚到锚点
+    scrollBehavior(to, _from, savedPosition) {
+      if (savedPosition) {
+        return savedPosition
+      }
+      if (to.hash) {
+        return { el: to.hash, behavior: 'smooth', top: 72 }
+      }
+      return { left: 0, top: 0 }
+    },
   })
 
   router.beforeEach(async (to) => {
@@ -159,6 +169,12 @@ export function createAppRouter(): Router {
     }
 
     return true
+  })
+
+  // 浏览器标签页标题跟着页面走，多标签时能分清是哪一个
+  router.afterEach((to) => {
+    const label = typeof to.meta.label === 'string' ? to.meta.label : ''
+    document.title = label ? `${label} · OpenMIND` : 'OpenMIND'
   })
 
   return router
