@@ -40,7 +40,8 @@ const meeting: Meeting = {
   meeting_id: 'mtg_1',
   title: '项目周会',
   topic: '进度与风险',
-  meeting_time: '2026-10-02T14:00:00+08:00',
+  // 固定「两天后」，保证它落在首页「即将开始」里
+  meeting_time: new Date(Date.now() + 2 * 86_400_000).toISOString(),
   status: 'scheduled',
   created_at: '2026-10-01T09:00:00+08:00',
   updated_at: '2026-10-01T09:00:00+08:00',
@@ -72,10 +73,10 @@ function listOf<T>(items: T[], total = items.length): ListData<T> {
   return { items, pagination: { page: 1, page_size: 20, total, total_pages: 1 } }
 }
 
-// 首页同时拉取：统计数（page_size=1）与会议列表（page_size=20）
+// 首页同时拉取：统计数（page_size=1）与列表（页内 page_size=5）
 function mockMeetings(items: Meeting[], total = items.length) {
   vi.mocked(meetingsApi.listMeetings).mockImplementation(async (params = {}) => {
-    if (params.status === 'scheduled') {
+    if (params.page_size === 1) {
       const scheduled = items.filter((item) => item.status === 'scheduled')
       return listOf(scheduled, scheduled.length)
     }
@@ -83,13 +84,11 @@ function mockMeetings(items: Meeting[], total = items.length) {
   })
 }
 
-function mockTasks(items: PersonalTask[], total = items.length) {
+// 首页待办同时查「待处理」与「进行中」，这里按状态如实过滤
+function mockTasks(items: PersonalTask[]) {
   vi.mocked(tasksApi.listTasks).mockImplementation(async (params = {}) => {
-    if (params.status === 'todo') {
-      const todo = items.filter((item) => item.status === 'todo')
-      return listOf(todo, total)
-    }
-    return listOf(items, total)
+    const matching = params.status ? items.filter((item) => item.status === params.status) : items
+    return listOf(matching, matching.length)
   })
 }
 
@@ -116,9 +115,9 @@ describe('DashboardView', () => {
     routeState.query = {}
   })
 
-  it('renders the hero, resume list, meeting list and todo list', async () => {
+  it('renders the hero, upcoming list, meeting list and todo list', async () => {
     mockMeetings([meeting, archivedMeeting], 5)
-    mockTasks([task], 4)
+    mockTasks([task])
 
     const wrapper = mountView()
     await flushPromises()
@@ -126,18 +125,19 @@ describe('DashboardView', () => {
     expect(wrapper.find('.home__hero').exists()).toBe(true)
     expect(wrapper.find('.home__hero-ip').exists()).toBe(true)
     expect(wrapper.find('.home__summary').text()).toMatch(
-      /还有\s+1\s+场会议待开\s*·\s*4\s+项待办任务/,
+      /已安排\s+1\s+场会议\s*·\s*1\s+项待办任务/,
     )
     expect(wrapper.find('.home__slogan').text()).toContain('专注高效')
     expect(wrapper.find('.home__slogan').text()).toContain('从每一场会议开始')
 
     const sections = wrapper.findAll('.home__section')
     expect(sections).toHaveLength(3)
-    expect(wrapper.text()).toContain('未完成会议')
-    // 未完成会议在顶部「未完成会议」出现，会议列表不重复展示
+    expect(wrapper.text()).toContain('下一场会议')
+    // 「即将开始」只放未来的会议
     expect(wrapper.findAll('.home__resume-item')).toHaveLength(1)
     expect(wrapper.text()).toContain('项目周会')
-    expect(wrapper.findAll('.home__meeting')).toHaveLength(1)
+    // 「我的会议」是全部会议的最近更新视图，不再与上面切分同一份数据
+    expect(wrapper.findAll('.home__meeting')).toHaveLength(2)
     expect(wrapper.text()).toContain('整理周会议程')
     expect(wrapper.findAll('.home__task')).toHaveLength(1)
   })

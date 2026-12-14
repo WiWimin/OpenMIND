@@ -38,7 +38,7 @@
 
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 import NavIcon from '@/components/NavIcon.vue'
 import TaskSection from '@/components/TaskSection.vue'
@@ -46,21 +46,26 @@ import { ROUTE_NAMES } from '@/constants/routeNames'
 import { useTasksStore, type TaskStatusFilter } from '@/stores/tasks'
 
 const route = useRoute()
+const router = useRouter()
 const store = useTasksStore()
 const section = ref<InstanceType<typeof TaskSection> | null>(null)
 
+/** 筛选只留「未完成」的三个视角；已完成任务统一走「已归档任务」页，避免两个入口看到同一份数据 */
 const statusChips: { value: TaskStatusFilter; label: string }[] = [
   { value: '', label: '全部' },
   { value: 'todo', label: '待处理' },
   { value: 'in_progress', label: '进行中' },
-  { value: 'completed', label: '已完成' },
 ]
 
-const ALLOWED_STATUS: TaskStatusFilter[] = ['', 'todo', 'in_progress', 'completed']
+const ALLOWED_STATUS: TaskStatusFilter[] = ['', 'todo', 'in_progress']
 
-// 深链（如 /tasks?status=todo）时预置对应筛选
+// 深链（如 /tasks?status=todo）时预置对应筛选；旧链接的「已完成」转到已归档任务页
 function applyQueryStatus(): void {
   const next = String(route.query.status ?? '')
+  if (next === 'completed') {
+    void router.replace({ name: ROUTE_NAMES.taskArchive })
+    return
+  }
   if (ALLOWED_STATUS.includes(next as TaskStatusFilter) && next !== store.filters.status) {
     void store.setStatusFilter(next as TaskStatusFilter)
   }

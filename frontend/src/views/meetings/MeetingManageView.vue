@@ -159,10 +159,11 @@
             <AppButton @click="openCreate">新建会议</AppButton>
           </EmptyState>
 
-          <!-- 会议以列表行呈现，分类只在左侧目录树里出现，中间不重复 -->
+          <!-- 会议以列表行呈现：根目录额外给出分类归属 -->
           <MeetingTable
             v-else
             :meetings="activeFolderMeetings"
+            :category-of="view === 'root' ? categoryNameOf : undefined"
             @open="enterMeeting"
             @generate="goGenerateMinutes"
           />
@@ -171,8 +172,17 @@
         <!-- 状态栏 -->
         <p class="explorer__status">
           共 {{ pagination.total }} 场会议<template v-if="pagination.total > items.length">
-            ，当前显示前 {{ items.length }} 场</template
+            ，已显示 {{ items.length }} 场</template
           >
+          <button
+            v-if="pagination.total > items.length"
+            type="button"
+            class="explorer__status-more"
+            :disabled="loading"
+            @click="loadMoreMeetings"
+          >
+            加载更多
+          </button>
         </p>
       </div>
     </div>
@@ -277,6 +287,7 @@ const {
   loading,
   error,
   load: loadMeetings,
+  loadMore,
 } = useAsyncList<Meeting>({
   fetcher: ({ page, page_size }) =>
     meetingsApi.listMeetings({
@@ -286,6 +297,11 @@ const {
     }),
   pageSize: 100,
 })
+
+/** 会议数超过一页时手动续页，而不是只显示前 100 场 */
+function loadMoreMeetings(): void {
+  void loadMore()
+}
 
 const categories = ref<MeetingCategory[]>([])
 /** 分类数据版本：增删改后自增，驱动依赖 categoryOf（localStorage，非响应式）的计算属性重算 */
@@ -382,6 +398,13 @@ const activeFolderMeetings = computed(() => {
 })
 
 const activeCategoryLabel = computed(() => activeCategory.value?.name ?? '未分类')
+
+/** 根目录列表里的分类归属：未归类的会议显示「未分类」 */
+function categoryNameOf(meeting: Meeting): string {
+  void categoryVersion.value
+  const categoryId = categoryOf(meeting.meeting_id)
+  return categories.value.find((category) => category.id === categoryId)?.name ?? '未分类'
+}
 
 const selectedKey = computed(() => {
   if (view.value === 'root') {
@@ -1065,6 +1088,29 @@ watch(
   font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
   border-top: 1px solid var(--color-border);
+}
+
+/* 续页：状态栏里的一枚安静文字按钮 */
+.explorer__status-more {
+  margin-left: var(--space-2);
+  padding: 0 0.4rem;
+  color: var(--color-primary-strong);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.explorer__status-more:hover:not(:disabled) {
+  background: var(--color-primary-soft);
+}
+
+.explorer__status-more:disabled {
+  color: var(--color-subtle-foreground);
+  cursor: default;
 }
 
 /* ===== 响应式 ===== */

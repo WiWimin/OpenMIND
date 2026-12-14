@@ -18,6 +18,33 @@
       <span v-if="meeting.status === 'archived'" class="stage-shell__context-hint">
         已归档会议为只读，不能导入资料或编辑
       </span>
+
+      <!-- 上一步 / 下一步：三步流程在同一场会议上前后走，不再靠侧栏猜顺序 -->
+      <nav class="stage-shell__steps" aria-label="流程步骤">
+        <RouterLink
+          v-if="prevStep"
+          class="stage-shell__step"
+          :to="stepTarget(prevStep)"
+          :title="`上一步：${prevStep.label}`"
+        >
+          <NavIcon
+            name="chevron"
+            :size="13"
+            class="stage-shell__step-icon stage-shell__step-icon--prev"
+          />
+          {{ prevStep.label }}
+        </RouterLink>
+        <span v-if="prevStep && nextStep" class="stage-shell__step-sep" aria-hidden="true">/</span>
+        <RouterLink
+          v-if="nextStep"
+          class="stage-shell__step"
+          :to="stepTarget(nextStep)"
+          :title="`下一步：${nextStep.label}`"
+        >
+          {{ nextStep.label }}
+          <NavIcon name="chevron" :size="13" class="stage-shell__step-icon" />
+        </RouterLink>
+      </nav>
     </div>
 
     <div v-if="$slots.actions" class="stage-shell__actions">
@@ -44,8 +71,8 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 
 import * as meetingsApi from '@/api/meetings'
 import AppButton from '@/components/AppButton.vue'
@@ -53,6 +80,7 @@ import CreateMeetingDialog from '@/components/CreateMeetingDialog.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import ErrorMessage from '@/components/ErrorMessage.vue'
 import LoadingSpinner from '@/components/LoadingSpinner.vue'
+import NavIcon from '@/components/NavIcon.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { ROUTE_NAMES } from '@/constants/routeNames'
 import type { Meeting } from '@/types/meeting'
@@ -60,11 +88,25 @@ import { meetingStatusMeta } from '@/utils/statusLabels'
 
 type StageKey = 'preprocess' | 'asr' | 'minutes'
 
-defineProps<{
+const props = defineProps<{
   stage: StageKey
   title: string
   description?: string
 }>()
+
+/** 流程步骤顺序：资料预处理 → 录音转写 → 会后处理 */
+const STEPS: { key: StageKey; label: string; route: string }[] = [
+  { key: 'preprocess', label: '资料预处理', route: ROUTE_NAMES.preprocess },
+  { key: 'asr', label: '录音转写', route: ROUTE_NAMES.asr },
+  { key: 'minutes', label: '会后处理', route: ROUTE_NAMES.minutesGenerate },
+]
+
+const currentIndex = computed(() => STEPS.findIndex((step) => step.key === props.stage))
+const prevStep = computed(() => (currentIndex.value > 0 ? STEPS[currentIndex.value - 1] : null))
+const nextStep = computed(() => {
+  const next = STEPS[currentIndex.value + 1]
+  return next ?? null
+})
 
 const route = useRoute()
 const router = useRouter()
@@ -128,6 +170,11 @@ function select(id: string): void {
   meetingId.value = id
   syncQuery()
   void loadMeeting()
+}
+
+/** 步骤跳转：始终带上当前会议，避免换步骤时被换成另一场会议 */
+function stepTarget(step: { route: string }): RouteLocationRaw {
+  return { name: step.route, query: meetingId.value ? { meetingId: meetingId.value } : {} }
 }
 
 function openCreate(): void {
@@ -200,6 +247,48 @@ onMounted(() => {
 .stage-shell__context-hint {
   color: var(--color-subtle-foreground);
   font-size: var(--text-xs);
+}
+
+/* 流程步骤：靠右的两枚轻链接 */
+.stage-shell__steps {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: auto;
+}
+
+.stage-shell__step {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0.15rem 0.4rem;
+  color: var(--color-muted-foreground);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+  transition:
+    color var(--transition-fast),
+    background var(--transition-fast);
+}
+
+.stage-shell__step:hover {
+  color: var(--color-primary-strong);
+  background: var(--color-primary-soft);
+}
+
+.stage-shell__step-sep {
+  color: var(--color-border-strong);
+  font-size: var(--text-xs);
+}
+
+.stage-shell__step-icon {
+  flex: 0 0 auto;
+  opacity: 0.7;
+}
+
+.stage-shell__step-icon--prev {
+  transform: rotate(180deg);
 }
 
 /* 页面级操作行：只在页面提供了 actions 时出现，无卡片、无边框 */

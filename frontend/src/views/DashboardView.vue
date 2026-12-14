@@ -26,7 +26,7 @@
       <div class="home__hero-head">
         <p class="home__greeting">{{ greeting }}，{{ userName }}</p>
         <p class="home__summary" :aria-busy="statsLoading">
-          还有 <strong>{{ stats.scheduled }}</strong> 场会议待开 ·
+          已安排 <strong>{{ stats.scheduled }}</strong> 场会议 ·
           <strong>{{ stats.todo }}</strong> 项待办任务
         </p>
       </div>
@@ -56,10 +56,10 @@
 
     <!-- 三块列表共用一张背景，弱化单卡的分割感 -->
     <div class="home__panels">
-      <!-- 未完成会议：直接续着开 -->
-      <section v-if="resumeMeetings.length > 0" class="home__section" aria-label="未完成会议">
+      <!-- 下一场会议：只提醒最近的一场，避免与下方「我的会议」重复 -->
+      <section v-if="upcomingMeetings.length > 0" class="home__section" aria-label="下一场会议">
         <header class="home__section-head">
-          <h2 class="home__section-title">未完成会议</h2>
+          <h2 class="home__section-title">下一场会议</h2>
           <RouterLink class="home__section-link" :to="{ name: ROUTE_NAMES.meetings }">
             全部会议
             <NavIcon name="chevron" :size="14" />
@@ -67,7 +67,7 @@
         </header>
         <div class="home__resume-list">
           <button
-            v-for="meeting in resumeMeetings"
+            v-for="meeting in upcomingMeetings"
             :key="meeting.meeting_id"
             type="button"
             class="home__resume-item"
@@ -92,12 +92,8 @@
         />
       </section>
 
-      <!-- 我的会议（上下堆叠，已在上方「未完成会议」出现的不再重复） -->
-      <section
-        v-if="store.items.length === 0 || recentMeetings.length > 0"
-        id="my-meetings"
-        class="home__section"
-      >
+      <!-- 我的会议：全部会议（含已归档）按最近更新排序 -->
+      <section id="my-meetings" class="home__section">
         <header class="home__section-head">
           <h2 class="home__section-title">我的会议</h2>
           <RouterLink class="home__section-link" :to="{ name: ROUTE_NAMES.meetings }">
@@ -198,6 +194,7 @@
               >
                 {{ task.title }}
               </span>
+              <span v-if="task.status === 'in_progress'" class="home__task-tag">进行中</span>
             </span>
             <span class="home__task-due" :class="{ 'home__task-due--overdue': isOverdue(task) }">
               <NavIcon name="clock" :size="11" />
@@ -243,7 +240,7 @@ import { meetingStatusMeta } from '@/utils/statusLabels'
 
 const MEETING_LIMIT = 5
 const TASK_LIMIT = 5
-const RESUME_LIMIT = 3
+const UPCOMING_LIMIT = 1
 
 const store = useMeetingsStore()
 const auth = useAuthStore()
@@ -275,20 +272,29 @@ const greeting = computed(() => {
   return '晚上好'
 })
 
-/** 上次未完成：未归档会议按最近更新排序，最多取 3 条 */
-const resumeMeetings = computed(() =>
+/** 下一场会议：已安排且尚未开始的会议里最近的一场 */
+const upcomingMeetings = computed(() => {
+  const now = Date.now()
+  return store.items
+    .filter((meeting) => {
+      if (meeting.status !== 'scheduled' || !meeting.meeting_time) {
+        return false
+      }
+      const start = new Date(meeting.meeting_time).getTime()
+      return !Number.isNaN(start) && start >= now
+    })
+    .slice()
+    .sort((a, b) => new Date(a.meeting_time!).getTime() - new Date(b.meeting_time!).getTime())
+    .slice(0, UPCOMING_LIMIT)
+})
+
+/** 我的会议：全部会议（含已归档）按最近更新排序，不再与上面切分同一份数据 */
+const recentMeetings = computed(() =>
   store.items
-    .filter((meeting) => meeting.status === 'scheduled')
     .slice()
     .sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime())
-    .slice(0, RESUME_LIMIT),
+    .slice(0, MEETING_LIMIT),
 )
-
-/** 会议列表只展示上面没有出现的会议，避免同屏重复 */
-const recentMeetings = computed(() => {
-  const resumed = new Set(resumeMeetings.value.map((meeting) => meeting.meeting_id))
-  return store.items.filter((meeting) => !resumed.has(meeting.meeting_id)).slice(0, MEETING_LIMIT)
-})
 
 function formatMeetingTime(value: string | null): string {
   const date = new Date(value ?? '')
@@ -324,13 +330,14 @@ async function loadStats(): Promise<void> {
   statsLoading.value = true
   statsError.value = null
   try {
-    const [scheduled, todo] = await Promise.all([
+    const [scheduled, todo, inProgress] = await Promise.all([
       listMeetings({ status: 'scheduled', page: 1, page_size: 1 }),
       listTasks({ status: 'todo', page: 1, page_size: 1 }),
+      listTasks({ status: 'in_progress', page: 1, page_size: 1 }),
     ])
     stats.value = {
       scheduled: scheduled.pagination.total,
-      todo: todo.pagination.total,
+      todo: todo.pagination.total + inProgress.pagination.total,
     }
   } catch (error) {
     statsError.value = error
@@ -343,13 +350,30 @@ async function loadTasks(): Promise<void> {
   tasksLoading.value = true
   tasksError.value = null
   try {
-    const result = await listTasks({ status: 'todo', page: 1, page_size: TASK_LIMIT })
-    tasks.value = result.items
+    // 待办页签之内的「进行中」也要出现在首页，否则只剩从未开始的那些
+    const [todo, inProgress] = await Promise.all([
+      listTasks({ status: 'todo', page: 1, page_size: TASK_LIMIT }),
+      listTasks({ status: 'in_progress', page: 1, page_size: TASK_LIMIT }),
+    ])
+    tasks.value = [...inProgress.items, ...todo.items].sort(compareTask).slice(0, TASK_LIMIT)
   } catch (error) {
     tasksError.value = error
   } finally {
     tasksLoading.value = false
   }
+}
+
+/** 排序：进行中优先，其次按截止日期（无截止日期排后），最后按更新时间 */
+function compareTask(a: PersonalTask, b: PersonalTask): number {
+  if (a.status !== b.status) {
+    return a.status === 'in_progress' ? -1 : 1
+  }
+  const dueA = a.due_date ?? '9999-12-31'
+  const dueB = b.due_date ?? '9999-12-31'
+  if (dueA !== dueB) {
+    return dueA < dueB ? -1 : 1
+  }
+  return new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime()
 }
 
 async function completeTask(task: PersonalTask): Promise<void> {
@@ -378,16 +402,18 @@ async function completeTask(task: PersonalTask): Promise<void> {
   }
 }
 
-/** 撤销「完成任务」：把状态改回待办，并让任务重新出现在列表里 */
+/** 撤销「完成任务」：把状态改回原来的待办 / 进行中，并让任务重新出现在列表里 */
 async function undoCompleteTask(task: PersonalTask, removal: number): Promise<void> {
   window.clearTimeout(removal)
   leavingIds.value.delete(task.task_id)
   checkedIds.value.delete(task.task_id)
   try {
-    await updateTask(task.task_id, { status: 'todo' })
+    await updateTask(task.task_id, {
+      status: task.status === 'in_progress' ? 'in_progress' : 'todo',
+    })
     stats.value = { ...stats.value, todo: stats.value.todo + 1 }
     if (!tasks.value.some((item) => item.task_id === task.task_id)) {
-      tasks.value = [task, ...tasks.value].slice(0, TASK_LIMIT)
+      tasks.value = [task, ...tasks.value].sort(compareTask).slice(0, TASK_LIMIT)
     }
     toast.success('已撤销，任务回到待办列表')
   } catch (error) {
@@ -1088,6 +1114,18 @@ watch(
 .home__task-title--done {
   color: var(--color-muted-foreground);
   text-decoration: line-through;
+}
+
+/* 进行中：一枚极轻的状态标记，不抢标题 */
+.home__task-tag {
+  flex: 0 0 auto;
+  padding: 0 0.35rem;
+  color: var(--color-primary-strong);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.5;
+  background: var(--color-primary-soft);
+  border-radius: var(--radius-sm);
 }
 
 .home__task-due {

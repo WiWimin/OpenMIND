@@ -114,6 +114,22 @@ describe('StageShell', () => {
     expect(wrapper.text()).toContain('只读')
   })
 
+  it('offers the next step of the flow, keeping the same meeting', async () => {
+    vi.mocked(meetingsApi.listMeetings).mockResolvedValue({
+      items: [meeting],
+      pagination: { page: 1, page_size: 50, total: 1, total_pages: 1 },
+    })
+    vi.mocked(meetingsApi.getMeeting).mockResolvedValue(meeting)
+
+    const wrapper = mountShell()
+    await flushPromises()
+
+    const steps = wrapper.get('.stage-shell__steps')
+    // 第一步只有「下一步」，指向录音转写
+    expect(steps.text()).toContain('录音转写')
+    expect(steps.text()).not.toContain('资料预处理')
+  })
+
   it('shows the empty state when the user has no meetings', async () => {
     vi.mocked(meetingsApi.listMeetings).mockResolvedValue({
       items: [],

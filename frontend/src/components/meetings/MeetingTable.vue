@@ -1,7 +1,8 @@
 <template>
-  <div class="meeting-list">
+  <div class="meeting-list" :class="{ 'meeting-list--with-category': Boolean(categoryOf) }">
     <div class="meeting-list__head" aria-hidden="true">
       <span class="meeting-list__col meeting-list__col--name">名称</span>
+      <span v-if="categoryOf" class="meeting-list__col meeting-list__col--category">分类</span>
       <span class="meeting-list__col meeting-list__col--time">会议时间</span>
       <span class="meeting-list__col meeting-list__col--status">状态</span>
       <span class="meeting-list__col meeting-list__col--action" />
@@ -25,6 +26,8 @@
         </span>
         <span class="meeting-row__title">{{ meeting.title }}</span>
       </span>
+
+      <span v-if="categoryOf" class="meeting-row__category">{{ categoryOf(meeting) }}</span>
 
       <span class="meeting-row__time">{{ timeLabel(meeting) }}</span>
 
@@ -57,6 +60,8 @@ import { meetingStatusMeta, type StatusMeta } from '@/utils/statusLabels'
 
 defineProps<{
   meetings: Meeting[]
+  /** 根目录下按分类列展示归属；不传则不显示该列（分类视图里天然重复） */
+  categoryOf?: (meeting: Meeting) => string
 }>()
 
 defineEmits<{
@@ -92,6 +97,20 @@ function canGenerateMinutes(meeting: Meeting): boolean {
   grid-template-columns: minmax(0, 1fr) 10.5rem 5.5rem 6.5rem;
   gap: var(--space-3);
   align-items: center;
+}
+
+/* 带分类列（根目录）：名称 · 分类 · 时间 · 状态 · 操作 */
+.meeting-list--with-category .meeting-list__head,
+.meeting-list--with-category .meeting-row {
+  grid-template-columns: minmax(0, 1fr) 7.5rem 9.5rem 5.5rem 6rem;
+}
+
+.meeting-row__category {
+  overflow: hidden;
+  color: var(--color-muted-foreground);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .meeting-list__head {
@@ -206,17 +225,26 @@ function canGenerateMinutes(meeting: Meeting): boolean {
     grid-template-columns: minmax(0, 1fr) 8.5rem 5rem 4.5rem;
     gap: var(--space-2);
   }
+
+  .meeting-list--with-category .meeting-list__head,
+  .meeting-list--with-category .meeting-row {
+    grid-template-columns: minmax(0, 1fr) 6rem 7.5rem 5rem 4.5rem;
+  }
 }
 
 @media (max-width: 640px) {
-  /* 窄屏：时间并到名称下方，只留名称与状态 */
+  /* 窄屏：分类与时间并到名称右侧，只留名称与状态 */
   .meeting-list__head,
-  .meeting-row {
+  .meeting-row,
+  .meeting-list--with-category .meeting-list__head,
+  .meeting-list--with-category .meeting-row {
     grid-template-columns: minmax(0, 1fr) 5rem 4.5rem;
   }
 
   .meeting-list__col--time,
-  .meeting-row__time {
+  .meeting-row__time,
+  .meeting-list__col--category,
+  .meeting-row__category {
     display: none;
   }
 
