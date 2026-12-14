@@ -166,13 +166,23 @@ describe('WorkspaceLayout', () => {
     expect(wrapper.text()).toContain('知识库')
   })
 
-  it('renders the meetings group sidebar links on meeting routes', () => {
+  it('hides the global sidebar on the meeting manage route', () => {
     routeState.name = 'meetings'
     routeState.fullPath = '/meetings'
     const { wrapper } = mountLayout()
 
+    // 会议管理页自带「会议目录」侧栏，全局二级侧栏让位
+    expect(wrapper.find('.workspace__aside').exists()).toBe(false)
+    expect(wrapper.find('.workspace__main--flush').exists()).toBe(true)
+  })
+
+  it('renders the meetings group sidebar links on other meeting routes', () => {
+    routeState.name = 'meeting-template-manage'
+    routeState.fullPath = '/meetings/templates'
+    const { wrapper } = mountLayout()
+
     const links = wrapper.findAll('.workspace__quick-link').map((node) => node.text())
-    expect(links).toEqual(['会议列表', '模板中心'])
+    expect(links).toEqual(['会议列表'])
   })
 
   it('renders the tasks group sidebar links on task routes', () => {
@@ -190,9 +200,7 @@ describe('WorkspaceLayout', () => {
     routeState.query = { status: 'todo' }
     const { wrapper } = mountLayout()
 
-    const active = wrapper
-      .findAll('.workspace__quick-link--active')
-      .map((node) => node.text())
+    const active = wrapper.findAll('.workspace__quick-link--active').map((node) => node.text())
     expect(active).toEqual(['待处理'])
   })
 

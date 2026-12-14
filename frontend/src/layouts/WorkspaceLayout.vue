@@ -21,7 +21,12 @@
       <!-- 新建会议：独立按钮，弹出创建窗口 -->
       <button type="button" class="workspace__new-btn" @click="openCreate">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          <path
+            d="M12 5v14M5 12h14"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+          />
         </svg>
         新建会议
       </button>
@@ -36,8 +41,13 @@
         @click="openSearch"
       >
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.6"/>
-          <path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          <circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.6" />
+          <path
+            d="m16 16 4.5 4.5"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linecap="round"
+          />
         </svg>
         <span class="workspace__search-text">搜索或跳转…</span>
         <kbd class="workspace__search-hint">Ctrl K</kbd>
@@ -61,7 +71,12 @@
             </span>
           </button>
 
-          <div v-if="noticeOpen" class="workspace__notice-panel" role="menu" aria-label="消息提醒面板">
+          <div
+            v-if="noticeOpen"
+            class="workspace__notice-panel"
+            role="menu"
+            aria-label="消息提醒面板"
+          >
             <p class="workspace__notice-head">提醒</p>
 
             <div class="workspace__notice-group">
@@ -111,13 +126,18 @@
                   role="menuitem"
                   @click="goNoticeMeeting(meeting)"
                 >
-                  <span class="workspace__notice-item-icon workspace__notice-item-icon--soft" aria-hidden="true">
+                  <span
+                    class="workspace__notice-item-icon workspace__notice-item-icon--soft"
+                    aria-hidden="true"
+                  >
                     <NavIcon name="calendar" :size="14" />
                   </span>
                   <span class="workspace__notice-item-main">
                     <span class="workspace__notice-item-label">{{ meeting.title }}</span>
                     <span class="workspace__notice-item-hint">
-                      {{ meeting.meeting_time ? formatNoticeTime(meeting.meeting_time) : '时间未设置' }}
+                      {{
+                        meeting.meeting_time ? formatNoticeTime(meeting.meeting_time) : '时间未设置'
+                      }}
                     </span>
                   </span>
                 </button>
@@ -184,6 +204,7 @@
 
     <div class="workspace__body">
       <aside
+        v-if="showAside"
         class="workspace__aside"
         :class="{ 'workspace__aside--collapsed': asideCollapsed }"
       >
@@ -236,19 +257,11 @@
 
         <div class="workspace__aside-foot">
           <details ref="settingsEl" class="workspace__settings">
-            <summary
-              class="workspace__settings-summary"
-              aria-label="设置菜单"
-              title="设置"
-            >
+            <summary class="workspace__settings-summary" aria-label="设置菜单" title="设置">
               <NavIcon name="settings" :size="17" />
               <span>设置</span>
             </summary>
-            <div
-              class="workspace__menu workspace__menu--up"
-              role="menu"
-              aria-label="设置菜单"
-            >
+            <div class="workspace__menu workspace__menu--up" role="menu" aria-label="设置菜单">
               <button
                 type="button"
                 class="workspace__menu-item"
@@ -284,7 +297,10 @@
 
       <main
         class="workspace__main"
-        :class="{ 'workspace__main--fill': route.meta.module === 'new-meeting' }"
+        :class="{
+          'workspace__main--fill': route.meta.module === 'new-meeting',
+          'workspace__main--flush': route.name === ROUTE_NAMES.meetings,
+        }"
       >
         <div class="workspace__content">
           <!-- 不用 Transition/out-in：离场过渡若未结束（卸载钩子抛错、transitionend 丢失）
@@ -345,12 +361,7 @@ import CreateMeetingDialog from '@/components/CreateMeetingDialog.vue'
 import NavIcon from '@/components/NavIcon.vue'
 import ToastHost from '@/components/ToastHost.vue'
 import logoUrl from '@/assets/logo-bird.png'
-import {
-  NAV_MODULES,
-  SIDE_GROUPS,
-  sideGroupForRoute,
-  type SideLink,
-} from '@/constants/navigation'
+import { NAV_MODULES, SIDE_GROUPS, sideGroupForRoute, type SideLink } from '@/constants/navigation'
 import { ROUTE_NAMES } from '@/constants/routeNames'
 import { useAuthStore } from '@/stores/auth'
 import { useSettingsPanels } from '@/composables/useSettingsPanels'
@@ -427,9 +438,12 @@ function toggleAside(): void {
 const initial = computed(() => (auth.user?.name ?? '?').slice(0, 1).toUpperCase())
 
 // 侧边栏只展示当前一级归属下的二级菜单
-const sideLinks = computed<SideLink[]>(() =>
-  SIDE_GROUPS[sideGroupForRoute(route.name ? String(route.name) : undefined)],
+const sideLinks = computed<SideLink[]>(
+  () => SIDE_GROUPS[sideGroupForRoute(route.name ? String(route.name) : undefined)],
 )
+
+// 会议管理页用页面内的「会议目录」取代全局侧边栏，避免两套导航并排
+const showAside = computed(() => route.name !== ROUTE_NAMES.meetings)
 
 // 侧边栏高亮：按路由 + 筛选/锚点匹配
 function isSideActive(link: SideLink): boolean {
@@ -1431,6 +1445,17 @@ async function handleLogout(): Promise<void> {
   width: 100%;
   max-width: 82rem;
   margin: 0 auto;
+}
+
+/* 会议管理：内容区贴边（页面自带会议目录侧栏和内部留白） */
+.workspace__main--flush {
+  padding: 0;
+}
+
+.workspace__main--flush .workspace__content {
+  max-width: none;
+  margin: 0;
+  height: 100%;
 }
 
 /* 新建会议三步流页面：中间区域撑满视口高度，底边对齐页面下边框 */

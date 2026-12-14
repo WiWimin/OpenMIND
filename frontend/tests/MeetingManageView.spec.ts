@@ -69,7 +69,9 @@ function listOf<T>(items: T[], total = items.length) {
 }
 
 function mountView() {
-  return mount(MeetingManageView)
+  return mount(MeetingManageView, {
+    global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } },
+  })
 }
 
 /** 预置一个分类「周会」，mtg_1 归入其中 */
@@ -78,10 +80,7 @@ function seedCategory(): void {
     'openmind.meeting.categories',
     JSON.stringify([{ id: 'cat_1', name: '周会', createdAt: '2026-10-01T00:00:00Z' }]),
   )
-  window.localStorage.setItem(
-    'openmind.meeting.categoryMap',
-    JSON.stringify({ mtg_1: 'cat_1' }),
-  )
+  window.localStorage.setItem('openmind.meeting.categoryMap', JSON.stringify({ mtg_1: 'cat_1' }))
 }
 
 describe('MeetingManageView', () => {
@@ -127,9 +126,9 @@ describe('MeetingManageView', () => {
 
     expect(wrapper.find('.meeting-files-view__title').text()).toBe('项目启动会')
     // 会议操作（会议工作台/编辑/归档/删除）都在文件列表页
-    expect(wrapper.findAll('.meeting-files-view__actions button').map((node) => node.text())).toEqual(
-      ['会议工作台', '编辑', '归档', '删除'],
-    )
+    expect(
+      wrapper.findAll('.meeting-files-view__actions button').map((node) => node.text()),
+    ).toEqual(['会议工作台', '编辑', '归档', '删除'])
     expect(wrapper.find('.file-explorer').exists()).toBe(true)
     expect(wrapper.find('.meeting-files-panel').exists()).toBe(true)
   })
@@ -154,8 +153,8 @@ describe('MeetingManageView', () => {
     await flushPromises()
 
     const backLink = wrapper
-      .findAll('.app-breadcrumb__link')
-      .find((node) => node.text() === '会议管理')
+      .findAll('.meeting-toolbar__crumb')
+      .find((node) => node.text() === '全部会议')
     await backLink?.trigger('click')
     await flushPromises()
 
@@ -193,7 +192,7 @@ describe('MeetingManageView', () => {
     await categoryMain.trigger('click')
     await flushPromises()
 
-    expect(wrapper.find('.meeting-list__title').text()).toBe('周会')
+    expect(wrapper.find('.meeting-toolbar__current').text()).toBe('周会')
     expect(wrapper.findAll('.meeting-card').length).toBe(1)
     expect(wrapper.find('.meeting-card').text()).toContain('项目启动会')
   })
@@ -214,7 +213,10 @@ describe('MeetingManageView', () => {
     expect(menu.text()).toContain('重命名')
     expect(menu.text()).toContain('删除分类')
 
-    await menu.findAll('button').find((node) => node.text() === '删除分类')?.trigger('click')
+    await menu
+      .findAll('button')
+      .find((node) => node.text() === '删除分类')
+      ?.trigger('click')
     await flushPromises()
 
     // 确认弹窗 → 确认删除

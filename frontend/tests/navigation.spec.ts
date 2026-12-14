@@ -38,15 +38,9 @@ describe('navigation config', () => {
 
   it('groups sidebar secondary links by page context', () => {
     // 主页：页内锚点（不跨路由），不再有「概览」
-    expect(SIDE_GROUPS.home.map((link) => link.label)).toEqual([
-      '我的会议',
-      '待办任务',
-    ])
-    // 会议管理：会议列表 + 模板中心（不再有会议工作台，阶段切换移至 workflow 组）
-    expect(SIDE_GROUPS.meetings.map((link) => link.label)).toEqual([
-      '会议列表',
-      '模板中心',
-    ])
+    expect(SIDE_GROUPS.home.map((link) => link.label)).toEqual(['我的会议', '待办任务'])
+    // 会议管理：只留会议列表（模板中心移到页面工具行，会议目录由页面自带）
+    expect(SIDE_GROUPS.meetings.map((link) => link.label)).toEqual(['会议列表'])
     // 任务管理：页内状态筛选 + 已归档任务（跨路由）
     expect(SIDE_GROUPS.tasks.map((link) => link.label)).toEqual([
       '全部任务',

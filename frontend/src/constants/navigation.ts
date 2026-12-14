@@ -170,12 +170,6 @@ export const SIDE_GROUPS: Record<SideGroupKey, SideLink[]> = {
       routeName: ROUTE_NAMES.meetings,
       match: [ROUTE_NAMES.meetings],
     },
-    {
-      label: '模板中心',
-      icon: 'folder',
-      routeName: ROUTE_NAMES.templateManage,
-      match: [ROUTE_NAMES.templateManage],
-    },
   ],
   workflow: [
     {
