@@ -108,13 +108,12 @@ describe('MeetingManageView', () => {
     // 右栏：会议卡片直接平铺，根视图无裸露删除按钮
     expect(wrapper.findAll('.meeting-card').length).toBe(2)
     expect(wrapper.text()).toContain('项目启动会')
-    expect(wrapper.text()).toContain('里程碑与分工')
     expect(wrapper.text()).not.toContain('删除分类')
 
-    // 文件行带状态色标 / 时间 / 资料统计 / 纪要标签
-    expect(wrapper.text()).toContain('3 份资料')
-    expect(wrapper.find('.meeting-card__minutes').exists()).toBe(true)
-    expect(wrapper.text()).toContain('暂无资料')
+    // 磁贴只保留名称与时间，不再堆资料统计等小字
+    expect(wrapper.text()).not.toContain('3 份资料')
+    expect(wrapper.text()).not.toContain('暂无资料')
+    expect(wrapper.text()).toContain('时间未设置')
   })
 
   it('opens the meeting file list view from a meeting card', async () => {
@@ -124,8 +123,10 @@ describe('MeetingManageView', () => {
     await wrapper.findAll('.meeting-card')[0].trigger('click')
     await flushPromises()
 
-    expect(wrapper.find('.meeting-files-view__title').text()).toBe('项目启动会')
-    // 会议操作（会议工作台/编辑/归档/删除）都在文件列表页
+    // 标题只在地址栏出现一次（不再有重复的大标题）
+    expect(wrapper.find('.meeting-toolbar__current').text()).toBe('项目启动会')
+    expect(wrapper.find('.meeting-files-view__title').exists()).toBe(false)
+    // 会议操作（会议工作台/编辑/归档/删除）在命令栏
     expect(
       wrapper.findAll('.meeting-files-view__actions button').map((node) => node.text()),
     ).toEqual(['会议工作台', '编辑', '归档', '删除'])
@@ -141,7 +142,7 @@ describe('MeetingManageView', () => {
     await flushPromises()
 
     expect(meetingsApi.getMeeting).toHaveBeenCalledWith('mtg_2')
-    expect(wrapper.find('.meeting-files-view__title').text()).toBe('需求评审会')
+    expect(wrapper.find('.meeting-toolbar__current').text()).toBe('需求评审会')
     expect(wrapper.find('.meeting-files-panel').exists()).toBe(true)
   })
 
