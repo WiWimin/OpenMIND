@@ -70,15 +70,41 @@
     <template v-else>
       <div class="task-section__table">
         <div class="task-section__head" aria-hidden="true">
-          <span>任务</span>
+          <span>
+            <button
+              type="button"
+              class="task-section__sort"
+              :class="{ 'task-section__sort--active': sortKey === 'title' }"
+              tabindex="-1"
+              @click="toggleSort('title')"
+            >
+              任务
+              <span v-if="sortKey === 'title'" class="task-section__sort-arrow" aria-hidden="true">
+                {{ sortDesc ? '↓' : '↑' }}
+              </span>
+            </button>
+          </span>
           <span>关联会议</span>
-          <span>截止时间与状态</span>
+          <span>
+            <button
+              type="button"
+              class="task-section__sort"
+              :class="{ 'task-section__sort--active': sortKey === 'due' }"
+              tabindex="-1"
+              @click="toggleSort('due')"
+            >
+              截止时间与状态
+              <span v-if="sortKey === 'due'" class="task-section__sort-arrow" aria-hidden="true">
+                {{ sortDesc ? '↓' : '↑' }}
+              </span>
+            </button>
+          </span>
           <span>操作</span>
         </div>
 
         <ul class="task-section__list">
           <li
-            v-for="task in store.items"
+            v-for="task in displayedItems"
             :key="task.task_id"
             class="task-item"
             :class="{ 'task-item--new': highlightedId === task.task_id }"
@@ -357,6 +383,48 @@ const newError = ref<unknown>(null)
 const newSaving = ref(false)
 /** 刚创建的任务：短暂高亮，方便在一长串任务里找到它 */
 const highlightedId = ref<string | null>(null)
+
+/* ===== 表头排序：点一次升序、再点降序、第三次回到后端默认顺序 ===== */
+
+type TaskSortKey = 'title' | 'due'
+const sortKey = ref<TaskSortKey | ''>('')
+const sortDesc = ref(false)
+
+function toggleSort(key: TaskSortKey): void {
+  if (sortKey.value !== key) {
+    sortKey.value = key
+    sortDesc.value = false
+    return
+  }
+  if (!sortDesc.value) {
+    sortDesc.value = true
+    return
+  }
+  sortKey.value = ''
+  sortDesc.value = false
+}
+
+const titleCollator = new Intl.Collator('zh-Hans-CN')
+
+const displayedItems = computed<PersonalTask[]>(() => {
+  if (!sortKey.value) {
+    return store.items
+  }
+  const factor = sortDesc.value ? -1 : 1
+  return [...store.items].sort((a, b) => {
+    if (sortKey.value === 'due') {
+      // 没有截止时间的沉底，不论正序倒序
+      const left = a.due_date ?? null
+      const right = b.due_date ?? null
+      if (left === null || right === null) {
+        if (left === null && right === null) return titleCollator.compare(a.title, b.title)
+        return left === null ? 1 : -1
+      }
+      return left.localeCompare(right) * factor
+    }
+    return titleCollator.compare(a.title, b.title) * factor
+  })
+})
 
 // 归档撤回
 const revertingId = ref<string | null>(null)
@@ -688,6 +756,31 @@ async function confirmCancel(): Promise<void> {
 
 .task-section__head span:last-child {
   text-align: right;
+}
+
+/* 表头可点击排序：平时像普通文字，悬停才亮起，激活后保留主色 */
+.task-section__sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+  transition: color var(--transition-fast);
+}
+
+.task-section__sort:hover,
+.task-section__sort--active {
+  color: var(--color-primary);
+}
+
+.task-section__sort-arrow {
+  font-size: 0.7rem;
+  line-height: 1;
 }
 
 .task-section__list {

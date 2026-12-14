@@ -1,15 +1,57 @@
 <template>
   <div class="meeting-list" :class="{ 'meeting-list--with-category': Boolean(categoryOf) }">
     <div class="meeting-list__head" aria-hidden="true">
-      <span class="meeting-list__col meeting-list__col--name">名称</span>
-      <span v-if="categoryOf" class="meeting-list__col meeting-list__col--category">分类</span>
-      <span class="meeting-list__col meeting-list__col--time">会议时间</span>
+      <span class="meeting-list__col meeting-list__col--name">
+        <button
+          type="button"
+          class="meeting-list__sort"
+          :class="{ 'meeting-list__sort--active': sortKey === 'name' }"
+          :aria-label="`按名称排序，当前${sortDirLabel('name')}`"
+          tabindex="-1"
+          @click="toggleSort('name')"
+        >
+          名称
+          <span v-if="sortKey === 'name'" class="meeting-list__sort-arrow" aria-hidden="true">
+            {{ sortDir === 'asc' ? '↑' : '↓' }}
+          </span>
+        </button>
+      </span>
+      <span v-if="categoryOf" class="meeting-list__col meeting-list__col--category">
+        <button
+          type="button"
+          class="meeting-list__sort"
+          :class="{ 'meeting-list__sort--active': sortKey === 'category' }"
+          :aria-label="`按分类排序，当前${sortDirLabel('category')}`"
+          tabindex="-1"
+          @click="toggleSort('category')"
+        >
+          分类
+          <span v-if="sortKey === 'category'" class="meeting-list__sort-arrow" aria-hidden="true">
+            {{ sortDir === 'asc' ? '↑' : '↓' }}
+          </span>
+        </button>
+      </span>
+      <span class="meeting-list__col meeting-list__col--time">
+        <button
+          type="button"
+          class="meeting-list__sort"
+          :class="{ 'meeting-list__sort--active': sortKey === 'time' }"
+          :aria-label="`按会议时间排序，当前${sortDirLabel('time')}`"
+          tabindex="-1"
+          @click="toggleSort('time')"
+        >
+          会议时间
+          <span v-if="sortKey === 'time'" class="meeting-list__sort-arrow" aria-hidden="true">
+            {{ sortDir === 'asc' ? '↑' : '↓' }}
+          </span>
+        </button>
+      </span>
       <span class="meeting-list__col meeting-list__col--status">状态</span>
       <span class="meeting-list__col meeting-list__col--action" />
     </div>
 
     <article
-      v-for="meeting in meetings"
+      v-for="meeting in sortedMeetings"
       :key="meeting.meeting_id"
       class="meeting-row"
       :class="`meeting-row--${meeting.status}`"
@@ -52,13 +94,15 @@
 </template>
 
 <script setup lang="ts">
+import { computed, ref } from 'vue'
+
 import NavIcon from '@/components/NavIcon.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import type { Meeting } from '@/types/meeting'
 import { formatRelativeDateTime } from '@/utils/datetime'
 import { meetingStatusMeta, type StatusMeta } from '@/utils/statusLabels'
 
-defineProps<{
+const props = defineProps<{
   meetings: Meeting[]
   /** 根目录下按分类列展示归属；不传则不显示该列（分类视图里天然重复） */
   categoryOf?: (meeting: Meeting) => string
@@ -73,6 +117,65 @@ defineEmits<{
 function meta(meeting: Meeting): StatusMeta {
   return meetingStatusMeta[meeting.status]
 }
+
+/* ===== 表头排序：点一次升序，再点降序，第三次回到默认（最近的在前） ===== */
+
+type SortKey = 'name' | 'category' | 'time'
+const sortKey = ref<SortKey | ''>('')
+const sortDir = ref<'asc' | 'desc'>('asc')
+
+function toggleSort(key: SortKey): void {
+  if (sortKey.value !== key) {
+    sortKey.value = key
+    sortDir.value = 'asc'
+    return
+  }
+  if (sortDir.value === 'asc') {
+    sortDir.value = 'desc'
+    return
+  }
+  sortKey.value = ''
+  sortDir.value = 'asc'
+}
+
+function sortDirLabel(key: SortKey): string {
+  if (sortKey.value !== key) return '未排序'
+  return sortDir.value === 'asc' ? '升序' : '降序'
+}
+
+const collator = new Intl.Collator('zh-Hans-CN')
+
+function categoryName(meeting: Meeting): string {
+  return props.categoryOf ? props.categoryOf(meeting) : ''
+}
+
+/** 排序用的原始值；null 表示这一格是空的（未设时间 / 未分类） */
+function sortValueOf(meeting: Meeting): string | null {
+  if (sortKey.value === 'time') return meeting.meeting_time ?? null
+  if (sortKey.value === 'category') return categoryName(meeting).trim() || null
+  return meeting.title.trim() || null
+}
+
+const sortedMeetings = computed<Meeting[]>(() => {
+  if (!sortKey.value) {
+    return props.meetings
+  }
+  const factor = sortDir.value === 'asc' ? 1 : -1
+  return [...props.meetings].sort((a, b) => {
+    const left = sortValueOf(a)
+    const right = sortValueOf(b)
+    // 空值始终沉底，不受升降序影响
+    if (left === null || right === null) {
+      if (left === null && right === null) return 0
+      return left === null ? 1 : -1
+    }
+    const diff =
+      sortKey.value === 'time'
+        ? new Date(left).getTime() - new Date(right).getTime()
+        : collator.compare(left, right)
+    return diff * factor
+  })
+})
 
 function timeLabel(meeting: Meeting): string {
   return meeting.meeting_time ? formatRelativeDateTime(meeting.meeting_time) : '时间未设置'
@@ -122,6 +225,31 @@ function canGenerateMinutes(meeting: Meeting): boolean {
   background: var(--color-surface-strong);
   border-bottom: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
+}
+
+/* 表头可点击排序：默认与普通文字无异，悬停才提示可点 */
+.meeting-list__sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+  transition: color var(--transition-fast);
+}
+
+.meeting-list__sort:hover,
+.meeting-list__sort--active {
+  color: var(--color-primary);
+}
+
+.meeting-list__sort-arrow {
+  font-size: 0.7rem;
+  line-height: 1;
 }
 
 .meeting-row {

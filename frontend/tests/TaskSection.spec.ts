@@ -46,9 +46,7 @@ function mountView(): VueWrapper {
 
 /** 图标按钮无文本，按 aria-label 查找 */
 function iconButton(wrapper: VueWrapper, label: string) {
-  return wrapper
-    .findAll('button')
-    .find((item) => item.attributes('aria-label') === label)
+  return wrapper.findAll('button').find((item) => item.attributes('aria-label') === label)
 }
 
 describe('TaskSection', () => {
@@ -137,9 +135,7 @@ describe('TaskSection', () => {
   })
 
   it('marks an incomplete task with a past due date as overdue', async () => {
-    vi.mocked(tasksApi.listTasks).mockResolvedValue(
-      listOf([{ ...task, due_date: '2020-01-01' }]),
-    )
+    vi.mocked(tasksApi.listTasks).mockResolvedValue(listOf([{ ...task, due_date: '2020-01-01' }]))
     const wrapper = mountView()
     await flushPromises()
 
@@ -159,6 +155,65 @@ describe('TaskSection', () => {
     await flushPromises()
 
     expect(wrapper.find('.task-item__overdue').exists()).toBe(false)
+  })
+
+  it('sorts rows by due date and cycles back to the default order', async () => {
+    const later = { ...task, task_id: 'tsk_later', title: '晚一点的任务', due_date: '2026-12-30' }
+    const earlier = {
+      ...task,
+      task_id: 'tsk_earlier',
+      title: '早一点的任务',
+      due_date: '2026-01-02',
+    }
+    const none = { ...task, task_id: 'tsk_none', title: '没有截止日期的任务', due_date: null }
+    vi.mocked(tasksApi.listTasks).mockResolvedValue(listOf([later, none, earlier]))
+
+    const wrapper = mountView()
+    await flushPromises()
+
+    const sortDue = wrapper
+      .findAll('.task-section__sort')
+      .find((node) => node.text().includes('截止时间与状态'))
+    await sortDue?.trigger('click')
+    expect(wrapper.findAll('.task-item__title').map((node) => node.text())).toEqual([
+      '早一点的任务',
+      '晚一点的任务',
+      '没有截止日期的任务',
+    ])
+
+    await sortDue?.trigger('click')
+    expect(wrapper.findAll('.task-item__title').map((node) => node.text())).toEqual([
+      '晚一点的任务',
+      '早一点的任务',
+      '没有截止日期的任务',
+    ])
+
+    // 第三次点击回到接口给的默认顺序
+    await sortDue?.trigger('click')
+    expect(wrapper.findAll('.task-item__title').map((node) => node.text())).toEqual([
+      '晚一点的任务',
+      '没有截止日期的任务',
+      '早一点的任务',
+    ])
+  })
+
+  it('sorts rows by title', async () => {
+    const beta = { ...task, task_id: 'tsk_b', title: 'B 任务', due_date: null }
+    const alpha = { ...task, task_id: 'tsk_a', title: 'A 任务', due_date: null }
+    vi.mocked(tasksApi.listTasks).mockResolvedValue(listOf([beta, alpha]))
+
+    const wrapper = mountView()
+    await flushPromises()
+
+    const sortTitle = wrapper
+      .findAll('.task-section__sort')
+      .find((node) => node.text().includes('任务'))
+    await sortTitle?.trigger('click')
+
+    expect(wrapper.findAll('.task-item__title').map((node) => node.text())).toEqual([
+      'A 任务',
+      'B 任务',
+    ])
   })
 
   it('cancels a task after confirmation', async () => {

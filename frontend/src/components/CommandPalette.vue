@@ -77,9 +77,11 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { listMeetings } from '@/api/meetings'
+import { listMaterials } from '@/api/materials'
 import { listTasks } from '@/api/tasks'
 import NavIcon from '@/components/NavIcon.vue'
 import { ROUTE_NAMES } from '@/constants/routeNames'
+import type { Material } from '@/types/material'
 import type { Meeting } from '@/types/meeting'
 import type { PersonalTask } from '@/types/task'
 import { formatDateTime, formatRelativeDate } from '@/utils/datetime'
@@ -104,6 +106,9 @@ const meetings = ref<Meeting[]>([])
 const meetingsLoading = ref(false)
 const tasks = ref<PersonalTask[]>([])
 const tasksLoading = ref(false)
+/** 最近几场会议的资料：资料接口按会议取，这里只预热最近几场，控制请求量 */
+const materials = ref<{ material: Material; meeting: Meeting }[]>([])
+const materialsLoading = ref(false)
 
 const inputEl = ref<HTMLInputElement | null>(null)
 const panelEl = ref<HTMLElement | null>(null)
@@ -252,6 +257,22 @@ const taskCommands = computed<PaletteCommand[]>(() =>
   })),
 )
 
+/** 会议资料：搜文件名，回车跳到所属会议的文件列表 */
+const materialCommands = computed<PaletteCommand[]>(() =>
+  materials.value.slice(0, 8).map(({ material, meeting }) => ({
+    id: `material-${material.material_id}`,
+    label: material.file_name,
+    hint: meeting.title,
+    icon: 'file',
+    group: '资料',
+    run: () =>
+      void router.push({
+        name: ROUTE_NAMES.meetings,
+        query: { meeting: meeting.meeting_id },
+      }),
+  })),
+)
+
 function matchesQuery(command: PaletteCommand): boolean {
   const keyword = query.value.trim().toLowerCase()
   if (!keyword) {
@@ -272,7 +293,9 @@ const results = computed<PaletteCommand[]>(() => {
   const meetingPart = isMeetingQuery || meetings.value.length > 0 ? matchedMeetings : []
   // 任务条目多，只在输入关键词时才出现，避免一打开就一大片
   const taskPart = isMeetingQuery ? matchedTasks : []
-  return [...matchedStatic, ...meetingPart, ...taskPart]
+  const matchedMaterials = materialCommands.value.filter(matchesQuery)
+  const materialPart = isMeetingQuery ? matchedMaterials : []
+  return [...matchedStatic, ...meetingPart, ...taskPart, ...materialPart]
 })
 
 const groups = computed(() => {
@@ -362,14 +385,43 @@ async function loadTasks(): Promise<void> {
   }
 }
 
+/** 资料按会议取：只预热最近 6 场会议，单场失败不影响其他会议 */
+async function loadMaterials(): Promise<void> {
+  if (materialsLoading.value) {
+    return
+  }
+  materialsLoading.value = true
+  try {
+    const targets = meetings.value.slice(0, 6)
+    const settled = await Promise.allSettled(
+      targets.map((meeting) => listMaterials(meeting.meeting_id, { page: 1, page_size: 20 })),
+    )
+    const collected: { material: Material; meeting: Meeting }[] = []
+    settled.forEach((result, index) => {
+      if (result.status === 'fulfilled') {
+        const meeting = targets[index]
+        for (const material of result.value.items) {
+          collected.push({ material, meeting })
+        }
+      }
+    })
+    materials.value = collected
+  } catch {
+    materials.value = []
+  } finally {
+    materialsLoading.value = false
+  }
+}
+
 watch(
   () => props.open,
   (open) => {
     if (open) {
       query.value = ''
       activeIndex.value = 0
-      void loadMeetings()
       void loadTasks()
+      // 资料依赖会议列表，等会议加载完再预热，避免拿到空列表
+      void loadMeetings().then(() => loadMaterials())
       void nextTick(() => inputEl.value?.focus())
     }
   },
