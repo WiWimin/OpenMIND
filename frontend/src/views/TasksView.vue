@@ -86,7 +86,7 @@ watch(() => route.query.status, applyQueryStatus)
 .tasks-view {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-4);
 }
 
 /* 顶部工具行：与会议管理页保持同一套「命令栏」观感 */
@@ -95,20 +95,21 @@ watch(() => route.query.status, applyQueryStatus)
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
-  padding-bottom: var(--space-2);
+  padding-bottom: 0.7rem;
   border-bottom: 1px solid var(--color-border);
 }
 
 .tasks-toolbar__title {
   margin: 0;
-  font-size: 1rem;
-  font-weight: 650;
+  font-size: 1.0625rem;
+  font-weight: 620;
+  letter-spacing: -0.015em;
 }
 
 .tasks-toolbar__chips {
   display: flex;
   gap: 2px;
-  padding: 2px;
+  padding: 3px;
   background: var(--color-surface-muted);
   border-radius: var(--radius-pill);
 }
@@ -128,9 +129,14 @@ watch(() => route.query.status, applyQueryStatus)
     background var(--transition-fast);
 }
 
+.status-chip:hover {
+  color: var(--color-foreground);
+}
+
 .status-chip--active {
   color: var(--color-primary-strong);
   background: var(--color-surface);
+  box-shadow: 0 1px 2px rgba(15, 35, 70, 0.06);
 }
 
 .tasks-toolbar__actions {
@@ -175,10 +181,11 @@ watch(() => route.query.status, applyQueryStatus)
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  padding: var(--space-4);
+  padding: 0.85rem 1.25rem 1.15rem;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
+  box-shadow: 0 1px 2px rgba(15, 35, 70, 0.03);
 }
 
 @media (max-width: 640px) {

@@ -11,22 +11,22 @@
   --color-accent-border: rgba(13, 148, 136, 0.22);
   --color-primary-contrast: #ffffff;
 
-  /* 背景与表面 */
-  --color-background: #f5f7fb;
+  /* 背景与表面：底色偏冷的浅灰，靠 1px 发丝线与留白分层 */
+  --color-background: #f6f8fb;
   --color-surface: #ffffff;
-  --color-surface-strong: #f6f8fc;
-  --color-surface-muted: #f0f4fa;
+  --color-surface-strong: #f8fafc;
+  --color-surface-muted: #f2f5f9;
   --color-surface-solid: #ffffff;
 
   /* 文本 */
-  --color-foreground: #16233a;
-  --color-muted-foreground: #5f6f86;
+  --color-foreground: #14202f;
+  --color-muted-foreground: #5b6a80;
   /* 次级文本：浅色底上对比度 5.3:1，满足小字号 4.5:1 要求 */
   --color-subtle-foreground: #5d6c82;
 
-  /* 描边 */
-  --color-border: #e5eaf2;
-  --color-border-strong: #ccd7e6;
+  /* 描边：淡到「看得见但不抢眼」，层级主要交给排版与留白 */
+  --color-border: #e7ebf1;
+  --color-border-strong: #d5dce8;
 
   /* 状态色（浅底与描边成对定义，组件不再硬编码 rgba） */
   --color-ok: #0f766e;
@@ -56,17 +56,17 @@
   --space-6: 2rem;
   --space-7: 3rem;
 
-  /* 圆角：轻量卡片化 */
-  --radius-sm: 8px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-xl: 18px;
+  /* 圆角：收敛到 12px 一档，卡片更利落 */
+  --radius-sm: 7px;
+  --radius-md: 9px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
   --radius-pill: 999px;
 
-  /* 阴影与玻璃：更轻、更偏蓝 */
-  --shadow-sm: 0 2px 8px rgba(35, 76, 160, 0.045);
-  --shadow-md: 0 16px 40px rgba(35, 76, 160, 0.1);
-  --shadow-lg: 0 28px 64px rgba(35, 76, 160, 0.14);
+  /* 阴影与玻璃：只留一层极浅的落地感，不做悬浮卡片 */
+  --shadow-sm: 0 1px 2px rgba(15, 35, 70, 0.04), 0 2px 6px rgba(15, 35, 70, 0.03);
+  --shadow-md: 0 16px 40px rgba(15, 35, 70, 0.1);
+  --shadow-lg: 0 28px 64px rgba(15, 35, 70, 0.14);
   --shadow-glow: 0 0 0 1px rgba(21, 94, 239, 0.1), 0 12px 28px rgba(21, 94, 239, 0.1);
   /* 玻璃表面：减弱模糊，弱化“发光感”，靠边框与色阶分层 */
   --glass-blur: blur(10px) saturate(130%);
@@ -113,14 +113,16 @@ body {
   text-rendering: optimizeLegibility;
 }
 
-/* 环境光背景：只用主色一层极淡光晕，不再叠加第二色 */
+/* 环境光背景：一层极淡主色光晕，顶亮底沉，让白色卡片自然浮起 */
 body::before {
   content: '';
   position: fixed;
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: radial-gradient(1100px 420px at 50% -220px, rgba(21, 94, 239, 0.055), transparent 70%);
+  background:
+    radial-gradient(1200px 460px at 50% -260px, rgba(21, 94, 239, 0.05), transparent 72%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0) 24rem);
 }
 
 /* 表单控件继承文档字体，保证界面文字一致易读 */
@@ -143,7 +145,7 @@ h2,
 h3,
 h4 {
   font-family: var(--font-sans);
-  letter-spacing: -0.012em;
+  letter-spacing: -0.02em;
   line-height: 1.3;
   color: var(--color-foreground);
 }
@@ -208,9 +210,10 @@ a {
    ------------------------------------------------------------------ */
 .ds-card {
   background: var(--color-surface);
-  /* 平面化分层：只用 1px 边框，不用投影 */
+  /* 平面化分层：1px 发丝线 + 一层几乎看不见的落地影 */
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
+  box-shadow: 0 1px 2px rgba(15, 35, 70, 0.03);
 }
 
 .ds-card--padded {

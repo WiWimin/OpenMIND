@@ -95,22 +95,30 @@ function canGenerateMinutes(meeting: Meeting): boolean {
 }
 
 .meeting-list__head {
-  padding: 0 0.5rem 0.35rem;
-  color: var(--color-muted-foreground);
+  padding: 0.45rem 0.75rem;
+  color: var(--color-subtle-foreground);
   font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  background: var(--color-surface-strong);
   border-bottom: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
 }
 
 .meeting-row {
   min-width: 0;
-  padding: 0.5rem;
+  padding: 0.6rem 0.75rem;
   border-bottom: 1px solid var(--color-border);
   cursor: pointer;
   transition: background var(--transition-fast);
 }
 
+.meeting-row:last-child {
+  border-bottom: 0;
+}
+
 .meeting-row:hover {
-  background: var(--color-primary-soft);
+  background: var(--color-surface-muted);
 }
 
 .meeting-row:focus-visible {
@@ -118,11 +126,16 @@ function canGenerateMinutes(meeting: Meeting): boolean {
   outline-offset: -2px;
 }
 
-/* 会议图标与「本地文件夹」同一个颜色，不再按状态变灰 */
 .meeting-row__icon {
   display: inline-flex;
   flex: 0 0 auto;
   color: var(--color-primary);
+  opacity: 0.86;
+  transition: opacity var(--transition-fast);
+}
+
+.meeting-row:hover .meeting-row__icon {
+  opacity: 1;
 }
 
 .meeting-row__name {
@@ -135,20 +148,22 @@ function canGenerateMinutes(meeting: Meeting): boolean {
 .meeting-row__title {
   overflow: hidden;
   color: var(--color-foreground);
-  font-size: 0.8125rem;
-  font-weight: 600;
+  font-size: 0.875rem;
+  font-weight: 550;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .meeting-row:hover .meeting-row__title {
   color: var(--color-primary-strong);
+  font-weight: 600;
 }
 
 .meeting-row__time {
   overflow: hidden;
-  color: var(--color-muted-foreground);
-  font-size: 0.75rem;
+  color: var(--color-subtle-foreground);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
   text-overflow: ellipsis;
   white-space: nowrap;
 }

@@ -644,7 +644,8 @@ async function handleLogout(): Promise<void> {
   gap: var(--space-3);
   height: 56px;
   padding: 0 var(--space-5);
-  background: var(--color-surface);
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: saturate(150%) blur(14px);
   border-bottom: 1px solid var(--color-border);
 }
 
@@ -698,7 +699,7 @@ async function handleLogout(): Promise<void> {
   font-weight: 550;
   white-space: nowrap;
   text-decoration: none;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-md);
   transition:
     color var(--transition-fast),
     background var(--transition-fast),
@@ -1325,7 +1326,7 @@ async function handleLogout(): Promise<void> {
 .workspace__quicknav {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: 2px;
 }
 
 .workspace__quick-link {
@@ -1333,7 +1334,7 @@ async function handleLogout(): Promise<void> {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 0.65rem 0.85rem;
+  padding: 0.58rem 0.85rem;
   color: var(--color-foreground);
   font-size: 0.875rem;
   font-weight: 550;
@@ -1348,8 +1349,8 @@ async function handleLogout(): Promise<void> {
 }
 
 .workspace__quick-link:hover {
-  color: var(--color-primary-strong);
-  background: var(--color-primary-soft);
+  color: var(--color-foreground);
+  background: var(--color-surface-muted);
   border-color: transparent;
 }
 
@@ -1367,18 +1368,12 @@ async function handleLogout(): Promise<void> {
   color: var(--color-primary-strong);
   background: var(--color-primary-soft);
   border-color: transparent;
-  box-shadow: none;
+  box-shadow: inset 0 0 0 1px rgba(21, 94, 239, 0.1);
 }
 
+/* 当前项：浅底 + 主色文字 + 一圈极细的主色描边，不再另画左侧竖条 */
 .workspace__quick-link--active::before {
-  content: '';
-  position: absolute;
-  top: 24%;
-  bottom: 24%;
-  left: calc(-1 * var(--space-3));
-  width: 3px;
-  background: var(--color-primary);
-  border-radius: 0 3px 3px 0;
+  content: none;
 }
 
 .workspace__quick-link--active .workspace__quick-icon {
@@ -1439,7 +1434,7 @@ async function handleLogout(): Promise<void> {
 .workspace__main {
   flex: 1;
   min-width: 0;
-  padding: var(--space-4) var(--space-6) var(--space-7);
+  padding: var(--space-5) var(--space-6) var(--space-7);
 }
 
 .workspace__content {

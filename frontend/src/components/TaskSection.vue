@@ -642,10 +642,11 @@ async function confirmCancel(): Promise<void> {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 9.5rem 12.5rem auto;
   gap: var(--space-3);
-  padding: var(--space-2) var(--space-4);
-  color: var(--color-muted-foreground);
+  padding: 0.5rem 1rem 0.55rem;
+  color: var(--color-subtle-foreground);
   font-size: 0.75rem;
   font-weight: 600;
+  letter-spacing: 0.02em;
   border-bottom: 1px solid var(--color-border);
 }
 
@@ -670,7 +671,7 @@ async function confirmCancel(): Promise<void> {
   grid-template-columns: minmax(0, 1fr) 9.5rem 12.5rem auto;
   align-items: center;
   gap: var(--space-3);
-  padding: 0.65rem 1rem;
+  padding: 0.7rem 1rem;
   border-bottom: 1px solid var(--color-border);
   transition: background var(--transition-fast);
 }
@@ -696,7 +697,7 @@ async function confirmCancel(): Promise<void> {
   color: var(--color-foreground);
   font: inherit;
   font-size: 0.875rem;
-  font-weight: 650;
+  font-weight: 600;
   text-align: left;
   overflow-wrap: anywhere;
   background: transparent;
@@ -763,19 +764,31 @@ async function confirmCancel(): Promise<void> {
 }
 
 .task-item__status-select {
-  min-height: 1.9rem;
-  padding: 0 1.5rem 0 8px;
-  color: var(--color-foreground);
+  min-height: 1.75rem;
+  padding: 0 1.35rem 0 0.7rem;
+  color: var(--color-muted-foreground);
   font: inherit;
   font-size: 0.75rem;
+  font-weight: 550;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-pill);
   cursor: pointer;
+  transition:
+    color var(--transition-fast),
+    border-color var(--transition-fast),
+    background var(--transition-fast);
+}
+
+.task-item__status-select:hover {
+  color: var(--color-foreground);
+  background: var(--color-surface-strong);
+  border-color: var(--color-border-strong);
 }
 
 .task-item__status-select:focus {
   outline: none;
+  color: var(--color-foreground);
   border-color: var(--color-primary);
   box-shadow: var(--focus-ring);
 }

@@ -768,6 +768,7 @@ watch(
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-xl);
+  box-shadow: 0 1px 2px rgba(15, 35, 70, 0.03);
 }
 
 /* === 区块通用 === */
@@ -831,8 +832,9 @@ watch(
 
 .home__section-title {
   margin: 0;
-  font-size: 0.875rem;
-  font-weight: 650;
+  font-size: 0.9375rem;
+  font-weight: 620;
+  letter-spacing: -0.01em;
   color: var(--color-foreground);
 }
 
@@ -923,8 +925,9 @@ watch(
 }
 
 .home__meeting-time {
-  font-size: 0.75rem;
-  color: var(--color-muted-foreground);
+  font-size: var(--text-xs);
+  color: var(--color-subtle-foreground);
+  font-variant-numeric: tabular-nums;
   text-align: center;
   white-space: nowrap;
 }
@@ -1054,7 +1057,7 @@ watch(
 }
 
 .home__task-title {
-  font-size: 0.8125rem;
+  font-size: var(--text-base);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

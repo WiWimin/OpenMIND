@@ -757,7 +757,7 @@ watch(
   height: calc(100vh - 56px);
   padding: var(--space-3) var(--space-3) var(--space-4);
   overflow-y: auto;
-  background: var(--color-surface);
+  background: #fbfcfe;
   border-right: 1px solid var(--color-border);
 }
 
@@ -765,14 +765,14 @@ watch(
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 var(--space-1) var(--space-2);
+  padding: 0 var(--space-2) var(--space-2);
 }
 
 .meeting-split__side-title {
-  color: var(--color-muted-foreground);
+  color: var(--color-subtle-foreground);
   font-size: var(--text-xs);
-  font-weight: 650;
-  letter-spacing: 0.08em;
+  font-weight: 600;
+  letter-spacing: 0.04em;
 }
 
 .meeting-split__main {
@@ -800,12 +800,16 @@ watch(
   min-width: 0;
   min-height: 2.1rem;
   padding: 0 0.4rem 0 0.15rem;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  background: var(--color-surface-muted);
+  border: 1px solid transparent;
   border-radius: var(--radius-md);
+  transition:
+    background var(--transition-fast),
+    border-color var(--transition-fast);
 }
 
 .address-bar:focus-within {
+  background: var(--color-surface);
   border-color: var(--color-primary);
   box-shadow: var(--focus-ring);
 }
@@ -998,7 +1002,7 @@ watch(
 .status-chip--active {
   color: var(--color-primary-strong);
   background: var(--color-surface);
-  box-shadow: none;
+  box-shadow: 0 1px 2px rgba(15, 35, 70, 0.06);
 }
 
 /* 搜索框 */
@@ -1024,13 +1028,17 @@ watch(
   color: var(--color-foreground);
   font: inherit;
   font-size: 0.8125rem;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  background: var(--color-surface-muted);
+  border: 1px solid transparent;
   border-radius: var(--radius-md);
+  transition:
+    background var(--transition-fast),
+    border-color var(--transition-fast);
 }
 
 .search-box__input:focus {
   outline: none;
+  background: var(--color-surface);
   border-color: var(--color-primary);
   box-shadow: var(--focus-ring);
 }
@@ -1053,8 +1061,9 @@ watch(
 .explorer__status {
   margin: auto 0 0;
   padding-top: var(--space-2);
-  color: var(--color-muted-foreground);
+  color: var(--color-subtle-foreground);
   font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
   border-top: 1px solid var(--color-border);
 }
 

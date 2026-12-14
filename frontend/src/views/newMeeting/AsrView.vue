@@ -78,7 +78,8 @@
                 </AppButton>
                 <AppButton
                   v-if="selectedAudio.status !== 'confirmed'"
-                  variant="danger"
+                  variant="ghost"
+                  class="work-card__danger"
                   :loading="deletingAudio"
                   @click="askDeleteAudio"
                 >
@@ -1461,6 +1462,18 @@ onBeforeUnmount(() => {
 
 .work-card__tools svg {
   margin-right: 2px;
+}
+
+/* 删除音频：危险操作只保留文字色，避免在操作条里出现第二块实心色 */
+.work-card__danger {
+  color: var(--color-down);
+  border-color: transparent;
+}
+
+.work-card__danger:hover {
+  color: var(--color-down);
+  border-color: transparent;
+  background: var(--color-down-soft);
 }
 
 .work-card__body {

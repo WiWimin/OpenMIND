@@ -34,7 +34,11 @@
     </header>
 
     <div
-      v-if="showWelcome && messages.length === 0 && (welcomeTitle || greeting || quickActions.length || $slots['welcome-extra'])"
+      v-if="
+        showWelcome &&
+        messages.length === 0 &&
+        (welcomeTitle || greeting || quickActions.length || $slots['welcome-extra'])
+      "
       class="agent-welcome"
     >
       <div v-if="showWelcomeTitle || greeting" class="agent-welcome__intro">
@@ -71,7 +75,9 @@
         <slot name="welcome-extra" />
       </div>
 
-      <p class="agent-welcome__note">本次会话为临时对话，不会长期保存；角色与表达偏好可在「设置 → 记忆中心」维护。</p>
+      <p class="agent-welcome__note">
+        本次会话为临时对话，不会长期保存；角色与表达偏好可在「设置 → 记忆中心」维护。
+      </p>
     </div>
 
     <div
@@ -365,13 +371,7 @@
               title="显示 AI 思考过程（部分模型会更慢、更贵）"
               @click="thinking = !thinking"
             >
-              <svg
-                viewBox="0 0 24 24"
-                width="14"
-                height="14"
-                fill="none"
-                aria-hidden="true"
-              >
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" aria-hidden="true">
                 <path
                   d="M12 4.5c-3 0-5 2.1-5 4.7 0 1.4.6 2.4 1.4 3.2.5.5.8 1 .9 1.6h5.4c.1-.6.4-1.1.9-1.6.8-.8 1.4-1.8 1.4-3.2 0-2.6-2-4.7-5-4.7Z"
                   stroke="currentColor"
@@ -991,10 +991,7 @@ function upsertStage(message: AgentChatMessage, stage: ChatTraceStage): void {
 }
 
 /** 收敛执行步骤：running → done / error（done 帧与错误路径统一调用） */
-function finishTrace(
-  message: AgentChatMessage,
-  status: 'done' | 'error' = 'done',
-): void {
+function finishTrace(message: AgentChatMessage, status: 'done' | 'error' = 'done'): void {
   for (const stage of message.trace ?? []) {
     if (stage.status === 'running') {
       stage.status = status
@@ -1063,10 +1060,7 @@ function reasoningHint(message: AgentChatMessage): string {
 }
 
 /** 收尾：标记思考完成、计算耗时、正文开始后折叠（手动展开过则保持） */
-function finalizeReasoning(
-  message: AgentChatMessage,
-  status: 'done' | 'error' = 'done',
-): void {
+function finalizeReasoning(message: AgentChatMessage, status: 'done' | 'error' = 'done'): void {
   message.reasoningDone = true
   finishTrace(message, status)
   if (!message.reasoningDurationMs && message.reasoningStartedAt) {
@@ -1118,9 +1112,7 @@ function toChatMessage(message: AgentBackendMessage): AgentChatMessage {
   const role = message.role === 'user' ? 'user' : 'assistant'
   const meta = message.meta ?? {}
   const reasoning = typeof meta.reasoning === 'string' ? meta.reasoning : undefined
-  const trace = Array.isArray(meta.trace)
-    ? (meta.trace as ChatTraceStage[])
-    : undefined
+  const trace = Array.isArray(meta.trace) ? (meta.trace as ChatTraceStage[]) : undefined
   return {
     id: nextMessageId(),
     role,
@@ -1135,8 +1127,7 @@ function toChatMessage(message: AgentBackendMessage): AgentChatMessage {
     // 历史消息：思考过程默认折叠，耗时与推理文本来自 meta
     reasoning,
     reasoningDone: role === 'assistant',
-    reasoningDurationMs:
-      typeof meta.reasoning_ms === 'number' ? meta.reasoning_ms : undefined,
+    reasoningDurationMs: typeof meta.reasoning_ms === 'number' ? meta.reasoning_ms : undefined,
     reasoningOpen: false,
     reasoningPinned: false,
     trace,
@@ -1145,10 +1136,7 @@ function toChatMessage(message: AgentBackendMessage): AgentChatMessage {
 }
 
 /** 服务端历史 + 待确认动作 → 组件消息（确认门挂到对应助手消息） */
-function applyBackendHistory(
-  history: AgentBackendMessage[],
-  actions: AgentPendingAction[],
-): void {
+function applyBackendHistory(history: AgentBackendMessage[], actions: AgentPendingAction[]): void {
   const pendingByMessage = new Map<AgentChatMessage, string>()
   const mapped = history.map((item) => {
     const message = toChatMessage(item)
@@ -1386,11 +1374,7 @@ async function runTurn(
 ): Promise<void> {
   const value = text.trim()
   // 快捷任务允许空输入（仅按设计好的提示词执行）
-  if (
-    (!value && !options?.task && !options?.quickTask) ||
-    props.disabled ||
-    isBusy.value
-  ) {
+  if ((!value && !options?.task && !options?.quickTask) || props.disabled || isBusy.value) {
     return
   }
 
@@ -1445,12 +1429,7 @@ async function runTurn(
     let normalized: AgentReply | null = null
 
     if (useBackend) {
-      const { reply, done } = await runBackendTurn(
-        composed,
-        controller.signal,
-        assistant,
-        options,
-      )
+      const { reply, done } = await runBackendTurn(composed, controller.signal, assistant, options)
       normalized = reply
       pending.value = false
       if (cancelled) {
@@ -1749,23 +1728,20 @@ function persistSession(immediate = false): void {
 }
 
 // 换会议/换页面/切换模式：中断当前流式并切换到目标会话
-watch(
-  [() => props.storageKey, () => props.meetingId, () => props.backendSession],
-  () => {
-    cancelled = true
-    activeController?.abort()
-    finishTyping()
-    pending.value = false
-    errorText.value = ''
-    backendSessionId.value = ''
-    backendActive.value = false
-    if (props.backendSession) {
-      void loadBackendSession()
-    } else if (props.storageKey) {
-      restoreSession()
-    }
-  },
-)
+watch([() => props.storageKey, () => props.meetingId, () => props.backendSession], () => {
+  cancelled = true
+  activeController?.abort()
+  finishTyping()
+  pending.value = false
+  errorText.value = ''
+  backendSessionId.value = ''
+  backendActive.value = false
+  if (props.backendSession) {
+    void loadBackendSession()
+  } else if (props.storageKey) {
+    restoreSession()
+  }
+})
 
 watch(
   [messages, draft],
@@ -2033,6 +2009,8 @@ defineExpose({ sendPrompt, sendTask, setPendingQuickAction, setDraft, focusInput
   padding: var(--space-5);
   overflow-y: auto;
   scroll-behavior: smooth;
+  /* 极淡的环境光：让大面积留白有层次，而不是一块纯白 */
+  background: radial-gradient(900px 320px at 50% 0%, rgba(21, 94, 239, 0.035), transparent 72%);
 }
 
 .agent-message--assistant {

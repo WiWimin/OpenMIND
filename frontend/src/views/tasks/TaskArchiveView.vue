@@ -76,15 +76,13 @@ function goTasks(): void {
   gap: var(--space-3);
 }
 
+/* 计数行不再单独占一张卡：做成与列表同一列的对齐信息 */
 .task-archive__strip {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-2) var(--space-4);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
+  padding: 0 0 0.2rem;
 }
 
 .task-archive__pill {
@@ -101,9 +99,10 @@ function goTasks(): void {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  padding: var(--space-4);
+  padding: 0.85rem 1.25rem 1.15rem;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
+  box-shadow: 0 1px 2px rgba(15, 35, 70, 0.03);
 }
 </style>

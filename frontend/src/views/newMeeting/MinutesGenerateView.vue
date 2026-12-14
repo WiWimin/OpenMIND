@@ -308,28 +308,25 @@ async function handleSend(
 
 .task-card {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-start;
   gap: var(--space-2);
-  min-height: 5.75rem;
-  padding: var(--space-4) var(--space-3);
+  min-height: 6.5rem;
+  padding: var(--space-3) var(--space-3) var(--space-4);
   text-align: left;
   font: inherit;
-  background: var(--color-surface-strong);
+  background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   cursor: pointer;
   transition:
-    transform var(--transition-fast),
     border-color var(--transition-fast),
-    box-shadow var(--transition-fast),
     background var(--transition-fast);
 }
 
 .task-card:hover:not(:disabled) {
-  transform: translateY(-2px);
-  border-color: rgba(21, 94, 239, 0.35);
-  box-shadow: var(--shadow-md);
-  background: var(--color-surface);
+  border-color: var(--color-border-strong);
+  background: var(--color-surface-strong);
 }
 
 .task-card:disabled {
@@ -376,21 +373,22 @@ async function handleSend(
 
 .task-card__title {
   color: var(--color-foreground);
-  font-size: 0.9375rem;
-  font-weight: 650;
+  font-size: 0.875rem;
+  font-weight: 620;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .task-card__desc {
-  color: var(--color-muted-foreground);
+  color: var(--color-subtle-foreground);
   font-size: 0.75rem;
   line-height: 1.55;
-  /* 小字固定一行，超长省略号截断 */
-  white-space: nowrap;
+  /* 允许两行，避免窄卡片里被截成半句话 */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 @media (max-width: 1180px) {
