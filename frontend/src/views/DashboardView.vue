@@ -1,34 +1,22 @@
 <template>
   <section class="home">
-    <!-- Hero 横幅：问候 + 快捷动作，右侧 IP -->
+    <!-- Hero 横幅：问候 + 主张 + IP -->
     <section class="home__hero">
-      <div class="home__hero-copy">
-        <h1 class="home__greeting">{{ greeting }}，{{ userName }}</h1>
-        <p class="home__summary">
+      <div class="home__hero-head">
+        <p class="home__greeting">{{ greeting }}，{{ userName }}</p>
+        <p class="home__summary" :aria-busy="statsLoading">
           还有 <strong>{{ stats.scheduled }}</strong> 场会议待开 ·
           <strong>{{ stats.todo }}</strong> 项待办任务
         </p>
-        <div class="home__hero-actions">
-          <AppButton size="sm" @click="openCreate">新建会议</AppButton>
-          <AppButton
-            v-if="recentMeetings.length > 0"
-            variant="ghost"
-            size="sm"
-            @click="continueLatestMeeting"
-          >
-            继续上次会议
-          </AppButton>
-          <AppButton variant="ghost" size="sm" @click="goUploadAudio">上传音频</AppButton>
-        </div>
       </div>
-      <!-- 鹦鹉 IP：欢迎介绍姿态 + 旁边对话气泡 -->
-      <div class="home__hero-ip-wrap">
-        <span class="home__hero-bubble" aria-hidden="true">
-          <span class="home__hero-bubble-title">开会啦～</span>
-          <span class="home__hero-bubble-text">记录要点 · 跟进待办</span>
-        </span>
-        <img class="home__hero-ip" :src="parrotUrl" alt="" aria-hidden="true" />
-      </div>
+
+      <!-- 主张：细瘦字体两行错落 -->
+      <p class="home__slogan">
+        <span class="home__slogan-main">专注高效</span>
+        <span class="home__slogan-sub">从每一场会议开始</span>
+      </p>
+
+      <img class="home__hero-ip" :src="parrotUrl" alt="" aria-hidden="true" />
     </section>
 
     <ErrorMessage
@@ -39,48 +27,31 @@
       @retry="loadStats"
     />
 
-    <!-- 统计卡：数值优先，图标靠右，四列同一基线 -->
-    <section v-else class="home__stats" aria-label="数据概览">
-      <div class="home__stat-grid">
-        <button type="button" class="home__stat" @click="goMeetings">
-          <span class="home__stat-main">
-            <span class="home__stat-value">{{ stats.scheduled }}</span>
-            <span class="home__stat-label">已安排会议</span>
+    <!-- 上次未完成的会议：直接续着开 -->
+    <section v-else-if="resumeMeetings.length > 0" class="home__resume" aria-label="未完成的会议">
+      <header class="home__resume-head">
+        <h2 class="home__resume-title">上次未完成</h2>
+        <RouterLink class="home__section-link" :to="{ name: ROUTE_NAMES.meetings }">
+          全部会议
+          <NavIcon name="chevron" :size="14" />
+        </RouterLink>
+      </header>
+      <div class="home__resume-list">
+        <button
+          v-for="meeting in resumeMeetings"
+          :key="meeting.meeting_id"
+          type="button"
+          class="home__resume-item"
+          @click="openDetail(meeting.meeting_id)"
+        >
+          <span class="home__resume-dot" aria-hidden="true" />
+          <span class="home__resume-main">
+            <span class="home__resume-name">{{ meeting.title }}</span>
+            <span class="home__resume-meta">{{ formatMeetingTime(meeting.meeting_time) }}</span>
           </span>
-          <span class="home__stat-icon home__stat-icon--primary" aria-hidden="true">
-            <NavIcon name="video" :size="16" />
-          </span>
-        </button>
-        <button type="button" class="home__stat" @click="goTasks">
-          <span class="home__stat-main">
-            <span class="home__stat-value">{{ stats.todo }}</span>
-            <span class="home__stat-label">待办任务</span>
-          </span>
-          <span class="home__stat-icon home__stat-icon--accent" aria-hidden="true">
-            <NavIcon name="tasks" :size="16" />
-          </span>
-        </button>
-        <button type="button" class="home__stat" @click="goMeetings">
-          <span class="home__stat-main">
-            <span class="home__stat-value">{{ stats.archived }}</span>
-            <span class="home__stat-label">已归档会议</span>
-          </span>
-          <span class="home__stat-icon home__stat-icon--muted" aria-hidden="true">
-            <NavIcon name="archive" :size="16" />
-          </span>
-        </button>
-        <button type="button" class="home__stat" @click="goTasks">
-          <span class="home__stat-main">
-            <span
-              class="home__stat-value"
-              :class="{ 'home__stat-value--danger': stats.overdue > 0 }"
-            >
-              {{ stats.overdue }}
-            </span>
-            <span class="home__stat-label">逾期任务</span>
-          </span>
-          <span class="home__stat-icon home__stat-icon--danger" aria-hidden="true">
-            <NavIcon name="clock" :size="16" />
+          <span class="home__resume-go">
+            继续
+            <NavIcon name="chevron" :size="13" />
           </span>
         </button>
       </div>
@@ -89,8 +60,12 @@
     <!-- 分隔线 -->
     <div class="home__divider" />
 
-    <!-- 我的会议（上下堆叠） -->
-    <section id="my-meetings" class="home__section">
+    <!-- 我的会议（上下堆叠，已在上方「上次未完成」出现的不再重复） -->
+    <section
+      v-if="store.items.length === 0 || recentMeetings.length > 0"
+      id="my-meetings"
+      class="home__section"
+    >
       <header class="home__section-head">
         <h2 class="home__section-title">我的会议</h2>
         <RouterLink class="home__section-link" :to="{ name: ROUTE_NAMES.meetings }">
@@ -172,7 +147,6 @@
       <EmptyState
         v-else-if="tasks.length === 0"
         title="暂无待办任务"
-        description="在纪要页确认行动项并转为任务后，会显示在这里。"
       >
         <RouterLink :to="{ name: ROUTE_NAMES.meetings }">
           <AppButton variant="ghost">去查看会议</AppButton>
@@ -245,6 +219,7 @@ import { meetingStatusMeta } from '@/utils/statusLabels'
 
 const MEETING_LIMIT = 5
 const TASK_LIMIT = 5
+const RESUME_LIMIT = 3
 
 const store = useMeetingsStore()
 const auth = useAuthStore()
@@ -252,7 +227,7 @@ const route = useRoute()
 const router = useRouter()
 const toast = useToast()
 
-const stats = ref({ scheduled: 0, archived: 0, todo: 0, overdue: 0 })
+const stats = ref({ scheduled: 0, todo: 0 })
 const statsLoading = ref(true)
 const statsError = ref<unknown>(null)
 
@@ -276,7 +251,20 @@ const greeting = computed(() => {
   return '晚上好'
 })
 
-const recentMeetings = computed(() => store.items.slice(0, MEETING_LIMIT))
+/** 上次未完成：未归档会议按最近更新排序，最多取 3 条 */
+const resumeMeetings = computed(() =>
+  store.items
+    .filter((meeting) => meeting.status === 'scheduled')
+    .slice()
+    .sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime())
+    .slice(0, RESUME_LIMIT),
+)
+
+/** 会议列表只展示上面没有出现的会议，避免同屏重复 */
+const recentMeetings = computed(() => {
+  const resumed = new Set(resumeMeetings.value.map((meeting) => meeting.meeting_id))
+  return store.items.filter((meeting) => !resumed.has(meeting.meeting_id)).slice(0, MEETING_LIMIT)
+})
 
 function formatMeetingTime(value: string | null): string {
   const date = new Date(value ?? '')
@@ -308,30 +296,17 @@ function formatDueDate(value: string): string {
   return `${date.getMonth() + 1}月${date.getDate()}日`
 }
 
-/** 逾期判定：截止日期早于今天 23:59:59 且未完成 */
-function isTaskDueBefore(task: PersonalTask, deadline: number): boolean {
-  if (!task.due_date) {
-    return false
-  }
-  const due = new Date(`${task.due_date}T23:59:59`)
-  return !Number.isNaN(due.getTime()) && due.getTime() < deadline
-}
-
 async function loadStats(): Promise<void> {
   statsLoading.value = true
   statsError.value = null
   try {
-    const [scheduled, archived, todo] = await Promise.all([
+    const [scheduled, todo] = await Promise.all([
       listMeetings({ status: 'scheduled', page: 1, page_size: 1 }),
-      listMeetings({ status: 'archived', page: 1, page_size: 1 }),
-      listTasks({ status: 'todo', page: 1, page_size: 100 }),
+      listTasks({ status: 'todo', page: 1, page_size: 1 }),
     ])
     stats.value = {
       scheduled: scheduled.pagination.total,
-      archived: archived.pagination.total,
       todo: todo.pagination.total,
-      // 逾期数按当前返回的待办计算（不做跨页全量统计，避免口径夸大）
-      overdue: todo.items.filter((task) => isTaskDueBefore(task, Date.now())).length,
     }
   } catch (error) {
     statsError.value = error
@@ -397,26 +372,6 @@ function openDetail(meetingId: string): void {
   void router.push({ name: ROUTE_NAMES.preprocess, query: { meetingId } })
 }
 
-function continueLatestMeeting(): void {
-  const latest = recentMeetings.value[0]
-  if (latest) {
-    openDetail(latest.meeting_id)
-  }
-}
-
-function goUploadAudio(): void {
-  // 录音转写页会自动选中最近一场会议；无会议时展示空状态引导
-  void router.push({ name: ROUTE_NAMES.asr })
-}
-
-function goMeetings(): void {
-  void router.push({ name: ROUTE_NAMES.meetings })
-}
-
-function goTasks(): void {
-  void router.push({ name: ROUTE_NAMES.tasks })
-}
-
 onMounted(() => {
   void loadStats()
   void loadTasks()
@@ -448,209 +403,229 @@ watch(
   gap: var(--space-4);
 }
 
-/* === Hero 横幅：问候 + 快捷动作，右侧 IP === */
+/* === Hero 横幅：主色底 + 细瘦主张 + IP === */
 .home__hero {
   position: relative;
   overflow: hidden;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-5);
-  padding: 1.35rem 1.75rem;
-  background: var(--color-primary-soft);
-  border: 1px solid var(--color-border);
+  justify-content: center;
+  min-height: 13rem;
+  padding: 3.1rem 1.75rem 1.9rem;
+  background: var(--color-primary);
   border-radius: var(--radius-xl);
 }
 
-.home__hero-copy {
-  position: relative;
-  z-index: 1;
-  flex: 1 1 auto;
-  min-width: 0;
+/* 顶部信息：时间问候 + 今日压力 */
+.home__hero-head {
+  position: absolute;
+  top: 1.1rem;
+  left: 1.75rem;
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: 3px;
 }
 
 .home__greeting {
   margin: 0;
-  font-size: 1.5rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: var(--color-foreground);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.84);
 }
 
 .home__summary {
-  margin: var(--space-1) 0 0;
-  color: var(--color-muted-foreground);
-  font-size: var(--text-base);
+  margin: 0;
+  font-size: var(--text-xs);
+  color: rgba(255, 255, 255, 0.6);
 }
 
 .home__summary strong {
-  padding: 0 2px;
-  color: var(--color-primary-strong);
-  font-size: 1.0625rem;
+  padding: 0 1px;
+  color: #fff;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
-/* 快捷动作：新建会议 / 继续上次会议 / 上传音频 */
-.home__hero-actions {
+/* 主张：两行细瘦字，上一行靠左、下一行右移，形成错落 */
+.home__slogan {
+  position: relative;
+  z-index: 1;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  margin: 0 auto;
+  padding-left: 1.5rem;
 }
 
-/* IP 形象：贴住横幅底边，气泡在其左侧，避免遮住脸 */
-.home__hero-ip-wrap {
-  position: relative;
-  z-index: 1;
-  flex: 0 0 auto;
-  align-self: flex-end;
-  margin-bottom: -1.35rem;
+.home__slogan-main {
+  font-family: var(--font-slogan);
+  font-size: 3rem;
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: 0.32em;
+  text-indent: 0.32em;
+  color: #fff;
 }
 
+.home__slogan-sub {
+  margin-left: 6.25rem;
+  font-family: var(--font-slogan);
+  font-size: 1.125rem;
+  line-height: 1.4;
+  letter-spacing: 0.44em;
+  text-indent: 0.44em;
+  color: rgba(255, 255, 255, 0.86);
+}
+
+/* IP 形象：贴住横幅底边，避免压住主张 */
 .home__hero-ip {
-  position: relative;
-  z-index: 1;
-  display: block;
-  width: 9.5rem;
+  position: absolute;
+  right: 2.25rem;
+  bottom: 0;
+  width: 8.75rem;
   height: auto;
   pointer-events: none;
 }
 
-/* 鹦鹉左侧的对话气泡：小尾巴指向鹦鹉 */
-.home__hero-bubble {
-  position: absolute;
-  right: calc(100% - 1.2rem);
-  bottom: 42%;
-  z-index: 2;
+@media (max-width: 760px) {
+  .home__hero {
+    flex-direction: column;
+    align-items: flex-start;
+    min-height: 0;
+    padding: 1.25rem 1.25rem 1.5rem;
+  }
+
+  .home__hero-head {
+    position: static;
+    margin-bottom: 1.75rem;
+  }
+
+  .home__slogan {
+    margin: 0;
+    padding-left: 0;
+  }
+
+  .home__slogan-main {
+    font-size: 2.25rem;
+  }
+
+  .home__slogan-sub {
+    margin-left: 3rem;
+    font-size: 1rem;
+  }
+
+  .home__hero-ip {
+    display: none;
+  }
+}
+
+/* === 上次未完成：可直接续开 === */
+.home__resume {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  width: max-content;
-  max-width: 11rem;
-  padding: 10px 14px;
+  gap: 0.15rem;
+  padding: 0.85rem 1rem 0.55rem;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
 }
 
-.home__hero-bubble::after {
-  content: "";
-  position: absolute;
-  right: -6px;
-  bottom: 14px;
-  width: 12px;
-  height: 12px;
-  background: var(--color-surface);
-  border-right: 1px solid var(--color-border);
-  border-bottom: 1px solid var(--color-border);
-  transform: rotate(-45deg);
-}
-
-.home__hero-bubble-title {
-  font-size: 0.9rem;
-  font-weight: 700;
-  color: var(--color-primary-strong);
-  line-height: 1.3;
-}
-
-.home__hero-bubble-text {
-  font-size: var(--text-xs);
-  color: var(--color-muted-foreground);
-  line-height: 1.4;
-}
-
-/* === 统计卡：数据概览 === */
-.home__stat-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-3);
-}
-
-.home__stat {
+.home__resume-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  cursor: pointer;
-  transition:
-    border-color var(--transition-fast),
-    background var(--transition-fast);
+  gap: var(--space-3);
+  padding-bottom: 0.45rem;
+  border-bottom: 1px solid var(--color-border);
 }
 
-.home__stat-main {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.home__stat:hover {
-  border-color: var(--color-primary-border);
-  background: var(--color-surface-strong);
-}
-
-.home__stat:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-}
-
-.home__stat-icon {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  width: 2.1rem;
-  height: 2.1rem;
-  border-radius: var(--radius-md);
-}
-
-.home__stat-icon--primary {
-  color: var(--color-primary);
-  background: var(--color-primary-soft);
-}
-
-.home__stat-icon--accent {
-  color: var(--color-accent-strong);
-  background: var(--color-accent-soft);
-}
-
-.home__stat-icon--muted {
-  color: var(--color-muted-foreground);
-  background: var(--color-surface-muted);
-}
-
-.home__stat-icon--danger {
-  color: var(--color-down);
-  background: var(--color-down-soft);
-}
-
-.home__stat-value {
-  font-size: 1.375rem;
-  font-weight: 700;
-  line-height: 1.2;
+.home__resume-title {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 650;
   color: var(--color-foreground);
 }
 
-.home__stat-value--danger {
-  color: var(--color-down);
+.home__resume-list {
+  display: flex;
+  flex-direction: column;
 }
 
-.home__stat-label {
+.home__resume-item {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.55rem 0.4rem;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background var(--transition-fast);
+}
+
+.home__resume-item:hover {
+  background: var(--color-surface-muted);
+}
+
+.home__resume-item:hover .home__resume-name {
+  color: var(--color-primary-strong);
+}
+
+.home__resume-item:focus-visible {
+  outline: none;
+  background: var(--color-primary-soft);
+  box-shadow: var(--focus-ring);
+}
+
+.home__resume-dot {
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-primary);
+}
+
+.home__resume-main {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: baseline;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.home__resume-name {
+  overflow: hidden;
+  color: var(--color-foreground);
+  font-size: var(--text-base);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color var(--transition-fast);
+}
+
+.home__resume-meta {
+  flex: 0 0 auto;
   color: var(--color-muted-foreground);
   font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.home__resume-go {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 1px;
+  color: var(--color-muted-foreground);
+  font-size: var(--text-xs);
+}
+
+.home__resume-item:hover .home__resume-go {
+  color: var(--color-primary);
 }
 
 /* === 分隔线 === */

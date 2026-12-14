@@ -47,6 +47,14 @@ const meeting: Meeting = {
   archived_at: null,
 }
 
+const archivedMeeting: Meeting = {
+  ...meeting,
+  meeting_id: 'mtg_2',
+  title: '已归档的项目评审',
+  status: 'archived',
+  updated_at: '2026-09-28T09:00:00+08:00',
+}
+
 const task: PersonalTask = {
   task_id: 'tsk_1',
   user_id: 'u1',
@@ -108,8 +116,8 @@ describe('DashboardView', () => {
     routeState.query = {}
   })
 
-  it('renders the hero, meeting list and todo list', async () => {
-    mockMeetings([meeting], 5)
+  it('renders the hero, resume list, meeting list and todo list', async () => {
+    mockMeetings([meeting, archivedMeeting], 5)
     mockTasks([task], 4)
 
     const wrapper = mountView()
@@ -118,9 +126,13 @@ describe('DashboardView', () => {
     expect(wrapper.find('.home__hero').exists()).toBe(true)
     expect(wrapper.find('.home__hero-ip').exists()).toBe(true)
     expect(wrapper.find('.home__summary').text()).toMatch(/还有\s+1\s+场会议待开\s*·\s*4\s+项待办任务/)
+    expect(wrapper.find('.home__slogan').text()).toContain('专注高效')
+    expect(wrapper.find('.home__slogan').text()).toContain('从每一场会议开始')
 
     const sections = wrapper.findAll('.home__section')
     expect(sections).toHaveLength(2)
+    // 未完成会议在顶部「上次未完成」出现，会议列表不重复展示
+    expect(wrapper.findAll('.home__resume-item')).toHaveLength(1)
     expect(wrapper.text()).toContain('项目周会')
     expect(wrapper.findAll('.home__meeting')).toHaveLength(1)
     expect(wrapper.text()).toContain('整理周会议程')
@@ -146,14 +158,14 @@ describe('DashboardView', () => {
     expect(meetingsApi.createMeeting).not.toHaveBeenCalled()
   })
 
-  it('opens the preprocess workbench when a meeting row is clicked', async () => {
-    mockMeetings([meeting])
+  it('opens the preprocess workbench from the resume row', async () => {
+    mockMeetings([meeting, archivedMeeting])
     mockTasks([task])
 
     const wrapper = mountView()
     await flushPromises()
 
-    await wrapper.get('.home__meeting').trigger('click')
+    await wrapper.get('.home__resume-item').trigger('click')
 
     // 会议点击直达工作台（资料预处理），不再经过文件列表页
     expect(pushMock).toHaveBeenCalledWith({
