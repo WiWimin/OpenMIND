@@ -106,7 +106,7 @@ describe('MeetingManageView', () => {
     expect(wrapper.findAll('.tree-row__count').map((node) => node.text())).toEqual(['2', '2'])
 
     // 右栏：会议卡片直接平铺，根视图无裸露删除按钮
-    expect(wrapper.findAll('.meeting-card').length).toBe(2)
+    expect(wrapper.findAll('.meeting-row').length).toBe(2)
     expect(wrapper.text()).toContain('项目启动会')
     expect(wrapper.text()).not.toContain('删除分类')
 
@@ -120,7 +120,7 @@ describe('MeetingManageView', () => {
     const wrapper = mountView()
     await flushPromises()
 
-    await wrapper.findAll('.meeting-card')[0].trigger('click')
+    await wrapper.findAll('.meeting-row')[0].trigger('click')
     await flushPromises()
 
     // 标题只在地址栏出现一次（不再有重复的大标题）
@@ -150,7 +150,7 @@ describe('MeetingManageView', () => {
     const wrapper = mountView()
     await flushPromises()
 
-    await wrapper.findAll('.meeting-card')[0].trigger('click')
+    await wrapper.findAll('.meeting-row')[0].trigger('click')
     await flushPromises()
 
     const backLink = wrapper
@@ -159,7 +159,7 @@ describe('MeetingManageView', () => {
     await backLink?.trigger('click')
     await flushPromises()
 
-    expect(wrapper.find('.meeting-card-grid').exists()).toBe(true)
+    expect(wrapper.find('.meeting-list').exists()).toBe(true)
     expect(wrapper.find('.meeting-files-panel').exists()).toBe(false)
   })
 
@@ -194,8 +194,8 @@ describe('MeetingManageView', () => {
     await flushPromises()
 
     expect(wrapper.find('.meeting-toolbar__current').text()).toBe('周会')
-    expect(wrapper.findAll('.meeting-card').length).toBe(1)
-    expect(wrapper.find('.meeting-card').text()).toContain('项目启动会')
+    expect(wrapper.findAll('.meeting-row').length).toBe(1)
+    expect(wrapper.find('.meeting-row').text()).toContain('项目启动会')
   })
 
   it('deletes a category from the hover more menu instead of a naked button', async () => {
@@ -263,7 +263,7 @@ describe('MeetingManageView', () => {
     await wrapper.find('.search-box__input').setValue('需求')
     await flushPromises()
 
-    expect(wrapper.findAll('.meeting-card').length).toBe(1)
+    expect(wrapper.findAll('.meeting-row').length).toBe(1)
     expect(wrapper.text()).toContain('需求评审会')
     expect(wrapper.text()).not.toContain('项目启动会')
   })

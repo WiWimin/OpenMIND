@@ -159,30 +159,13 @@
             <AppButton @click="openCreate">新建会议</AppButton>
           </EmptyState>
 
-          <template v-else>
-            <!-- 文件夹层：根目录先列出各分类，双击/单击进入 -->
-            <div v-if="view === 'root' && folderTiles.length && !searchActive" class="folder-grid">
-              <button
-                v-for="folder in folderTiles"
-                :key="folder.key"
-                type="button"
-                class="folder-tile"
-                @click="enterCategory(folder.id)"
-              >
-                <span class="folder-tile__icon" aria-hidden="true">
-                  <NavIcon name="folder" :size="44" />
-                </span>
-                <span class="folder-tile__name">{{ folder.name }}</span>
-              </button>
-            </div>
-
-            <MeetingTable
-              class="meeting-card-grid"
-              :meetings="activeFolderMeetings"
-              @open="enterMeeting"
-              @generate="goGenerateMinutes"
-            />
-          </template>
+          <!-- 会议以列表行呈现，分类只在左侧目录树里出现，中间不重复 -->
+          <MeetingTable
+            v-else
+            :meetings="activeFolderMeetings"
+            @open="enterMeeting"
+            @generate="goGenerateMinutes"
+          />
         </template>
 
         <!-- 状态栏 -->
@@ -387,11 +370,8 @@ const treeCategories = computed<TreeCategory[]>(() =>
 /** 当前所在分类的会议（未分类 = activeCategory 为 null） */
 const activeFolderMeetings = computed(() => {
   if (view.value === 'root') {
-    // 有分类时根目录只放文件夹（会议在各自分类里），无分类时直接摊开
-    if (searchActive.value) {
-      return visibleMeetings.value
-    }
-    return categories.value.length > 0 ? [] : uncategorized.value
+    // 根目录列出全部会议；分类筛选交给左侧目录树，中间不再重复放文件夹
+    return visibleMeetings.value
   }
   if (!activeCategory.value) {
     return uncategorized.value
@@ -410,12 +390,7 @@ const selectedKey = computed(() => {
   return activeCategory.value ? `cat:${activeCategory.value.id}` : 'cat:uncategorized'
 })
 
-/** 内容区是否为空：根目录有文件夹就不算空 */
-const showEmpty = computed(
-  () =>
-    activeFolderMeetings.value.length === 0 &&
-    !(view.value === 'root' && folderTiles.value.length > 0),
-)
+const showEmpty = computed(() => activeFolderMeetings.value.length === 0)
 
 const emptyTitle = computed(() => {
   if (searchActive.value) {
@@ -432,22 +407,6 @@ const emptyDescription = computed(() => {
     return '从新建第一场会议开始：导入资料、生成纪要、跟进待办。'
   }
   return '在会议列表中选择会议，通过「编辑」把它归入此分类。'
-})
-
-/**
- * 根目录的文件夹磁贴：各分类；有分类时才补「未分类」目录。
- * 没有任何分类时，会议直接摊在根目录，免得新用户多点一层。
- */
-const folderTiles = computed(() => {
-  const tiles = treeCategories.value.map((category) => ({
-    key: category.id,
-    id: category.id as string | null,
-    name: category.name,
-  }))
-  if (tiles.length > 0) {
-    tiles.push({ key: 'uncategorized', id: null, name: '未分类' })
-  }
-  return tiles
 })
 
 /* ===== 树导航 ===== */
@@ -1004,60 +963,6 @@ watch(
 .command-link--danger:hover:not(:disabled) {
   color: var(--color-danger, #c5292a);
   background: var(--color-danger-soft, #fdeceb);
-}
-
-/* ===== 文件夹层：分类磁贴 ===== */
-.folder-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
-  gap: 2px;
-}
-
-.folder-tile {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 0.7rem 0.4rem 0.6rem;
-  color: inherit;
-  font: inherit;
-  text-align: center;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition:
-    background var(--transition-fast),
-    border-color var(--transition-fast);
-}
-
-.folder-tile:hover {
-  background: var(--color-primary-soft);
-  border-color: var(--color-primary-border);
-}
-
-.folder-tile:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: -2px;
-}
-
-.folder-tile__icon {
-  display: inline-flex;
-  color: var(--color-primary);
-}
-
-.folder-tile__name {
-  display: -webkit-box;
-  overflow: hidden;
-  max-width: 100%;
-  color: var(--color-foreground);
-  font-size: 0.8125rem;
-  font-weight: 600;
-  line-height: 1.35;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow-wrap: anywhere;
 }
 
 .meeting-panel__state {
