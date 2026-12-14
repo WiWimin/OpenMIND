@@ -117,7 +117,7 @@ describe('DashboardView', () => {
 
     expect(wrapper.find('.home__hero').exists()).toBe(true)
     expect(wrapper.find('.home__hero-ip').exists()).toBe(true)
-    expect(wrapper.find('.home__summary').text()).toMatch(/今天有\s+1\s+场会议\s*·\s*4\s+项待办任务/)
+    expect(wrapper.find('.home__summary').text()).toMatch(/还有\s+1\s+场会议待开\s*·\s*4\s+项待办任务/)
 
     const sections = wrapper.findAll('.home__section')
     expect(sections).toHaveLength(2)

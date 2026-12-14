@@ -5,7 +5,7 @@
       <div class="home__hero-copy">
         <h1 class="home__greeting">{{ greeting }}，{{ userName }}</h1>
         <p class="home__summary">
-          今天有 <strong>{{ stats.scheduled }}</strong> 场会议 ·
+          还有 <strong>{{ stats.scheduled }}</strong> 场会议待开 ·
           <strong>{{ stats.todo }}</strong> 项待办任务
         </p>
         <div class="home__hero-actions">
@@ -210,7 +210,7 @@
             <NavIcon name="clock" :size="11" />
             {{
               task.due_date
-                ? (isOverdue(task) ? '已逾期' : formatDate(task.due_date))
+                ? (isOverdue(task) ? `逾期 ${formatDueDate(task.due_date)}` : formatDueDate(task.due_date))
                 : '未设置'
             }}
           </span>
@@ -241,7 +241,6 @@ import { ROUTE_NAMES } from '@/constants/routeNames'
 import { useAuthStore } from '@/stores/auth'
 import { useMeetingsStore } from '@/stores/meetings'
 import type { PersonalTask } from '@/types/task'
-import { formatDate } from '@/utils/datetime'
 import { meetingStatusMeta } from '@/utils/statusLabels'
 
 const MEETING_LIMIT = 5
@@ -292,6 +291,21 @@ function formatMeetingTime(value: string | null): string {
   if (dayOffset === 1) return `明天 ${time}`
   if (dayOffset === -1) return `昨天 ${time}`
   return `${date.getMonth() + 1}月${date.getDate()}日 ${time}`
+}
+
+/** 截止日期按「今天 / 明天 / M月D日」展示，避免整串 ISO 日期占宽 */
+function formatDueDate(value: string): string {
+  const date = new Date(`${value}T00:00:00`)
+  if (Number.isNaN(date.getTime())) {
+    return value
+  }
+  const startOfDay = (input: Date): number =>
+    new Date(input.getFullYear(), input.getMonth(), input.getDate()).getTime()
+  const dayOffset = Math.round((startOfDay(date) - startOfDay(new Date())) / 86_400_000)
+  if (dayOffset === 0) return '今天'
+  if (dayOffset === 1) return '明天'
+  if (dayOffset === -1) return '昨天'
+  return `${date.getMonth() + 1}月${date.getDate()}日`
 }
 
 /** 逾期判定：截止日期早于今天 23:59:59 且未完成 */
@@ -442,7 +456,7 @@ watch(
   align-items: center;
   justify-content: space-between;
   gap: var(--space-5);
-  padding: 1.4rem 1.75rem;
+  padding: 1.35rem 1.75rem;
   background: var(--color-primary-soft);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-xl);
@@ -460,23 +474,24 @@ watch(
 
 .home__greeting {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: 1.5rem;
   font-weight: 700;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.02em;
   color: var(--color-foreground);
 }
 
 .home__summary {
   margin: var(--space-1) 0 0;
   color: var(--color-muted-foreground);
-  font-size: 0.875rem;
+  font-size: var(--text-base);
 }
 
 .home__summary strong {
   padding: 0 2px;
-  color: var(--color-foreground);
-  font-size: 1rem;
+  color: var(--color-primary-strong);
+  font-size: 1.0625rem;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 /* 快捷动作：新建会议 / 继续上次会议 / 上传音频 */
@@ -488,34 +503,35 @@ watch(
   margin-top: var(--space-3);
 }
 
-/* IP 形象：右侧与横幅并排，气泡相对鹦鹉定位 */
+/* IP 形象：贴住横幅底边，气泡在其左侧，避免遮住脸 */
 .home__hero-ip-wrap {
   position: relative;
   z-index: 1;
   flex: 0 0 auto;
+  align-self: flex-end;
+  margin-bottom: -1.35rem;
 }
 
 .home__hero-ip {
   position: relative;
   z-index: 1;
   display: block;
-  flex: 0 0 auto;
-  width: 12rem;
+  width: 9.5rem;
   height: auto;
-  object-fit: contain;
   pointer-events: none;
 }
 
-/* 鹦鹉旁的对话气泡：靠近头部，带小尾巴指向鹦鹉 */
+/* 鹦鹉左侧的对话气泡：小尾巴指向鹦鹉 */
 .home__hero-bubble {
   position: absolute;
-  top: -4%;
-  left: 14%;
+  right: calc(100% - 1.2rem);
+  bottom: 42%;
   z-index: 2;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  max-width: 9.5rem;
+  width: max-content;
+  max-width: 11rem;
   padding: 10px 14px;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
@@ -526,14 +542,14 @@ watch(
 .home__hero-bubble::after {
   content: "";
   position: absolute;
-  right: 30%;
-  bottom: -6px;
+  right: -6px;
+  bottom: 14px;
   width: 12px;
   height: 12px;
   background: var(--color-surface);
   border-right: 1px solid var(--color-border);
   border-bottom: 1px solid var(--color-border);
-  transform: rotate(45deg);
+  transform: rotate(-45deg);
 }
 
 .home__hero-bubble-title {
@@ -544,7 +560,7 @@ watch(
 }
 
 .home__hero-bubble-text {
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
   color: var(--color-muted-foreground);
   line-height: 1.4;
 }
@@ -740,7 +756,7 @@ watch(
 }
 
 .home__meeting-title {
-  font-size: 0.8125rem;
+  font-size: var(--text-base);
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -789,6 +805,11 @@ watch(
 
 .home__task:hover {
   background: var(--color-surface-muted);
+}
+
+.home__task:focus-within {
+  background: var(--color-primary-soft);
+  box-shadow: var(--focus-ring);
 }
 
 .home__task--leaving {
