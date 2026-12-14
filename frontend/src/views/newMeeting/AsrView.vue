@@ -1,26 +1,5 @@
 <template>
-  <StageShell
-    stage="asr"
-    title="实时录音转写"
-  >
-    <template #actions>
-      <AppButton variant="ghost" class="ai-header-btn" @click="chatOpen = true">
-        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" aria-hidden="true">
-          <path
-            d="M12 3.5 13.6 8.4 18.5 10 13.6 11.6 12 16.5 10.4 11.6 5.5 10 10.4 8.4 12 3.5Z"
-            stroke="currentColor"
-            stroke-width="1.5"
-            stroke-linejoin="round"
-          />
-          <path
-            d="M18.5 15.5 19.3 17.7 21.5 18.5 19.3 19.3 18.5 21.5 17.7 19.3 15.5 18.5 17.7 17.7 18.5 15.5Z"
-            fill="currentColor"
-          />
-        </svg>
-        AI 助手
-      </AppButton>
-    </template>
-
+  <StageShell stage="asr" title="实时录音转写">
     <template #default="{ meeting }">
       <div class="asr-page">
         <!-- 中栏：录音与转写 -->
@@ -106,6 +85,27 @@
                   删除音频
                 </AppButton>
               </div>
+
+              <!-- AI 会议助手入口：并入操作条右端，不再单独占一行 -->
+              <AppButton
+                variant="ghost"
+                class="ai-header-btn work-card__ai"
+                @click="chatOpen = true"
+              >
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" aria-hidden="true">
+                  <path
+                    d="M12 3.5 13.6 8.4 18.5 10 13.6 11.6 12 16.5 10.4 11.6 5.5 10 10.4 8.4 12 3.5Z"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linejoin="round"
+                  />
+                  <path
+                    d="M18.5 15.5 19.3 17.7 21.5 18.5 19.3 19.3 18.5 21.5 17.7 19.3 15.5 18.5 17.7 17.7 18.5 15.5Z"
+                    fill="currentColor"
+                  />
+                </svg>
+                AI 助手
+              </AppButton>
             </div>
 
             <!-- 主体：内容流（转写分段 + 会议记录） -->
@@ -141,7 +141,8 @@
                 />
                 <EmptyState
                   v-else-if="audioItems.length === 0"
-                  title="还没有音频或文稿" description="上传录音文件转写，或直接补充文字记录。"
+                  title="还没有音频或文稿"
+                  description="上传录音文件转写，或直接补充文字记录。"
                 />
               </template>
 
@@ -194,10 +195,7 @@
                 retryable
                 @retry="loadRecords()"
               />
-              <EmptyState
-                v-else-if="streamEntries.length === 0"
-                title="还没有内容"
-              />
+              <EmptyState v-else-if="streamEntries.length === 0" title="还没有内容" />
               <template v-else>
                 <TranscriptStream
                   :entries="streamEntries"
@@ -1080,9 +1078,7 @@ function exportTxt(meeting: Meeting): void {
   if (recordItems.value.length > 0) {
     lines.push('', '## 会议记录')
     for (const record of recordItems.value) {
-      const marker = record.marker_type
-        ? `［${recordMarkerMeta[record.marker_type].label}］`
-        : ''
+      const marker = record.marker_type ? `［${recordMarkerMeta[record.marker_type].label}］` : ''
       lines.push(`[${formatTime(record.created_at)}]${marker} ${record.content}`)
     }
   }
@@ -1717,6 +1713,11 @@ onBeforeUnmount(() => {
 /* ===== AI 会议助手：页头入口 + 侧边抽屉 ===== */
 .ai-header-btn svg {
   margin-right: 2px;
+}
+
+/* 操作条右端：把助手入口推到最右 */
+.work-card__ai {
+  margin-left: auto;
 }
 
 .assistant-root {

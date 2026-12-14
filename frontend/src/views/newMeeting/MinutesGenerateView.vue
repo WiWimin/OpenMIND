@@ -1,9 +1,5 @@
 <template>
-  <StageShell
-    stage="minutes"
-    title="会后智能处理"
-  >
-
+  <StageShell stage="minutes" title="会后智能处理">
     <template #default="{ meeting }">
       <div class="minutes-page">
         <AgentChat
@@ -382,6 +378,9 @@ async function handleSend(
   color: var(--color-foreground);
   font-size: 0.9375rem;
   font-weight: 650;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .task-card__desc {

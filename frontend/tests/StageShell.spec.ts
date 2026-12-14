@@ -75,7 +75,9 @@ describe('StageShell', () => {
     expect(meetingsApi.getMeeting).toHaveBeenCalledWith('mtg_1')
     expect(replaceMock).toHaveBeenCalledWith({ query: { meetingId: 'mtg_1' } })
     expect(wrapper.find('[data-test="stage-slot"]').exists()).toBe(true)
-    expect(wrapper.text()).toContain('项目启动会')
+    // 顶部横条已移除：页面只保留内容区与可选的操作行
+    expect(wrapper.find('.stage-shell__card').exists()).toBe(false)
+    expect(wrapper.find('select').exists()).toBe(false)
   })
 
   it('shows the empty state when the user has no meetings', async () => {
