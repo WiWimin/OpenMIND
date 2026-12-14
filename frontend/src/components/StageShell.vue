@@ -2,48 +2,45 @@
   <section class="stage-shell">
     <!-- 当前会议：始终显示在页面最上方，避免进入流程后不知道在操作哪场会议 -->
     <div v-if="meeting" class="stage-shell__context">
-      <span class="stage-shell__context-label">当前会议</span>
-      <RouterLink
-        class="stage-shell__context-title"
-        :to="{ name: ROUTE_NAMES.meetings, query: { meeting: meeting.meeting_id } }"
-        :title="meeting.title"
-      >
-        {{ meeting.title }}
-      </RouterLink>
-      <StatusBadge
-        class="stage-shell__context-badge"
-        :label="meetingStatusMeta[meeting.status].label"
-        :tone="meetingStatusMeta[meeting.status].tone"
-      />
-      <span v-if="meeting.status === 'archived'" class="stage-shell__context-hint">
-        已归档会议为只读，不能导入资料或编辑
-      </span>
+      <div class="stage-shell__context-main">
+        <span class="stage-shell__context-label">当前会议</span>
+        <select
+          class="stage-shell__select"
+          aria-label="切换会议"
+          :value="meetingId"
+          @change="onPickMeeting"
+        >
+          <option v-for="item in meetings" :key="item.meeting_id" :value="item.meeting_id">
+            {{ item.title }}
+          </option>
+        </select>
+        <StatusBadge
+          class="stage-shell__context-badge"
+          :label="meetingStatusMeta[meeting.status].label"
+          :tone="meetingStatusMeta[meeting.status].tone"
+        />
+        <span v-if="meeting.status === 'archived'" class="stage-shell__context-hint">
+          已归档会议为只读，不能导入资料或编辑
+        </span>
+      </div>
 
-      <!-- 上一步 / 下一步：三步流程在同一场会议上前后走，不再靠侧栏猜顺序 -->
+      <!-- 三步流程进度条：当前步高亮，已走过的步骤可点回，避免靠侧栏猜顺序 -->
       <nav class="stage-shell__steps" aria-label="流程步骤">
-        <RouterLink
-          v-if="prevStep"
-          class="stage-shell__step"
-          :to="stepTarget(prevStep)"
-          :title="`上一步：${prevStep.label}`"
-        >
-          <NavIcon
-            name="chevron"
-            :size="13"
-            class="stage-shell__step-icon stage-shell__step-icon--prev"
-          />
-          {{ prevStep.label }}
-        </RouterLink>
-        <span v-if="prevStep && nextStep" class="stage-shell__step-sep" aria-hidden="true">/</span>
-        <RouterLink
-          v-if="nextStep"
-          class="stage-shell__step"
-          :to="stepTarget(nextStep)"
-          :title="`下一步：${nextStep.label}`"
-        >
-          {{ nextStep.label }}
-          <NavIcon name="chevron" :size="13" class="stage-shell__step-icon" />
-        </RouterLink>
+        <template v-for="(step, index) in STEPS" :key="step.key">
+          <RouterLink
+            class="stage-step"
+            :class="{
+              'stage-step--active': index === currentIndex,
+              'stage-step--done': index < currentIndex,
+            }"
+            :to="stepTarget(step)"
+            :title="step.label"
+          >
+            <span class="stage-step__index">{{ index + 1 }}</span>
+            <span class="stage-step__label">{{ step.label }}</span>
+          </RouterLink>
+          <span v-if="index < STEPS.length - 1" class="stage-step__sep" aria-hidden="true" />
+        </template>
       </nav>
     </div>
 
@@ -80,7 +77,6 @@ import CreateMeetingDialog from '@/components/CreateMeetingDialog.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import ErrorMessage from '@/components/ErrorMessage.vue'
 import LoadingSpinner from '@/components/LoadingSpinner.vue'
-import NavIcon from '@/components/NavIcon.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { ROUTE_NAMES } from '@/constants/routeNames'
 import type { Meeting } from '@/types/meeting'
@@ -102,11 +98,6 @@ const STEPS: { key: StageKey; label: string; route: string }[] = [
 ]
 
 const currentIndex = computed(() => STEPS.findIndex((step) => step.key === props.stage))
-const prevStep = computed(() => (currentIndex.value > 0 ? STEPS[currentIndex.value - 1] : null))
-const nextStep = computed(() => {
-  const next = STEPS[currentIndex.value + 1]
-  return next ?? null
-})
 
 const route = useRoute()
 const router = useRouter()
@@ -172,6 +163,14 @@ function select(id: string): void {
   void loadMeeting()
 }
 
+/** 顶部会议下拉切换：选择后保持在当前流程步骤 */
+function onPickMeeting(event: Event): void {
+  const id = (event.target as HTMLSelectElement).value
+  if (id && id !== meetingId.value) {
+    select(id)
+  }
+}
+
 /** 步骤跳转：始终带上当前会议，避免换步骤时被换成另一场会议 */
 function stepTarget(step: { route: string }): RouteLocationRaw {
   return { name: step.route, query: meetingId.value ? { meetingId: meetingId.value } : {} }
@@ -227,21 +226,35 @@ onMounted(() => {
   letter-spacing: 0.04em;
 }
 
-.stage-shell__context-title {
-  max-width: 32rem;
-  overflow: hidden;
-  color: var(--color-foreground);
-  font-size: var(--text-base);
-  font-weight: 620;
-  text-decoration: none;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.stage-shell__context-main {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
 }
 
-.stage-shell__context-title:hover {
-  color: var(--color-primary-strong);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+.stage-shell__select {
+  max-width: 22rem;
+  min-height: 2.1rem;
+  padding: 0 var(--space-2);
+  color: var(--color-foreground);
+  font: inherit;
+  font-size: var(--text-base);
+  font-weight: 620;
+  background: var(--color-surface-strong);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.stage-shell__select:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: var(--focus-ring);
+}
+
+.stage-shell__context-badge {
+  flex-shrink: 0;
 }
 
 .stage-shell__context-hint {
@@ -249,7 +262,7 @@ onMounted(() => {
   font-size: var(--text-xs);
 }
 
-/* 流程步骤：靠右的两枚轻链接 */
+/* 流程步骤进度条：靠右排列 */
 .stage-shell__steps {
   display: inline-flex;
   align-items: center;
@@ -257,11 +270,11 @@ onMounted(() => {
   margin-left: auto;
 }
 
-.stage-shell__step {
+.stage-step {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  padding: 0.15rem 0.4rem;
+  gap: 6px;
+  padding: 0.25rem 0.5rem;
   color: var(--color-muted-foreground);
   font-size: var(--text-xs);
   font-weight: 600;
@@ -272,23 +285,44 @@ onMounted(() => {
     background var(--transition-fast);
 }
 
-.stage-shell__step:hover {
+.stage-step:hover {
   color: var(--color-primary-strong);
   background: var(--color-primary-soft);
 }
 
-.stage-shell__step-sep {
-  color: var(--color-border-strong);
+.stage-step__index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 50%;
   font-size: var(--text-xs);
+  font-weight: 650;
 }
 
-.stage-shell__step-icon {
-  flex: 0 0 auto;
-  opacity: 0.7;
+.stage-step--active {
+  color: var(--color-primary-strong);
+  background: var(--color-primary-soft);
 }
 
-.stage-shell__step-icon--prev {
-  transform: rotate(180deg);
+.stage-step--active .stage-step__index {
+  color: var(--color-primary-contrast);
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.stage-step--done .stage-step__index {
+  color: var(--color-accent-strong);
+  border-color: var(--color-accent-border);
+  background: var(--color-accent-soft);
+}
+
+.stage-step__sep {
+  width: 1rem;
+  height: 1px;
+  background: var(--color-border-strong);
 }
 
 /* 页面级操作行：只在页面提供了 actions 时出现，无卡片、无边框 */

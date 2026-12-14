@@ -15,6 +15,7 @@
             autocomplete="username"
             required
             :error="errors.name"
+            @blur="validateName"
           />
           <FormField
             id="register-password"
@@ -23,8 +24,23 @@
             type="password"
             autocomplete="new-password"
             required
+            revealable
             :error="errors.password"
+            @blur="validatePassword"
           />
+          <div v-if="form.password" class="auth__strength" aria-live="polite">
+            <span
+              v-for="segment in 3"
+              :key="segment"
+              class="auth__strength-bar"
+              :class="`auth__strength-bar--${strengthLevel}`"
+              :style="{ opacity: segment <= filledSegments ? 1 : 0.3 }"
+            />
+            <span class="auth__strength-label">{{ strengthLabel }}</span>
+          </div>
+          <p v-if="!errors.password" class="auth__hint">
+            至少 {{ MIN_PASSWORD_LENGTH }} 位字符，建议混合字母与数字。
+          </p>
           <FormField
             id="register-confirm"
             v-model="form.confirmPassword"
@@ -32,7 +48,9 @@
             type="password"
             autocomplete="new-password"
             required
+            revealable
             :error="errors.confirmPassword"
+            @blur="validateConfirm"
           />
 
           <p v-if="formError" class="auth__error" role="alert">{{ formError }}</p>
@@ -50,7 +68,7 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import AppButton from '@/components/AppButton.vue'
@@ -70,7 +88,28 @@ const errors = reactive({ name: '', password: '', confirmPassword: '' })
 const formError = ref('')
 const isSubmitting = ref(false)
 
-function validate(): boolean {
+/** 密码强度：按长度、字母数字混合、特殊字符综合分级 */
+const strengthLevel = computed<'weak' | 'medium' | 'strong'>(() => {
+  const pw = form.password
+  let score = 0
+  if (pw.length >= MIN_PASSWORD_LENGTH) score++
+  if (pw.length >= 8) score++
+  if (/[a-zA-Z]/.test(pw) && /\d/.test(pw)) score++
+  if (/[^a-zA-Z0-9]/.test(pw)) score++
+  if (score <= 1) return 'weak'
+  if (score <= 3) return 'medium'
+  return 'strong'
+})
+
+const filledSegments = computed(() =>
+  strengthLevel.value === 'weak' ? 1 : strengthLevel.value === 'medium' ? 2 : 3,
+)
+
+const strengthLabel = computed(() =>
+  strengthLevel.value === 'weak' ? '弱' : strengthLevel.value === 'medium' ? '中' : '强',
+)
+
+function validateName(): boolean {
   const name = form.name.trim()
   if (!name) {
     errors.name = '请输入用户名'
@@ -79,6 +118,10 @@ function validate(): boolean {
   } else {
     errors.name = ''
   }
+  return !errors.name
+}
+
+function validatePassword(): boolean {
   if (!form.password) {
     errors.password = '请输入密码'
   } else if (form.password.length < MIN_PASSWORD_LENGTH) {
@@ -86,6 +129,10 @@ function validate(): boolean {
   } else {
     errors.password = ''
   }
+  return !errors.password
+}
+
+function validateConfirm(): boolean {
   if (!form.confirmPassword) {
     errors.confirmPassword = '请再次输入密码'
   } else if (form.confirmPassword !== form.password) {
@@ -93,7 +140,14 @@ function validate(): boolean {
   } else {
     errors.confirmPassword = ''
   }
-  return !errors.name && !errors.password && !errors.confirmPassword
+  return !errors.confirmPassword
+}
+
+function validate(): boolean {
+  const okName = validateName()
+  const okPassword = validatePassword()
+  const okConfirm = validateConfirm()
+  return okName && okPassword && okConfirm
 }
 
 async function submit(): Promise<void> {
@@ -166,6 +220,42 @@ async function submit(): Promise<void> {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+}
+
+.auth__strength {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.auth__strength-bar {
+  flex: 1;
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--color-border-strong);
+}
+
+.auth__strength-bar--weak {
+  background: var(--color-down);
+}
+
+.auth__strength-bar--medium {
+  background: #d97706;
+}
+
+.auth__strength-bar--strong {
+  background: var(--color-accent-strong);
+}
+
+.auth__strength-label {
+  font-size: var(--text-xs);
+  color: var(--color-muted-foreground);
+}
+
+.auth__hint {
+  margin: calc(-1 * var(--space-2)) 0 0;
+  color: var(--color-muted-foreground);
+  font-size: 0.8125rem;
 }
 
 .auth__error {

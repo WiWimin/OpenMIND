@@ -83,6 +83,10 @@
         </button>
       </div>
 
+      <p class="model-picker__hint">
+        未手动选择时按用途自动路由；模型来源与密钥在模型配置中管理。
+      </p>
+
       <div class="model-picker__list">
         <p v-if="loading" class="model-picker__state">正在获取模型列表…</p>
         <p v-else-if="error" class="model-picker__state model-picker__state--error">
@@ -179,7 +183,7 @@ const triggerLabel = computed(() => {
   return config.value?.llm_model || '默认模型'
 })
 
-const triggerTitle = computed(() => `对话模型：${triggerLabel.value}`)
+const triggerTitle = computed(() => `对话模型：${triggerLabel.value}（未选择时按用途自动路由）`)
 
 function matchesQuery(label: string): boolean {
   const q = query.value.trim().toLowerCase()
@@ -428,6 +432,14 @@ onBeforeUnmount(() => {
 .model-picker__add:hover {
   background: var(--color-primary-soft);
   border-color: rgba(21, 94, 239, 0.28);
+}
+
+.model-picker__hint {
+  margin: var(--space-2) 0 0;
+  padding: 0 var(--space-2);
+  color: var(--color-muted-foreground);
+  font-size: var(--text-xs);
+  line-height: 1.5;
 }
 
 .model-picker__list {

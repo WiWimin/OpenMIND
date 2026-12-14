@@ -5,6 +5,43 @@
         <p v-if="meeting.status === 'archived'" class="minutes-page__notice">
           会议已归档，可以继续提问与查看，新生成的内容不会写回这场会议
         </p>
+
+        <!-- 产出概览：常驻摘要卡，点击直达对应抽屉 -->
+        <div v-if="meeting.meeting_id" class="overview">
+          <button
+            type="button"
+            class="overview__tile"
+            :disabled="overviewBooting || overview.minutesCount === 0"
+            @click="openMinutesDrawer"
+          >
+            <span class="overview__label">会议纪要</span>
+            <span class="overview__value">
+              <span v-if="overviewBooting" class="overview__skeleton" aria-hidden="true" />
+              <template v-else>{{ minutesSummaryLabel }}</template>
+            </span>
+          </button>
+          <button
+            type="button"
+            class="overview__tile"
+            :disabled="overviewBooting || overview.actionTotal === 0"
+            @click="openActionsDrawer"
+          >
+            <span class="overview__label">行动项</span>
+            <span class="overview__value">
+              <span v-if="overviewBooting" class="overview__skeleton" aria-hidden="true" />
+              <template v-else>
+                {{ overview.actionTotal }} 条 · 待确认 {{ overview.actionPending }}
+              </template>
+            </span>
+          </button>
+          <div class="overview__tile overview__tile--static">
+            <span class="overview__label">待解问题</span>
+            <span class="overview__value">
+              <span v-if="overviewBooting" class="overview__skeleton" aria-hidden="true" />
+              <template v-else>未解决 {{ overview.issueOpen }} 条</template>
+            </span>
+          </div>
+        </div>
         <AgentChat
           ref="chatRef"
           v-model:thinking="thinking"
@@ -74,7 +111,8 @@
           :meeting-id="meeting.meeting_id"
           :kind="drawerKind"
           :meta="drawerMeta"
-          @close="drawerOpen = false"
+          :readonly="meeting.status === 'archived'"
+          @close="closeDrawer"
         />
       </div>
     </template>
@@ -82,10 +120,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
+import * as actionItemsApi from '@/api/actionItems'
 import * as chatApi from '@/api/chat'
+import * as issuesApi from '@/api/issues'
+import * as minutesApi from '@/api/minutes'
 import mascotUrl from '@/assets/ip/functionthree.jpeg'
 import AgentChat from '@/components/AgentChat.vue'
 import AgentDocDrawer from '@/components/AgentDocDrawer.vue'
@@ -106,7 +147,9 @@ import type {
   MinutesDocMeta,
 } from '@/types/agent'
 import type { ChatMode, ChatPayload, ChatSource, OrganizeTask } from '@/types/chat'
+import type { Minutes } from '@/types/minutes'
 import { resolveErrorMessage } from '@/utils/errors'
+import { minutesStatusMeta } from '@/utils/statusLabels'
 
 const route = useRoute()
 const toast = useToast()
@@ -127,6 +170,101 @@ function onOpenDoc(event: AgentDocOpenEvent): void {
   drawerMeta.value = event.meta
   drawerOpen.value = true
 }
+
+/* ---------- 产出概览：常驻摘要卡（纪要 / 行动项 / 待解问题） ---------- */
+
+interface OverviewSummary {
+  minutesCount: number
+  minutesVersion: number | null
+  minutesStatus: Minutes['status'] | null
+  actionTotal: number
+  actionPending: number
+  issueOpen: number
+}
+
+const overviewLoading = ref(false)
+/** 是否已成功拉取过一次计数：仅首次加载期间展示骨架，回刷时保留旧数据 */
+const overviewLoaded = ref(false)
+const overview = ref<OverviewSummary>({
+  minutesCount: 0,
+  minutesVersion: null,
+  minutesStatus: null,
+  actionTotal: 0,
+  actionPending: 0,
+  issueOpen: 0,
+})
+
+const minutesSummaryLabel = computed<string>(() => {
+  if (overview.value.minutesCount === 0 || !overview.value.minutesStatus) {
+    return '未生成'
+  }
+  const statusLabel = minutesStatusMeta[overview.value.minutesStatus]?.label ?? overview.value.minutesStatus
+  return overview.value.minutesVersion ? `v${overview.value.minutesVersion} · ${statusLabel}` : statusLabel
+})
+
+/** 首次加载中（尚无任何计数）：概览卡展示骨架，避免首屏误判为「未生成 / 0 条」 */
+const overviewBooting = computed(() => overviewLoading.value && !overviewLoaded.value)
+
+/** 拉取本场会议产出物计数，用于主栏常驻摘要卡 */
+async function loadOverview(): Promise<void> {
+  if (!meetingId.value) {
+    return
+  }
+  overviewLoading.value = true
+  try {
+    const [minutes, actions, issues] = await Promise.all([
+      minutesApi.listMinutes(meetingId.value, { page: 1, page_size: 100 }),
+      actionItemsApi.listActionItems(meetingId.value, { page: 1, page_size: 100 }),
+      issuesApi.listIssues(meetingId.value, { page: 1, page_size: 100 }),
+    ])
+    const latest = minutes.items[0] ?? null
+    overview.value = {
+      minutesCount: minutes.items.length,
+      minutesVersion: latest?.version ?? null,
+      minutesStatus: latest?.status ?? null,
+      actionTotal: actions.items.length,
+      actionPending: actions.items.filter((item) => item.status === 'pending_confirmation').length,
+      issueOpen: issues.items.filter((item) => item.status === 'open').length,
+    }
+    overviewLoaded.value = true
+  } catch {
+    // 概览计数失败不阻塞主流程，摘要卡保持上一次/空态
+  } finally {
+    overviewLoading.value = false
+  }
+}
+
+function openMinutesDrawer(): void {
+  if (!meetingId.value) {
+    return
+  }
+  drawerKind.value = 'minutes'
+  drawerMeta.value = undefined
+  drawerOpen.value = true
+}
+
+function openActionsDrawer(): void {
+  if (!meetingId.value) {
+    return
+  }
+  drawerKind.value = 'action_items'
+  drawerMeta.value = undefined
+  drawerOpen.value = true
+}
+
+/** 关闭抽屉后回刷概览计数，避免摘要卡与抽屉内编辑结果不一致 */
+function closeDrawer(): void {
+  drawerOpen.value = false
+  void loadOverview()
+}
+
+watch(meetingId, () => {
+  void loadOverview()
+})
+
+onMounted(() => {
+  void loadOverview()
+})
 
 // 支持「模板管理页 → 使用」跳转时通过路由参数预选模板
 const routeTemplateId = String(route.query.templateId ?? '')
@@ -303,8 +441,87 @@ async function handleSend(
   border: 1px dashed var(--color-border-strong);
   border-radius: var(--radius-md);
   background: var(--color-surface-muted);
-  color: var(--color-text-muted);
+  color: var(--color-muted-foreground);
   font-size: var(--text-sm);
+}
+
+/* 产出概览摘要卡 */
+.overview {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.overview__tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: var(--space-3);
+  text-align: left;
+  font: inherit;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+button.overview__tile:hover:not(:disabled) {
+  border-color: var(--color-border-strong);
+  background: var(--color-surface-strong);
+}
+
+button.overview__tile:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.overview__tile--static {
+  cursor: default;
+}
+
+.overview__label {
+  color: var(--color-muted-foreground);
+  font-size: 0.75rem;
+}
+
+.overview__value {
+  display: flex;
+  align-items: center;
+  min-height: 1.375rem;
+  color: var(--color-foreground);
+  font-size: 0.9375rem;
+  font-weight: 620;
+}
+
+.overview__skeleton {
+  display: block;
+  width: 55%;
+  height: 0.7rem;
+  background: linear-gradient(
+    90deg,
+    var(--color-surface-muted) 0%,
+    var(--color-surface-strong) 50%,
+    var(--color-surface-muted) 100%
+  );
+  background-size: 200% 100%;
+  border-radius: var(--radius-pill);
+  animation: overview-skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes overview-skeleton-shimmer {
+  from {
+    background-position: 160% 0;
+  }
+
+  to {
+    background-position: -60% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .overview__skeleton {
+    animation: none;
+  }
 }
 
 /* 对话区占满页头以下空间 */
@@ -423,10 +640,18 @@ async function handleSend(
   .task-cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .overview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 600px) {
   .task-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .overview {
     grid-template-columns: minmax(0, 1fr);
   }
 

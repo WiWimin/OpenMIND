@@ -57,11 +57,13 @@
             v-if="kind === 'action_items'"
             :key="`actions-${meetingId}-${reloadKey}`"
             :meeting-id="meetingId"
+            :readonly="readonly"
           />
           <MinutesSection
             v-else
             :key="`minutes-${meetingId}-${reloadKey}`"
             :meeting-id="meetingId"
+            :readonly="readonly"
           />
         </div>
       </aside>
@@ -76,12 +78,17 @@ import ActionItemSection from '@/components/ActionItemSection.vue'
 import MinutesSection from '@/components/MinutesSection.vue'
 import type { MinutesDocMeta } from '@/types/agent'
 
-const props = defineProps<{
-  open: boolean
-  meetingId: string
-  kind: 'minutes' | 'action_items'
-  meta?: MinutesDocMeta
-}>()
+const props = withDefaults(
+  defineProps<{
+    open: boolean
+    meetingId: string
+    kind: 'minutes' | 'action_items'
+    meta?: MinutesDocMeta
+    /** 归档等只读场景：隐藏保存/确认/编辑等写操作 */
+    readonly?: boolean
+  }>(),
+  { readonly: false },
+)
 
 const emit = defineEmits<{ close: [] }>()
 

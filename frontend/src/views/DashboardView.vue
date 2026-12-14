@@ -163,7 +163,11 @@
 
         <ErrorMessage v-else-if="tasksError" :error="tasksError" retryable @retry="loadTasks" />
 
-        <EmptyState v-else-if="tasks.length === 0" title="暂无待办任务">
+        <EmptyState
+          v-else-if="tasks.length === 0"
+          title="暂无待办任务"
+          description="确认会议纪要中的行动项并转为任务后，会出现在这里。"
+        >
           <RouterLink :to="{ name: ROUTE_NAMES.meetings }">
             <AppButton variant="ghost">去查看会议</AppButton>
           </RouterLink>
@@ -236,7 +240,7 @@ import { ROUTE_NAMES } from '@/constants/routeNames'
 import { useAuthStore } from '@/stores/auth'
 import { useMeetingsStore } from '@/stores/meetings'
 import type { PersonalTask } from '@/types/task'
-import { formatRelativeDate, formatRelativeDateTime } from '@/utils/datetime'
+import { formatRelativeDate, formatRelativeDateTime, isOverdueByDueDate } from '@/utils/datetime'
 import { meetingStatusMeta } from '@/utils/statusLabels'
 
 const MEETING_LIMIT = 5
@@ -403,14 +407,10 @@ async function undoCompleteTask(task: PersonalTask, removal: number): Promise<vo
 }
 
 function isOverdue(task: PersonalTask): boolean {
-  if (!task.due_date || checkedIds.value.has(task.task_id)) {
+  if (checkedIds.value.has(task.task_id)) {
     return false
   }
-  const due = new Date(`${task.due_date}T23:59:59`)
-  if (Number.isNaN(due.getTime())) {
-    return false
-  }
-  return due.getTime() < Date.now()
+  return isOverdueByDueDate(task.due_date)
 }
 
 function openCreate(): void {

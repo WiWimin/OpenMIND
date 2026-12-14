@@ -77,7 +77,10 @@ describe('StageShell', () => {
     expect(wrapper.find('[data-test="stage-slot"]').exists()).toBe(true)
     // 顶部横条已移除：页面只保留内容区与可选的操作行
     expect(wrapper.find('.stage-shell__card').exists()).toBe(false)
-    expect(wrapper.find('select').exists()).toBe(false)
+    // 当前会议由下拉选择器呈现，自动选中第一场会议
+    const select = wrapper.find('select')
+    expect(select.exists()).toBe(true)
+    expect((select.element as HTMLSelectElement).value).toBe('mtg_1')
   })
 
   it('shows the current meeting so the user knows which meeting they are working on', async () => {
@@ -93,7 +96,7 @@ describe('StageShell', () => {
     const context = wrapper.get('.stage-shell__context')
     expect(context.text()).toContain('当前会议')
     expect(context.text()).toContain('项目启动会')
-    expect(wrapper.find('.stage-shell__context-title').exists()).toBe(true)
+    expect(wrapper.find('.stage-shell__select').exists()).toBe(true)
   })
 
   it('marks an archived meeting as read-only', async () => {
@@ -125,9 +128,11 @@ describe('StageShell', () => {
     await flushPromises()
 
     const steps = wrapper.get('.stage-shell__steps')
-    // 第一步只有「下一步」，指向录音转写
+    // 进度条展示全部三步，当前步高亮
+    expect(steps.text()).toContain('资料预处理')
     expect(steps.text()).toContain('录音转写')
-    expect(steps.text()).not.toContain('资料预处理')
+    expect(steps.text()).toContain('会后处理')
+    expect(steps.find('.stage-step--active').text()).toContain('资料预处理')
   })
 
   it('shows the empty state when the user has no meetings', async () => {

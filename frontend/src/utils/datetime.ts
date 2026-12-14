@@ -93,6 +93,23 @@ export function formatRelativeDateTime(
   return `${formatRelativeDate(value, { placeholder })} ${formatTime(date.getTime(), { placeholder })}`
 }
 
+/** 截止日期当天结束（本地时区 23:59:59）的时间戳；非法日期返回 null */
+export function dueEndOfDay(dueDate: string | null | undefined): number | null {
+  if (!dueDate) {
+    return null
+  }
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(dueDate)
+    ? new Date(`${dueDate}T23:59:59`)
+    : new Date(dueDate)
+  return Number.isNaN(date.getTime()) ? null : date.getTime()
+}
+
+/** 截止日期是否已逾期（未完成的任务才需要调用方判断） */
+export function isOverdueByDueDate(dueDate: string | null | undefined): boolean {
+  const due = dueEndOfDay(dueDate)
+  return due !== null && due < Date.now()
+}
+
 export function formatTime(
   value: string | number | null | undefined,
   options: FormatOptions = {},

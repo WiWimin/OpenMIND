@@ -45,6 +45,7 @@
         <span>DOC</span>
         <span>TXT</span>
       </div>
+      <p class="material-uploader__hint">单个文件不超过 {{ MAX_UPLOAD_MB }} MB</p>
     </div>
 
     <p v-if="shownFile" class="material-uploader__file-row">
@@ -90,6 +91,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 
+import { MAX_UPLOAD_MB } from '@/constants/upload'
 import type { MaterialUploadError, MaterialUploadPayload } from '@/types/material'
 import { validateMaterialFile } from '@/utils/materialUpload'
 
@@ -278,6 +280,12 @@ watch(
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-pill);
+}
+
+.material-uploader__hint {
+  margin: 0;
+  color: var(--color-subtle-foreground);
+  font-size: var(--text-xs);
 }
 
 .material-uploader__file-row {

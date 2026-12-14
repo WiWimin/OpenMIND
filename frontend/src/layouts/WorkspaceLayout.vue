@@ -79,6 +79,13 @@
           >
             <p class="workspace__notice-head">提醒</p>
 
+            <div v-if="noticeError" class="workspace__notice-error" role="alert">
+              <p class="workspace__notice-error-text">提醒加载失败，请检查网络后重试。</p>
+              <button type="button" class="workspace__notice-retry" @click="refreshNotices">
+                重试
+              </button>
+            </div>
+            <template v-else>
             <div class="workspace__notice-group">
               <p class="workspace__notice-group-title">
                 待办任务
@@ -154,6 +161,7 @@
               查看全部任务
               <NavIcon name="chevron" :size="13" />
             </button>
+            </template>
           </div>
         </div>
 
@@ -188,6 +196,35 @@
                 <span>个人工作区</span>
               </span>
             </p>
+            <!-- 设置入口：侧栏隐藏的页面（会议管理/任务管理）也能从这里进入 -->
+            <button
+              type="button"
+              class="workspace__menu-item"
+              role="menuitem"
+              @click="openSettingsPanel('model')"
+            >
+              <NavIcon class="workspace__menu-icon" name="cpu" :size="15" />
+              模型配置
+            </button>
+            <button
+              type="button"
+              class="workspace__menu-item"
+              role="menuitem"
+              @click="openSettingsPanel('memory')"
+            >
+              <NavIcon class="workspace__menu-icon" name="user" :size="15" />
+              记忆中心
+            </button>
+            <button
+              type="button"
+              class="workspace__menu-item"
+              role="menuitem"
+              @click="openSettingsPanel('knowledge')"
+            >
+              <NavIcon class="workspace__menu-icon" name="book" :size="15" />
+              知识库
+            </button>
+            <div class="workspace__menu-divider" role="separator" />
             <button
               type="button"
               class="workspace__menu-item workspace__menu-item--danger"
@@ -368,7 +405,7 @@ import { useSettingsPanels } from '@/composables/useSettingsPanels'
 import { isOnboardingDone, markOnboardingDone } from '@/utils/onboarding'
 import type { Meeting } from '@/types/meeting'
 import type { PersonalTask } from '@/types/task'
-import { formatDateTime } from '@/utils/datetime'
+import { formatDateTime, isOverdueByDueDate } from '@/utils/datetime'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -516,11 +553,7 @@ function closeNotice(): void {
 }
 
 function isTaskOverdue(task: PersonalTask): boolean {
-  if (!task.due_date) {
-    return false
-  }
-  const due = new Date(`${task.due_date}T23:59:59`)
-  return !Number.isNaN(due.getTime()) && due.getTime() < Date.now()
+  return isOverdueByDueDate(task.due_date)
 }
 
 function taskDueLabel(task: PersonalTask): string {
@@ -584,6 +617,7 @@ const navModules = NAV_MODULES.filter(
 const noticeTodo = ref(0)
 const noticeScheduled = ref(0)
 const noticeCount = computed(() => noticeTodo.value + noticeScheduled.value)
+const noticeError = ref(false)
 
 async function refreshNotices(): Promise<void> {
   try {
@@ -591,12 +625,14 @@ async function refreshNotices(): Promise<void> {
       listTasks({ status: 'todo', page: 1, page_size: 5 }),
       listMeetings({ status: 'scheduled', page: 1, page_size: 5 }),
     ])
+    noticeError.value = false
     noticeTodo.value = todo.pagination.total
     noticeTodoItems.value = todo.items
     noticeScheduled.value = scheduled.pagination.total
     noticeScheduledItems.value = scheduled.items
   } catch {
-    // 消息提醒仅作快捷入口，拉取失败时静默保持为空
+    // 拉取失败时保留旧数据，并在面板内给出可见错误与重试入口
+    noticeError.value = true
   }
 }
 
@@ -1017,6 +1053,36 @@ async function handleLogout(): Promise<void> {
   font-weight: 600;
 }
 
+.workspace__notice-error {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0 var(--space-2) var(--space-2);
+  padding: var(--space-3);
+  background: rgba(225, 29, 72, 0.05);
+  border: 1px solid rgba(225, 29, 72, 0.22);
+  border-radius: var(--radius-md);
+}
+
+.workspace__notice-error-text {
+  margin: 0;
+  color: var(--color-down);
+  font-size: 0.8125rem;
+}
+
+.workspace__notice-retry {
+  align-self: flex-start;
+  padding: 0.25rem 0.75rem;
+  color: var(--color-primary-strong);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: var(--color-primary-soft);
+  border: 1px solid rgba(21, 94, 239, 0.3);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
 .workspace__notice-empty {
   margin: 0;
   padding: 0.4rem var(--space-2);
@@ -1219,6 +1285,12 @@ async function handleLogout(): Promise<void> {
 
 .workspace__menu-icon {
   color: var(--color-subtle-foreground);
+}
+
+.workspace__menu-divider {
+  height: 1px;
+  margin: var(--space-1) 0;
+  background: var(--color-border);
 }
 
 .workspace__menu-item--stacked {

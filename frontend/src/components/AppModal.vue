@@ -1,10 +1,12 @@
 <template>
   <div v-if="open" class="modal" @click.self="emit('close')">
     <div
+      ref="panelEl"
       class="modal__panel"
       :class="[`modal__panel--${size}`, { 'modal__panel--overflow-visible': overflowVisible }]"
       role="dialog"
       aria-modal="true"
+      tabindex="-1"
       :aria-label="label || title || undefined"
     >
       <slot name="top" />
@@ -27,7 +29,7 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, watch } from 'vue'
+import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
 const props = withDefaults(
   defineProps<{
@@ -50,25 +52,63 @@ const props = withDefaults(
 
 const emit = defineEmits<{ close: [] }>()
 
+const panelEl = ref<HTMLElement | null>(null)
+/** 打开弹窗前的焦点元素，关闭后归还 */
+let lastFocused: HTMLElement | null = null
+
+function focusableElements(): HTMLElement[] {
+  if (!panelEl.value) return []
+  return Array.from(
+    panelEl.value.querySelectorAll<HTMLElement>(
+      'button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+    ),
+  ).filter((el) => !el.hasAttribute('disabled') && el.offsetParent !== null)
+}
+
 function onKeydown(event: KeyboardEvent): void {
   if (event.key === 'Escape') {
     emit('close')
+    return
+  }
+  // Tab 焦点圈定在弹窗内：在首尾元素间循环，不溜到背景页面
+  if (event.key !== 'Tab' || !panelEl.value) return
+  const items = focusableElements()
+  if (items.length === 0) {
+    event.preventDefault()
+    return
+  }
+  const first = items[0]
+  const last = items[items.length - 1]
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault()
+    last.focus()
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault()
+    first.focus()
   }
 }
 
 watch(
   () => props.open,
-  (open) => {
+  async (open) => {
     if (open) {
+      lastFocused = document.activeElement as HTMLElement | null
       document.addEventListener('keydown', onKeydown)
+      await nextTick()
+      const first = focusableElements()[0]
+      ;(first ?? panelEl.value)?.focus()
     } else {
       document.removeEventListener('keydown', onKeydown)
+      lastFocused?.focus?.()
     }
   },
   { immediate: true },
 )
 
-onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
+onBeforeUnmount(() => {
+  document.removeEventListener('keydown', onKeydown)
+  lastFocused?.focus?.()
+})
 </script>
 
 <style scoped>
@@ -88,6 +128,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
 .modal__panel {
   position: relative;
   width: 100%;
+  outline: none;
   max-width: 30rem;
   max-height: calc(100vh - 2 * var(--space-4));
   overflow: auto;

@@ -1,13 +1,12 @@
 <template>
   <div class="meeting-list" :class="{ 'meeting-list--with-category': Boolean(categoryOf) }">
-    <div class="meeting-list__head" aria-hidden="true">
+    <div class="meeting-list__head">
       <span class="meeting-list__col meeting-list__col--name">
         <button
           type="button"
           class="meeting-list__sort"
           :class="{ 'meeting-list__sort--active': sortKey === 'name' }"
           :aria-label="`按名称排序，当前${sortDirLabel('name')}`"
-          tabindex="-1"
           @click="toggleSort('name')"
         >
           名称
@@ -22,7 +21,6 @@
           class="meeting-list__sort"
           :class="{ 'meeting-list__sort--active': sortKey === 'category' }"
           :aria-label="`按分类排序，当前${sortDirLabel('category')}`"
-          tabindex="-1"
           @click="toggleSort('category')"
         >
           分类
@@ -37,7 +35,6 @@
           class="meeting-list__sort"
           :class="{ 'meeting-list__sort--active': sortKey === 'time' }"
           :aria-label="`按会议时间排序，当前${sortDirLabel('time')}`"
-          tabindex="-1"
           @click="toggleSort('time')"
         >
           会议时间

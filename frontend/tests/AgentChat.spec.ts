@@ -476,6 +476,11 @@ describe('AgentChat 持久化（storageKey）', () => {
     await wrapper.get('.agent-chat__clear').trigger('click')
     await flushPromises()
 
+    // 先弹二次确认，确认后才真正清空（footer 第二个按钮为「清空」）
+    const footerButtons = wrapper.findAll('.modal__footer button')
+    await footerButtons[1].trigger('click')
+    await flushPromises()
+
     expect(stored()).toBeNull()
     expect(wrapper.find('.agent-welcome').exists() || wrapper.text()).toBeTruthy()
   })

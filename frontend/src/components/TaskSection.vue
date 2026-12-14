@@ -69,13 +69,13 @@
 
     <template v-else>
       <div class="task-section__table">
-        <div class="task-section__head" aria-hidden="true">
+        <div class="task-section__head">
           <span>
             <button
               type="button"
               class="task-section__sort"
               :class="{ 'task-section__sort--active': sortKey === 'title' }"
-              tabindex="-1"
+              aria-label="按任务名称排序"
               @click="toggleSort('title')"
             >
               任务
@@ -90,7 +90,7 @@
               type="button"
               class="task-section__sort"
               :class="{ 'task-section__sort--active': sortKey === 'due' }"
-              tabindex="-1"
+              aria-label="按截止时间排序"
               @click="toggleSort('due')"
             >
               截止时间与状态
@@ -309,7 +309,7 @@ import { ROUTE_NAMES } from '@/constants/routeNames'
 import { useTasksStore, type TaskStatusFilter } from '@/stores/tasks'
 import type { PersonalTask, TaskPriority, TaskStatus } from '@/types/task'
 import type { SelectOption, StatusTone } from '@/types/ui'
-import { formatDateTime, formatRelativeDate } from '@/utils/datetime'
+import { formatDateTime, formatRelativeDate, isOverdueByDueDate } from '@/utils/datetime'
 import { resolveErrorMessage } from '@/utils/errors'
 import { taskStatusMeta, type StatusMeta } from '@/utils/statusLabels'
 
@@ -440,14 +440,10 @@ function dueOf(task: PersonalTask): string {
 }
 
 function isOverdue(task: PersonalTask): boolean {
-  if (!task.due_date || task.status === 'completed' || task.status === 'cancelled') {
+  if (task.status === 'completed' || task.status === 'cancelled') {
     return false
   }
-  const due = new Date(`${task.due_date}T23:59:59`)
-  if (Number.isNaN(due.getTime())) {
-    return false
-  }
-  return due.getTime() < Date.now()
+  return isOverdueByDueDate(task.due_date)
 }
 
 function createdOf(task: PersonalTask): string {

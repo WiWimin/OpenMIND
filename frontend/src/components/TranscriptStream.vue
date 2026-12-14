@@ -15,6 +15,8 @@
           {
             'stream__body--selected': isSelected(entry.key),
             'stream__body--static': !selectable,
+            'stream__body--empty': entry.empty,
+            'stream__body--failed': !!entry.error,
           },
         ]"
         :role="selectable ? 'button' : undefined"
@@ -27,7 +29,7 @@
         <div v-if="entry.tag" class="stream__meta">
           <span class="stream__tag">{{ entry.tag }}</span>
         </div>
-        <p class="stream__text">{{ entry.text }}</p>
+        <p class="stream__text" :class="{ 'stream__text--empty': entry.empty }">{{ entry.text }}</p>
         <p v-if="entry.error" class="stream__error">
           <span>{{ entry.error }}</span>
           <button
@@ -277,6 +279,23 @@ function markerDotClass(marker: TranscriptEntry['marker']): string {
   line-height: 1.7;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* 无语音内容的占位分段：弱化、斜体，与正常转写区分 */
+.stream__text--empty {
+  color: var(--color-muted-foreground);
+  font-style: italic;
+}
+
+/* 转写失败分段：红色弱底 + 红色边框，区别于普通内容 */
+.stream__body--failed {
+  background: rgba(225, 29, 72, 0.05);
+  border-color: rgba(225, 29, 72, 0.22);
+  border-left: 3px solid rgba(225, 29, 72, 0.7);
+}
+
+.stream__body--empty {
+  border-style: dashed;
 }
 
 .stream__error {

@@ -26,7 +26,7 @@
           type="button"
           class="agent-chat__clear"
           title="清空当前对话"
-          @click="clear"
+          @click="requestClear"
         >
           清空
         </button>
@@ -434,6 +434,16 @@
         <slot name="composer-below" />
       </div>
     </form>
+
+    <ConfirmDialog
+      :open="confirmClear"
+      title="清空对话"
+      message="清空后当前对话记录将不可恢复，确定继续吗？"
+      confirm-text="清空"
+      danger
+      @confirm="confirmClear = false; clear()"
+      @cancel="confirmClear = false"
+    />
   </section>
 </template>
 
@@ -447,6 +457,7 @@ import AgentDocCard from '@/components/AgentDocCard.vue'
 import AgentReasoningPanel from '@/components/AgentReasoningPanel.vue'
 import BriefCard from '@/components/BriefCard.vue'
 import ChatFileCard from '@/components/ChatFileCard.vue'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import MarkdownView from '@/components/MarkdownView.vue'
 import PolishDiffPanel from '@/components/PolishDiffPanel.vue'
 import SummaryCard from '@/components/SummaryCard.vue'
@@ -829,6 +840,16 @@ function setDraft(text: string): void {
     adjustTextarea()
     focusInput()
   })
+}
+
+const confirmClear = ref(false)
+
+/** 点击「清空」先弹确认；程序化调用（如切换会议重置）仍直接走 clear() */
+function requestClear(): void {
+  if (messages.value.length === 0) {
+    return
+  }
+  confirmClear.value = true
 }
 
 function clear(): void {

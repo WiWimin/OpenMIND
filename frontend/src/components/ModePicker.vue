@@ -64,6 +64,9 @@
     </button>
 
     <div v-if="open" class="mode-picker__panel" role="dialog" aria-label="选择对话模式">
+      <p class="mode-picker__hint">
+        Plan 先梳理思路、围绕问题讨论；Build 在证据充分时直接生成可下载的交付文件。
+      </p>
       <button
         v-for="option in options"
         :key="option.value"
@@ -125,7 +128,9 @@ const rootEl = ref<HTMLElement | null>(null)
 const open = ref(false)
 
 const modeLabel = computed(() => (props.modelValue === 'plan' ? 'Plan' : 'Build'))
-const triggerTitle = computed(() => `对话模式：${modeLabel.value}`)
+const triggerTitle = computed(
+  () => `对话模式：${modeLabel.value}（Plan 先讨论，Build 直接生成文件）`,
+)
 
 function toggle(): void {
   if (props.disabled) {
@@ -238,6 +243,15 @@ onBeforeUnmount(() => {
     opacity: 1;
     transform: translateY(0);
   }
+}
+
+.mode-picker__hint {
+  margin: 0 0 var(--space-1);
+  padding: 0 var(--space-2) var(--space-2);
+  color: var(--color-muted-foreground);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  border-bottom: 1px solid var(--color-border);
 }
 
 .mode-picker__item {

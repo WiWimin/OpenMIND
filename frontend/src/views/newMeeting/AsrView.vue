@@ -59,7 +59,7 @@
               </div>
               <div
                 v-if="meeting.status !== 'archived' && !recording && selectedAudio"
-                class="work-card__tools"
+                class="work-card__tools work-card__tools--group"
               >
                 <AppButton
                   v-if="selectedAudio.status === 'failed'"
@@ -109,15 +109,24 @@
               </AppButton>
             </div>
 
+            <p v-if="meeting.status !== 'archived'" class="work-card__hint">
+              支持 mp3 / wav / m4a / webm / docx / txt，单个文件不超过 {{ MAX_UPLOAD_MB }} MB
+            </p>
+
             <!-- 主体：内容流（转写分段 + 会议记录） -->
             <div
               ref="bodyEl"
               class="work-card__body"
               @mouseup="onStreamSelection"
+              @keydown="onBodyKeydown"
               @scroll="markerBar.visible = false"
             >
-              <ErrorMessage v-if="uploadError" :error="uploadError" />
-              <ErrorMessage v-if="audioActionError" :error="audioActionError" />
+              <div v-if="errorItems.length" class="asr-errors">
+                <div v-for="item in errorItems" :key="item.key" class="asr-errors__item">
+                  <span class="asr-errors__label">{{ item.label }}</span>
+                  <ErrorMessage :error="item.error" />
+                </div>
+              </div>
               <p v-if="recording" class="record-note" role="status">
                 正在录音（{{ recordingLabel }}），语音将分段转写并实时显示，停止后自动完成合并。
               </p>
@@ -147,9 +156,30 @@
                 />
               </template>
 
+              <div v-if="audioItems.length > 1" class="audio-switch" role="tablist" aria-label="切换音频或文稿">
+                <button
+                  v-for="audio in audioItems"
+                  :key="audio.audio_id"
+                  type="button"
+                  role="tab"
+                  class="audio-switch__item"
+                  :class="{ 'is-active': selectedAudio?.audio_id === audio.audio_id }"
+                  :aria-selected="selectedAudio?.audio_id === audio.audio_id"
+                  @click="selectAudio(audio)"
+                >
+                  <span class="audio-switch__name">{{ audio.file_name }}</span>
+                  <StatusBadge
+                    :label="audioStatusMeta[audio.status].label"
+                    :tone="audioStatusMeta[audio.status].tone"
+                  />
+                </button>
+              </div>
+
               <div class="timeline-head">
                 <h3 class="timeline-head__title">转写内容流</h3>
-                <span class="timeline-head__count">{{ streamEntries.length }} 条</span>
+                <span v-if="streamEntries.length > 0" class="timeline-head__count">
+                  {{ streamEntries.length }} 条
+                </span>
                 <button
                   v-if="meeting.status !== 'archived'"
                   type="button"
@@ -159,8 +189,6 @@
                   {{ composerOpen ? '收起' : '补充记录' }}
                 </button>
               </div>
-
-              <ErrorMessage v-if="recordActionError" :error="recordActionError" />
 
               <form
                 v-if="composerOpen && meeting.status !== 'archived'"
@@ -182,7 +210,7 @@
                 />
                 <div class="composer__actions">
                   <AppButton type="submit" :loading="addingRecord">保存记录</AppButton>
-                  <AppButton variant="ghost" type="button" @click="toggleComposer">取消</AppButton>
+                  <AppButton variant="ghost" type="button" @click="cancelComposer">取消</AppButton>
                 </div>
               </form>
 
@@ -196,7 +224,11 @@
                 retryable
                 @retry="loadRecords()"
               />
-              <EmptyState v-else-if="streamEntries.length === 0" title="还没有内容" />
+              <EmptyState
+                v-else-if="streamEntries.length === 0"
+                title="还没有内容"
+                description="录音转写或补充的文字记录会显示在这里。"
+              />
               <template v-else>
                 <TranscriptStream
                   :entries="streamEntries"
@@ -272,6 +304,8 @@
                   type="button"
                   class="marker-bar__btn marker-bar__btn--highlight"
                   :disabled="marking"
+                  aria-keyshortcuts="1 m"
+                  title="快捷键 1"
                   @mousedown.prevent
                   @click="markSelection('highlight')"
                 >
@@ -281,6 +315,8 @@
                   type="button"
                   class="marker-bar__btn marker-bar__btn--decision"
                   :disabled="marking"
+                  aria-keyshortcuts="2 d"
+                  title="快捷键 2"
                   @mousedown.prevent
                   @click="markSelection('decision')"
                 >
@@ -290,6 +326,8 @@
                   type="button"
                   class="marker-bar__btn marker-bar__btn--question"
                   :disabled="marking"
+                  aria-keyshortcuts="3 q"
+                  title="快捷键 3"
                   @mousedown.prevent
                   @click="markSelection('question')"
                 >
@@ -464,9 +502,11 @@ import LoadingSpinner from '@/components/LoadingSpinner.vue'
 import ModelPickerPopover from '@/components/ModelPickerPopover.vue'
 import PolishDiffPanel from '@/components/PolishDiffPanel.vue'
 import StageShell from '@/components/StageShell.vue'
+import StatusBadge from '@/components/StatusBadge.vue'
 import SummaryCard from '@/components/SummaryCard.vue'
 import TranscriptStream from '@/components/TranscriptStream.vue'
 import { ROUTE_NAMES } from '@/constants/routeNames'
+import { MAX_UPLOAD_MB } from '@/constants/upload'
 import { useAsyncList } from '@/composables/useAsyncList'
 import { useLiveRecording } from '@/composables/useLiveRecording'
 import { useLocalWorkspace } from '@/composables/useLocalWorkspace'
@@ -489,7 +529,7 @@ import type { MeetingRecord, RecordMarkerType, RecordType } from '@/types/record
 import { formatDateTime, formatTime } from '@/utils/datetime'
 import { resolveErrorMessage } from '@/utils/errors'
 import { recordFileName } from '@/utils/meetingFiles'
-import { recordMarkerMeta, recordTypeMeta } from '@/utils/statusLabels'
+import { audioStatusMeta, recordMarkerMeta, recordTypeMeta } from '@/utils/statusLabels'
 import { isDocumentUpload, validateAudioFile } from '@/utils/audioUpload'
 
 const route = useRoute()
@@ -557,6 +597,21 @@ const selectedAudioError = computed<{ error_code: string; message: string } | nu
   return { error_code: 'ASR_FAILED', message }
 })
 
+interface AsrErrorItem {
+  key: string
+  label: string
+  error: unknown
+}
+
+/** 零散的操作类错误归并到顶部统一区块，并标注出错环节，便于定位 */
+const errorItems = computed<AsrErrorItem[]>(() =>
+  [
+    { key: 'upload', label: '资料上传', error: uploadError.value },
+    { key: 'audioAction', label: '音频操作', error: audioActionError.value },
+    { key: 'recordAction', label: '记录保存', error: recordActionError.value },
+  ].filter((item): item is AsrErrorItem => !!item.error),
+)
+
 function selectAudio(audio: MeetingAudio): void {
   selectedAudio.value = audio
   cancelEdit()
@@ -576,6 +631,31 @@ const MARKER_LABELS: Record<RecordMarkerType, string> = {
   question: '疑问',
 }
 
+/** 键盘快捷键：选中文字后无需鼠标即可触发标记（1/m 重点、2/d 决议、3/q 疑问） */
+const MARKER_KEYS: Record<string, RecordMarkerType> = {
+  '1': 'highlight',
+  m: 'highlight',
+  '2': 'decision',
+  d: 'decision',
+  '3': 'question',
+  q: 'question',
+}
+
+/** 读取当前落在内容流内的非空文本选区；不在流内或选区为空时返回 null。 */
+function selectionInBody(): string | null {
+  const body = bodyEl.value
+  const selection = window.getSelection()
+  if (!body || !selection || selection.isCollapsed) {
+    return null
+  }
+  const anchor = selection.anchorNode
+  if (!anchor || !body.contains(anchor)) {
+    return null
+  }
+  const text = selection.toString().trim()
+  return text || null
+}
+
 /** 内容流内鼠标选中非空文字时，在选区附近浮出 3 个标记按钮。 */
 function onStreamSelection(event: MouseEvent): void {
   const body = bodyEl.value
@@ -585,17 +665,12 @@ function onStreamSelection(event: MouseEvent): void {
   if (markerBarEl.value?.contains(event.target as Node)) {
     return
   }
-  const selection = window.getSelection()
-  if (!selection || selection.isCollapsed || !selection.toString().trim()) {
+  const text = selectionInBody()
+  if (!text) {
     markerBar.value.visible = false
     return
   }
-  const anchor = selection.anchorNode
-  if (!anchor || !body.contains(anchor)) {
-    // 流外选区交给底部「AI 引用」提示条，不弹标记条
-    return
-  }
-  markerSelection.value = selection.toString().trim().slice(0, 1200)
+  markerSelection.value = text
   const rect = body.getBoundingClientRect()
   // 以鼠标位置为锚（换算到容器内容坐标，含滚动），夹取避免横向溢出
   const halfWidth = 150
@@ -617,6 +692,28 @@ function onDocumentMousedown(event: MouseEvent): void {
     return
   }
   markerBar.value.visible = false
+}
+
+/** 键盘标记：内容流内用 Shift+方向键选中文字后，按快捷键直接打标；输入框内不响应。 */
+function onBodyKeydown(event: KeyboardEvent): void {
+  const target = event.target as HTMLElement | null
+  if (
+    target &&
+    (target.tagName === 'TEXTAREA' || target.tagName === 'INPUT' || target.isContentEditable)
+  ) {
+    return
+  }
+  const marker = MARKER_KEYS[event.key.toLowerCase()]
+  if (!marker) {
+    return
+  }
+  const text = selectionInBody()
+  if (!text) {
+    return
+  }
+  event.preventDefault()
+  markerSelection.value = text.slice(0, 1200)
+  void markSelection(marker)
 }
 
 /** 把选中文字生成一条带标记的会议记录（原文不动，记录进入下方内容流）。 */
@@ -855,6 +952,11 @@ function segmentText(segment: { text: string; error?: string | null }): string {
   return segment.error ? '（本段转写失败）' : '（本段无语音内容）'
 }
 
+/** 分段正文为空且无转写错误：属于无语音内容的占位分段，按弱化样式渲染 */
+function segmentIsEmpty(segment: { text: string; error?: string | null }): boolean {
+  return !segment.text && !segment.error
+}
+
 const streamEntries = computed<TranscriptEntry[]>(() => {
   if (recording.value) {
     return liveSegments.value.map((segment) => ({
@@ -866,6 +968,7 @@ const streamEntries = computed<TranscriptEntry[]>(() => {
       rawText: segment.text,
       marker: segment.marker_type ?? null,
       error: segment.error ?? null,
+      empty: segmentIsEmpty(segment),
     }))
   }
   const audio = selectedAudio.value
@@ -878,6 +981,7 @@ const streamEntries = computed<TranscriptEntry[]>(() => {
     rawText: segment.text,
     marker: segment.marker_type ?? null,
     error: segment.error ?? null,
+    empty: segmentIsEmpty(segment),
   }))
   const recordEntries: TranscriptEntry[] = recordItems.value.map((record) => ({
     key: `rec-${record.record_id}`,
@@ -924,11 +1028,18 @@ function offsetLabel(seconds: number): string {
   return `${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
 }
 
+/** 展开/收起补充记录表单；收起时保留已输入草稿，避免误触丢失 */
 function toggleComposer(): void {
   composerOpen.value = !composerOpen.value
+  composerError.value = ''
+}
+
+/** 取消并清空草稿（用户主动放弃本次补充记录） */
+function cancelComposer(): void {
   composerContent.value = ''
   composerType.value = 'manual'
   composerError.value = ''
+  composerOpen.value = false
 }
 
 async function addRecord(): Promise<void> {
@@ -945,7 +1056,8 @@ async function addRecord(): Promise<void> {
       content,
       record_type: composerType.value === 'imported' ? 'imported' : 'manual',
     })
-    toggleComposer()
+    // 保存成功后清空草稿并收起表单
+    cancelComposer()
     await loadRecords(1)
     // 点击「保存记录」即并入会议文件列表，并写入本地文件夹对应会议目录
     mirrorRecord(created)
@@ -1464,6 +1576,46 @@ onBeforeUnmount(() => {
   margin-right: 2px;
 }
 
+/* 第二组（选中音频的操作）与录音/上传主操作之间用竖线分隔 */
+.work-card__tools--group {
+  padding-left: var(--space-3);
+  border-left: 1px solid var(--color-border);
+}
+
+.work-card__hint {
+  margin: 0;
+  padding: var(--space-2) var(--space-4) 0;
+  color: var(--color-muted-foreground);
+  font-size: 0.75rem;
+}
+
+.asr-errors {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4) 0;
+}
+
+.asr-errors__item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.asr-errors__label {
+  flex: 0 0 auto;
+  padding: 0 0.5rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-strong);
+  color: var(--color-muted-foreground);
+  font-size: 0.75rem;
+  line-height: 1.5rem;
+}
+
+.asr-errors__item .error-message {
+  flex: 1;
+}
+
 /* 删除音频：危险操作只保留文字色，避免在操作条里出现第二块实心色 */
 .work-card__danger {
   color: var(--color-down);
@@ -1654,6 +1806,43 @@ onBeforeUnmount(() => {
 }
 
 /* 记录时间轴 */
+.audio-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.audio-switch__item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  padding: 0.35rem 0.7rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.audio-switch__item:hover {
+  border-color: var(--color-border-strong);
+}
+
+.audio-switch__item.is-active {
+  background: rgba(21, 94, 239, 0.06);
+  border-color: var(--color-primary);
+}
+
+.audio-switch__name {
+  max-width: 12rem;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .timeline-head {
   display: flex;
   align-items: center;
