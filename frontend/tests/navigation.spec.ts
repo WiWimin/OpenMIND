@@ -41,14 +41,8 @@ describe('navigation config', () => {
     expect(SIDE_GROUPS.home.map((link) => link.label)).toEqual(['我的会议', '待办任务'])
     // 会议管理：只留会议列表（模板中心移到页面工具行，会议目录由页面自带）
     expect(SIDE_GROUPS.meetings.map((link) => link.label)).toEqual(['会议列表'])
-    // 任务管理：页内状态筛选 + 已归档任务（跨路由）
-    expect(SIDE_GROUPS.tasks.map((link) => link.label)).toEqual([
-      '全部任务',
-      '待处理',
-      '进行中',
-      '已完成',
-      '已归档任务',
-    ])
+    // 任务管理：状态筛选在页内，侧边栏只留跨页入口
+    expect(SIDE_GROUPS.tasks.map((link) => link.label)).toEqual(['任务总览', '已归档任务'])
     // 会议工作台：阶段切换（资料预处理 / 录音转写 / 会后处理）
     expect(SIDE_GROUPS.workflow.map((link) => link.label)).toEqual([
       '资料预处理',

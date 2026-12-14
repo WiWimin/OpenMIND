@@ -191,29 +191,12 @@ export const SIDE_GROUPS: Record<SideGroupKey, SideLink[]> = {
       match: [ROUTE_NAMES.minutesGenerate],
     },
   ],
+  // 任务管理页自身带状态筛选，侧边栏只保留跨页入口（状态切换不再占侧边栏）
   tasks: [
     {
-      label: '全部任务',
+      label: '任务总览',
       icon: 'tasks',
-      filter: '',
-      match: [ROUTE_NAMES.tasks],
-    },
-    {
-      label: '待处理',
-      icon: 'clock',
-      filter: 'todo',
-      match: [ROUTE_NAMES.tasks],
-    },
-    {
-      label: '进行中',
-      icon: 'check',
-      filter: 'in_progress',
-      match: [ROUTE_NAMES.tasks],
-    },
-    {
-      label: '已完成',
-      icon: 'check',
-      filter: 'completed',
+      routeName: ROUTE_NAMES.tasks,
       match: [ROUTE_NAMES.tasks],
     },
     {

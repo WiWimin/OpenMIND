@@ -185,23 +185,24 @@ describe('WorkspaceLayout', () => {
     expect(links).toEqual(['会议列表'])
   })
 
-  it('renders the tasks group sidebar links on task routes', () => {
+  it('hides the global sidebar on the task overview route', () => {
     routeState.name = 'tasks'
     routeState.fullPath = '/tasks'
     const { wrapper } = mountLayout()
 
-    const links = wrapper.findAll('.workspace__quick-link').map((node) => node.text())
-    expect(links).toEqual(['全部任务', '待处理', '进行中', '已完成', '已归档任务'])
+    // 状态筛选在页内，侧栏不再并排
+    expect(wrapper.find('.workspace__aside').exists()).toBe(false)
   })
 
-  it('highlights only the matching task status sidebar entry', () => {
-    routeState.name = 'tasks'
-    routeState.fullPath = '/tasks?status=todo'
-    routeState.query = { status: 'todo' }
+  it('renders the simplified task group links on the archive route', () => {
+    routeState.name = 'task-archive'
+    routeState.fullPath = '/tasks/archive'
     const { wrapper } = mountLayout()
 
+    const links = wrapper.findAll('.workspace__quick-link').map((node) => node.text())
+    expect(links).toEqual(['任务总览', '已归档任务'])
     const active = wrapper.findAll('.workspace__quick-link--active').map((node) => node.text())
-    expect(active).toEqual(['待处理'])
+    expect(active).toEqual(['已归档任务'])
   })
 
   it('shows the notice badge based on todo tasks and scheduled meetings', async () => {

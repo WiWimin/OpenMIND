@@ -27,12 +27,7 @@
         placeholder="要做的一件事…"
       />
       <div class="task-create__row">
-        <FormField
-          id="task-create-due"
-          v-model="newDue"
-          label="截止日期"
-          type="date"
-        />
+        <FormField id="task-create-due" v-model="newDue" label="截止日期" type="date" />
         <FormSelect
           id="task-create-priority"
           v-model="newPriority"
@@ -58,7 +53,11 @@
       @retry="store.fetchList()"
     />
 
-    <EmptyState v-else-if="store.items.length === 0" title="还没有任务" description="确认会议纪要中的行动项并转为任务后，会出现在这里。">
+    <EmptyState
+      v-else-if="store.items.length === 0"
+      title="还没有任务"
+      description="确认会议纪要中的行动项并转为任务后，会出现在这里。"
+    >
       <img
         class="task-section__empty-img"
         :src="taskEmptyUrl"
@@ -215,7 +214,10 @@
         <div class="task-detail__row">
           <dt>优先级</dt>
           <dd>
-            <StatusBadge :label="priorityMeta(detailTask).label" :tone="priorityMeta(detailTask).tone" />
+            <StatusBadge
+              :label="priorityMeta(detailTask).label"
+              :tone="priorityMeta(detailTask).tone"
+            />
           </dd>
         </div>
         <div class="task-detail__row">
@@ -301,9 +303,9 @@ store.filters.status = props.defaultStatus
 
 const toast = useToast()
 
-const taskStatusOptions = (
-  Object.entries(taskStatusMeta) as [TaskStatus, StatusMeta][]
-).map(([value, meta]) => ({ value, label: meta.label }))
+const taskStatusOptions = (Object.entries(taskStatusMeta) as [TaskStatus, StatusMeta][]).map(
+  ([value, meta]) => ({ value, label: meta.label }),
+)
 
 const statusOptions: SelectOption[] = taskStatusOptions
 
@@ -426,6 +428,11 @@ async function saveEdit(): Promise<void> {
   }
 }
 
+/** 供页面工具行调用的「新建任务」入口 */
+function startCreate(): void {
+  toggleCreate()
+}
+
 function toggleCreate(): void {
   showCreate.value = !showCreate.value
   if (showCreate.value) {
@@ -504,6 +511,8 @@ onMounted(() => {
     void store.fetchList()
   }
 })
+
+defineExpose({ startCreate })
 
 function onStatusChange(task: PersonalTask, event: Event): void {
   const target = event.target as HTMLSelectElement
@@ -624,11 +633,9 @@ async function confirmCancel(): Promise<void> {
   margin: 0 auto;
 }
 
+/* 外层已经是白色面板，这里不再套第二层边框 */
 .task-section__table {
   overflow: hidden;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
 }
 
 .task-section__head {
@@ -639,7 +646,6 @@ async function confirmCancel(): Promise<void> {
   color: var(--color-muted-foreground);
   font-size: 0.75rem;
   font-weight: 600;
-  background: var(--color-surface-strong);
   border-bottom: 1px solid var(--color-border);
 }
 

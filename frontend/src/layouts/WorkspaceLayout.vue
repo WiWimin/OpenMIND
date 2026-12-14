@@ -442,8 +442,9 @@ const sideLinks = computed<SideLink[]>(
   () => SIDE_GROUPS[sideGroupForRoute(route.name ? String(route.name) : undefined)],
 )
 
-// 会议管理页用页面内的「会议目录」取代全局侧边栏，避免两套导航并排
-const showAside = computed(() => route.name !== ROUTE_NAMES.meetings)
+// 会议管理页与任务管理页都不与全局侧边栏并排：前者自带会议目录，后者把筛选移进页内
+const ASIDE_HIDDEN_ROUTES: string[] = [ROUTE_NAMES.meetings, ROUTE_NAMES.tasks]
+const showAside = computed(() => !ASIDE_HIDDEN_ROUTES.includes(String(route.name)))
 
 // 侧边栏高亮：按路由 + 筛选/锚点匹配
 function isSideActive(link: SideLink): boolean {
