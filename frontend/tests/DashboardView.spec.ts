@@ -125,13 +125,16 @@ describe('DashboardView', () => {
 
     expect(wrapper.find('.home__hero').exists()).toBe(true)
     expect(wrapper.find('.home__hero-ip').exists()).toBe(true)
-    expect(wrapper.find('.home__summary').text()).toMatch(/还有\s+1\s+场会议待开\s*·\s*4\s+项待办任务/)
+    expect(wrapper.find('.home__summary').text()).toMatch(
+      /还有\s+1\s+场会议待开\s*·\s*4\s+项待办任务/,
+    )
     expect(wrapper.find('.home__slogan').text()).toContain('专注高效')
     expect(wrapper.find('.home__slogan').text()).toContain('从每一场会议开始')
 
     const sections = wrapper.findAll('.home__section')
-    expect(sections).toHaveLength(2)
-    // 未完成会议在顶部「上次未完成」出现，会议列表不重复展示
+    expect(sections).toHaveLength(3)
+    expect(wrapper.text()).toContain('未完成会议')
+    // 未完成会议在顶部「未完成会议」出现，会议列表不重复展示
     expect(wrapper.findAll('.home__resume-item')).toHaveLength(1)
     expect(wrapper.text()).toContain('项目周会')
     expect(wrapper.findAll('.home__meeting')).toHaveLength(1)

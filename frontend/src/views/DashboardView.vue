@@ -16,7 +16,14 @@
         <span class="home__slogan-sub">从每一场会议开始</span>
       </p>
 
-      <img class="home__hero-ip" :src="parrotUrl" alt="" aria-hidden="true" />
+      <!-- 鹦鹉 IP：头顶气泡 -->
+      <div class="home__hero-ip-wrap">
+        <span class="home__hero-bubble" aria-hidden="true">
+          <span class="home__hero-bubble-title">开会啦～</span>
+          <span class="home__hero-bubble-text">记录要点 · 跟进待办</span>
+        </span>
+        <img class="home__hero-ip" :src="parrotUrl" alt="" aria-hidden="true" />
+      </div>
     </section>
 
     <ErrorMessage
@@ -27,170 +34,160 @@
       @retry="loadStats"
     />
 
-    <!-- 上次未完成的会议：直接续着开 -->
-    <section v-else-if="resumeMeetings.length > 0" class="home__resume" aria-label="未完成的会议">
-      <header class="home__resume-head">
-        <h2 class="home__resume-title">上次未完成</h2>
-        <RouterLink class="home__section-link" :to="{ name: ROUTE_NAMES.meetings }">
-          全部会议
-          <NavIcon name="chevron" :size="14" />
-        </RouterLink>
-      </header>
-      <div class="home__resume-list">
-        <button
-          v-for="meeting in resumeMeetings"
-          :key="meeting.meeting_id"
-          type="button"
-          class="home__resume-item"
-          @click="openDetail(meeting.meeting_id)"
-        >
-          <span class="home__resume-dot" aria-hidden="true" />
-          <span class="home__resume-main">
-            <span class="home__resume-name">{{ meeting.title }}</span>
-            <span class="home__resume-meta">{{ formatMeetingTime(meeting.meeting_time) }}</span>
-          </span>
-          <span class="home__resume-go">
-            继续
-            <NavIcon name="chevron" :size="13" />
-          </span>
-        </button>
-      </div>
-    </section>
-
-    <!-- 分隔线 -->
-    <div class="home__divider" />
-
-    <!-- 我的会议（上下堆叠，已在上方「上次未完成」出现的不再重复） -->
-    <section
-      v-if="store.items.length === 0 || recentMeetings.length > 0"
-      id="my-meetings"
-      class="home__section"
-    >
-      <header class="home__section-head">
-        <h2 class="home__section-title">我的会议</h2>
-        <RouterLink class="home__section-link" :to="{ name: ROUTE_NAMES.meetings }">
-          查看全部
-          <NavIcon name="chevron" :size="14" />
-        </RouterLink>
-      </header>
-
-      <LoadingSpinner
-        v-if="store.loading && store.items.length === 0"
-        class="home__state"
-      />
-
-      <ErrorMessage
-        v-else-if="store.error"
-        :error="store.error"
-        retryable
-        @retry="store.fetchList()"
-      />
-
-      <EmptyState
-        v-else-if="recentMeetings.length === 0"
-        title="还没有会议"
-        description="从新建第一场会议开始：导入资料、生成纪要、跟进待办。"
-      >
-        <AppButton @click="openCreate">新建会议</AppButton>
-      </EmptyState>
-
-      <div v-else class="home__meeting-list">
-        <button
-          v-for="meeting in recentMeetings"
-          :key="meeting.meeting_id"
-          type="button"
-          class="home__meeting"
-          @click="openDetail(meeting.meeting_id)"
-        >
-          <span class="home__meeting-icon" aria-hidden="true">
-            <NavIcon name="video" :size="14" />
-          </span>
-          <span class="home__meeting-title">{{ meeting.title }}</span>
-          <span class="home__meeting-time">{{ formatMeetingTime(meeting.meeting_time) }}</span>
-          <StatusBadge
-            class="home__meeting-badge"
-            :label="meetingStatusMeta[meeting.status].label"
-            :tone="meetingStatusMeta[meeting.status].tone"
-          />
-          <span class="home__meeting-arrow" aria-hidden="true">
+    <!-- 三块列表共用一张背景，弱化单卡的分割感 -->
+    <div class="home__panels">
+      <!-- 未完成会议：直接续着开 -->
+      <section v-if="resumeMeetings.length > 0" class="home__section" aria-label="未完成会议">
+        <header class="home__section-head">
+          <h2 class="home__section-title">未完成会议</h2>
+          <RouterLink class="home__section-link" :to="{ name: ROUTE_NAMES.meetings }">
+            全部会议
             <NavIcon name="chevron" :size="14" />
-          </span>
-        </button>
-      </div>
-    </section>
+          </RouterLink>
+        </header>
+        <div class="home__resume-list">
+          <button
+            v-for="meeting in resumeMeetings"
+            :key="meeting.meeting_id"
+            type="button"
+            class="home__resume-item"
+            @click="openDetail(meeting.meeting_id)"
+          >
+            <span class="home__resume-dot" aria-hidden="true" />
+            <span class="home__resume-main">
+              <span class="home__resume-name">{{ meeting.title }}</span>
+              <span class="home__resume-meta">{{ formatMeetingTime(meeting.meeting_time) }}</span>
+            </span>
+            <span class="home__resume-go">
+              继续
+              <NavIcon name="chevron" :size="13" />
+            </span>
+          </button>
+        </div>
+        <img
+          class="home__watermark home__watermark--ip"
+          :src="parrotUrl"
+          alt=""
+          aria-hidden="true"
+        />
+      </section>
 
-    <!-- 分隔线 -->
-    <div class="home__divider" />
-
-    <!-- 待办任务（上下堆叠） -->
-    <section id="todo-tasks" class="home__section">
-      <header class="home__section-head">
-        <h2 class="home__section-title">待办任务</h2>
-        <RouterLink class="home__section-link" :to="{ name: ROUTE_NAMES.tasks }">
-          查看全部
-          <NavIcon name="chevron" :size="14" />
-        </RouterLink>
-      </header>
-
-      <LoadingSpinner
-        v-if="tasksLoading && tasks.length === 0"
-        class="home__state"
-      />
-
-      <ErrorMessage
-        v-else-if="tasksError"
-        :error="tasksError"
-        retryable
-        @retry="loadTasks"
-      />
-
-      <EmptyState
-        v-else-if="tasks.length === 0"
-        title="暂无待办任务"
+      <!-- 我的会议（上下堆叠，已在上方「未完成会议」出现的不再重复） -->
+      <section
+        v-if="store.items.length === 0 || recentMeetings.length > 0"
+        id="my-meetings"
+        class="home__section"
       >
-        <RouterLink :to="{ name: ROUTE_NAMES.meetings }">
-          <AppButton variant="ghost">去查看会议</AppButton>
-        </RouterLink>
-      </EmptyState>
+        <header class="home__section-head">
+          <h2 class="home__section-title">我的会议</h2>
+          <RouterLink class="home__section-link" :to="{ name: ROUTE_NAMES.meetings }">
+            查看全部
+            <NavIcon name="chevron" :size="14" />
+          </RouterLink>
+        </header>
 
-      <div v-else class="home__task-list">
-        <label
-          v-for="task in tasks"
-          :key="task.task_id"
-          class="home__task"
-          :class="{ 'home__task--leaving': leavingIds.has(task.task_id) }"
+        <LoadingSpinner v-if="store.loading && store.items.length === 0" class="home__state" />
+
+        <ErrorMessage
+          v-else-if="store.error"
+          :error="store.error"
+          retryable
+          @retry="store.fetchList()"
+        />
+
+        <EmptyState
+          v-else-if="recentMeetings.length === 0"
+          title="还没有会议"
+          description="从新建第一场会议开始：导入资料、生成纪要、跟进待办。"
         >
-          <span class="home__task-check-wrap">
-            <input
-              type="checkbox"
-              class="home__task-check"
-              :checked="checkedIds.has(task.task_id)"
-              :disabled="savingTaskId === task.task_id"
-              :aria-label="`完成任务：${task.title}`"
-              @change="completeTask(task)"
+          <AppButton @click="openCreate">新建会议</AppButton>
+        </EmptyState>
+
+        <div v-else class="home__meeting-list">
+          <button
+            v-for="meeting in recentMeetings"
+            :key="meeting.meeting_id"
+            type="button"
+            class="home__meeting"
+            @click="openDetail(meeting.meeting_id)"
+          >
+            <span class="home__meeting-icon" aria-hidden="true">
+              <NavIcon name="video" :size="14" />
+            </span>
+            <span class="home__meeting-title">{{ meeting.title }}</span>
+            <span class="home__meeting-time">{{ formatMeetingTime(meeting.meeting_time) }}</span>
+            <StatusBadge
+              class="home__meeting-badge"
+              :label="meetingStatusMeta[meeting.status].label"
+              :tone="meetingStatusMeta[meeting.status].tone"
             />
-            <span class="home__task-check-mark" aria-hidden="true" />
-          </span>
-          <span
-            class="home__task-title"
-            :class="{ 'home__task-title--done': checkedIds.has(task.task_id) }"
+            <span class="home__meeting-arrow" aria-hidden="true">
+              <NavIcon name="chevron" :size="14" />
+            </span>
+          </button>
+        </div>
+        <span class="home__watermark home__watermark--brand" aria-hidden="true">OpenMIND</span>
+      </section>
+
+      <!-- 待办任务（上下堆叠） -->
+      <section id="todo-tasks" class="home__section">
+        <header class="home__section-head">
+          <h2 class="home__section-title">待办任务</h2>
+          <RouterLink class="home__section-link" :to="{ name: ROUTE_NAMES.tasks }">
+            查看全部
+            <NavIcon name="chevron" :size="14" />
+          </RouterLink>
+        </header>
+
+        <LoadingSpinner v-if="tasksLoading && tasks.length === 0" class="home__state" />
+
+        <ErrorMessage v-else-if="tasksError" :error="tasksError" retryable @retry="loadTasks" />
+
+        <EmptyState v-else-if="tasks.length === 0" title="暂无待办任务">
+          <RouterLink :to="{ name: ROUTE_NAMES.meetings }">
+            <AppButton variant="ghost">去查看会议</AppButton>
+          </RouterLink>
+        </EmptyState>
+
+        <div v-else class="home__task-list">
+          <label
+            v-for="task in tasks"
+            :key="task.task_id"
+            class="home__task"
+            :class="{ 'home__task--leaving': leavingIds.has(task.task_id) }"
           >
-            {{ task.title }}
-          </span>
-          <span
-            class="home__task-due"
-            :class="{ 'home__task-due--overdue': isOverdue(task) }"
-          >
-            <NavIcon name="clock" :size="11" />
-            {{
-              task.due_date
-                ? (isOverdue(task) ? `逾期 ${formatDueDate(task.due_date)}` : formatDueDate(task.due_date))
-                : '未设置'
-            }}
-          </span>
-        </label>
-      </div>
-    </section>
+            <span class="home__task-check-wrap">
+              <input
+                type="checkbox"
+                class="home__task-check"
+                :checked="checkedIds.has(task.task_id)"
+                :disabled="savingTaskId === task.task_id"
+                :aria-label="`完成任务：${task.title}`"
+                @change="completeTask(task)"
+              />
+              <span class="home__task-check-mark" aria-hidden="true" />
+            </span>
+            <span
+              class="home__task-title"
+              :class="{ 'home__task-title--done': checkedIds.has(task.task_id) }"
+            >
+              {{ task.title }}
+            </span>
+            <span class="home__task-due" :class="{ 'home__task-due--overdue': isOverdue(task) }">
+              <NavIcon name="clock" :size="11" />
+              {{
+                task.due_date
+                  ? isOverdue(task)
+                    ? `逾期 ${formatDueDate(task.due_date)}`
+                    : formatDueDate(task.due_date)
+                  : '未设置'
+              }}
+            </span>
+          </label>
+        </div>
+        <span class="home__watermark home__watermark--slogan" aria-hidden="true">专注高效</span>
+      </section>
+    </div>
 
     <CreateMeetingDialog ref="createDialog" />
   </section>
@@ -410,8 +407,8 @@ watch(
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 13rem;
-  padding: 3.1rem 1.75rem 1.9rem;
+  min-height: 13.5rem;
+  padding: 1.5rem 1.75rem 1.75rem;
   background: var(--color-primary);
   border-radius: var(--radius-xl);
 }
@@ -419,30 +416,33 @@ watch(
 /* 顶部信息：时间问候 + 今日压力 */
 .home__hero-head {
   position: absolute;
-  top: 1.1rem;
+  top: 50%;
   left: 1.75rem;
+  z-index: 1;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 0.3rem;
+  transform: translateY(-50%);
 }
 
 .home__greeting {
   margin: 0;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  color: rgba(255, 255, 255, 0.84);
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #fff;
 }
 
 .home__summary {
   margin: 0;
-  font-size: var(--text-xs);
-  color: rgba(255, 255, 255, 0.6);
+  font-size: var(--text-base);
+  color: rgba(255, 255, 255, 0.76);
 }
 
 .home__summary strong {
   padding: 0 1px;
   color: #fff;
+  font-size: 1.0625rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -479,14 +479,70 @@ watch(
   color: rgba(255, 255, 255, 0.86);
 }
 
-/* IP 形象：贴住横幅底边，避免压住主张 */
-.home__hero-ip {
+/* IP 形象：贴住横幅底边，头顶为对话气泡 */
+.home__hero-ip-wrap {
   position: absolute;
-  right: 2.25rem;
+  right: 1.75rem;
   bottom: 0;
-  width: 8.75rem;
+  z-index: 1;
+  width: 10.5rem;
+}
+
+.home__hero-ip {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
   height: auto;
   pointer-events: none;
+}
+
+.home__hero-bubble {
+  position: absolute;
+  z-index: 2;
+  right: 4.2rem;
+  bottom: calc(100% - 0.25rem);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  width: max-content;
+  max-width: 10.5rem;
+  padding: 8px 12px;
+  background: var(--color-surface);
+  border-radius: var(--radius-md);
+  box-shadow: 0 8px 20px rgba(9, 38, 102, 0.18);
+}
+
+.home__hero-bubble::after {
+  content: '';
+  position: absolute;
+  right: 2.7rem;
+  bottom: -5px;
+  width: 10px;
+  height: 10px;
+  background: var(--color-surface);
+  border-radius: 1px;
+  transform: rotate(45deg);
+}
+
+.home__hero-bubble-title {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--color-primary-strong);
+  line-height: 1.35;
+}
+
+.home__hero-bubble-text {
+  color: var(--color-muted-foreground);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  .home__hero-ip-wrap {
+    width: 9.5rem;
+  }
 }
 
 @media (max-width: 760px) {
@@ -500,6 +556,11 @@ watch(
   .home__hero-head {
     position: static;
     margin-bottom: 1.75rem;
+    transform: none;
+  }
+
+  .home__greeting {
+    font-size: 1.25rem;
   }
 
   .home__slogan {
@@ -516,38 +577,12 @@ watch(
     font-size: 1rem;
   }
 
-  .home__hero-ip {
+  .home__hero-ip-wrap {
     display: none;
   }
 }
 
-/* === 上次未完成：可直接续开 === */
-.home__resume {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-  padding: 0.85rem 1rem 0.55rem;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-}
-
-.home__resume-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding-bottom: 0.45rem;
-  border-bottom: 1px solid var(--color-border);
-}
-
-.home__resume-title {
-  margin: 0;
-  font-size: 0.875rem;
-  font-weight: 650;
-  color: var(--color-foreground);
-}
-
+/* === 未完成会议：可直接续开 === */
 .home__resume-list {
   display: flex;
   flex-direction: column;
@@ -628,18 +663,61 @@ watch(
   color: var(--color-primary);
 }
 
-/* === 分隔线 === */
-.home__divider {
-  height: 1px;
-  background: var(--color-border);
+/* === 列表背景：三块列表共用一张卡片面，弱化单卡感 === */
+.home__panels {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.75rem 1.15rem 1.15rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
 }
 
 /* === 区块通用 === */
 .home__section {
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
+  padding-bottom: 1.7rem;
   scroll-margin-top: 5rem;
+}
+
+/* 列表右下角的水印：与会议办公相关的淡灰装饰，不参与交互 */
+.home__watermark {
+  position: absolute;
+  right: 0.4rem;
+  bottom: 0.35rem;
+  z-index: 0;
+  pointer-events: none;
+  user-select: none;
+}
+
+.home__watermark--ip {
+  width: 2.4rem;
+  filter: grayscale(1);
+  opacity: 0.3;
+}
+
+.home__watermark--brand {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: var(--color-primary);
+  opacity: 0.1;
+}
+
+.home__watermark--slogan {
+  right: 0.5rem;
+  bottom: 0.3rem;
+  font-family: var(--font-slogan);
+  font-size: 1rem;
+  letter-spacing: 0.18em;
+  color: var(--color-primary);
+  opacity: 0.14;
 }
 
 .home__section-head {
@@ -882,27 +960,7 @@ watch(
   font-weight: 600;
 }
 
-@media (max-width: 900px) {
-  .home__hero-ip {
-    width: 10rem;
-  }
-
-  .home__stat-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
 @media (max-width: 640px) {
-  .home__hero {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--space-3);
-  }
-
-  .home__hero-ip-wrap {
-    display: none;
-  }
-
   .home__meeting {
     grid-template-columns: auto minmax(0, 1fr) auto;
   }
@@ -918,6 +976,10 @@ watch(
 
   .home__task-due {
     display: none;
+  }
+
+  .home__panels {
+    padding: 0.6rem 0.85rem 0.85rem;
   }
 }
 </style>
