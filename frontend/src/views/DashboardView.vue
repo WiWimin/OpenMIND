@@ -74,11 +74,11 @@
             class="home__resume-item"
             @click="openDetail(meeting.meeting_id)"
           >
-            <span class="home__resume-dot" aria-hidden="true" />
             <span class="home__resume-main">
+              <span class="home__resume-dot" aria-hidden="true" />
               <span class="home__resume-name">{{ meeting.title }}</span>
-              <span class="home__resume-meta">{{ formatMeetingTime(meeting.meeting_time) }}</span>
             </span>
+            <span class="home__resume-meta">{{ formatMeetingTime(meeting.meeting_time) }}</span>
             <span class="home__resume-go">
               继续
               <NavIcon name="chevron" :size="13" />
@@ -132,18 +132,22 @@
             class="home__meeting"
             @click="openDetail(meeting.meeting_id)"
           >
-            <span class="home__meeting-icon" aria-hidden="true">
-              <NavIcon name="video" :size="14" />
+            <span class="home__meeting-main">
+              <span class="home__meeting-icon" aria-hidden="true">
+                <NavIcon name="video" :size="14" />
+              </span>
+              <span class="home__meeting-title">{{ meeting.title }}</span>
             </span>
-            <span class="home__meeting-title">{{ meeting.title }}</span>
             <span class="home__meeting-time">{{ formatMeetingTime(meeting.meeting_time) }}</span>
-            <StatusBadge
-              class="home__meeting-badge"
-              :label="meetingStatusMeta[meeting.status].label"
-              :tone="meetingStatusMeta[meeting.status].tone"
-            />
-            <span class="home__meeting-arrow" aria-hidden="true">
-              <NavIcon name="chevron" :size="14" />
+            <span class="home__meeting-tail">
+              <StatusBadge
+                class="home__meeting-badge"
+                :label="meetingStatusMeta[meeting.status].label"
+                :tone="meetingStatusMeta[meeting.status].tone"
+              />
+              <span class="home__meeting-arrow" aria-hidden="true">
+                <NavIcon name="chevron" :size="14" />
+              </span>
             </span>
           </button>
         </div>
@@ -177,22 +181,24 @@
             class="home__task"
             :class="{ 'home__task--leaving': leavingIds.has(task.task_id) }"
           >
-            <span class="home__task-check-wrap">
-              <input
-                type="checkbox"
-                class="home__task-check"
-                :checked="checkedIds.has(task.task_id)"
-                :disabled="savingTaskId === task.task_id"
-                :aria-label="`完成任务：${task.title}`"
-                @change="completeTask(task)"
-              />
-              <span class="home__task-check-mark" aria-hidden="true" />
-            </span>
-            <span
-              class="home__task-title"
-              :class="{ 'home__task-title--done': checkedIds.has(task.task_id) }"
-            >
-              {{ task.title }}
+            <span class="home__task-main">
+              <span class="home__task-check-wrap">
+                <input
+                  type="checkbox"
+                  class="home__task-check"
+                  :checked="checkedIds.has(task.task_id)"
+                  :disabled="savingTaskId === task.task_id"
+                  :aria-label="`完成任务：${task.title}`"
+                  @change="completeTask(task)"
+                />
+                <span class="home__task-check-mark" aria-hidden="true" />
+              </span>
+              <span
+                class="home__task-title"
+                :class="{ 'home__task-title--done': checkedIds.has(task.task_id) }"
+              >
+                {{ task.title }}
+              </span>
             </span>
             <span class="home__task-due" :class="{ 'home__task-due--overdue': isOverdue(task) }">
               <NavIcon name="clock" :size="11" />
@@ -633,7 +639,8 @@ watch(
 }
 
 .home__resume-item {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 6.5rem minmax(0, 1fr);
   align-items: center;
   gap: 0.6rem;
   width: 100%;
@@ -672,9 +679,8 @@ watch(
 
 .home__resume-main {
   display: flex;
-  flex: 1 1 auto;
-  align-items: baseline;
-  gap: 0.6rem;
+  align-items: center;
+  gap: 0.5rem;
   min-width: 0;
 }
 
@@ -688,16 +694,17 @@ watch(
 }
 
 .home__resume-meta {
-  flex: 0 0 auto;
   color: var(--color-muted-foreground);
   font-size: var(--text-xs);
+  text-align: center;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
 .home__resume-go {
   display: inline-flex;
-  flex: 0 0 auto;
   align-items: center;
+  justify-self: end;
   gap: 1px;
   color: var(--color-muted-foreground);
   font-size: var(--text-xs);
@@ -725,7 +732,7 @@ watch(
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
-  padding-bottom: 2.2rem;
+  padding-bottom: 3.85rem;
   scroll-margin-top: 5rem;
 }
 
@@ -740,12 +747,15 @@ watch(
 }
 
 .home__watermark--ip {
-  width: 5rem;
+  right: 0.5rem;
+  bottom: -1px;
+  width: 8.75rem;
   filter: grayscale(1);
   opacity: 0.36;
 }
 
 .home__watermark--brand {
+  bottom: 1.15rem;
   font-family: var(--font-display);
   font-size: 1.5rem;
   font-weight: 600;
@@ -756,7 +766,7 @@ watch(
 
 .home__watermark--slogan {
   right: 0.5rem;
-  bottom: 0.3rem;
+  bottom: 1.1rem;
   font-family: var(--font-slogan);
   font-size: 1.375rem;
   letter-spacing: 0.18em;
@@ -810,7 +820,7 @@ watch(
 
 .home__meeting {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) 7rem auto auto;
+  grid-template-columns: minmax(0, 1fr) 6.5rem minmax(0, 1fr);
   align-items: center;
   gap: 0.6rem;
   width: 100%;
@@ -840,6 +850,13 @@ watch(
   color: var(--color-primary-strong);
 }
 
+.home__meeting-main {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
 .home__meeting-icon {
   display: flex;
   align-items: center;
@@ -867,6 +884,14 @@ watch(
   white-space: nowrap;
 }
 
+.home__meeting-tail {
+  display: inline-flex;
+  align-items: center;
+  justify-self: end;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
 .home__meeting-badge {
   flex-shrink: 0;
 }
@@ -891,7 +916,7 @@ watch(
 
 .home__task {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) 7rem;
+  grid-template-columns: minmax(0, 1fr) 6.5rem minmax(0, 1fr);
   align-items: center;
   gap: 0.6rem;
   padding: 0.5rem 0.4rem;
@@ -915,6 +940,13 @@ watch(
   transition:
     opacity 0.6s ease,
     transform 0.6s ease;
+}
+
+.home__task-main {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
 }
 
 .home__task-check-wrap {
@@ -1006,7 +1038,7 @@ watch(
 
 @media (max-width: 640px) {
   .home__meeting {
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 
   .home__meeting-time,
@@ -1015,11 +1047,23 @@ watch(
   }
 
   .home__task {
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .home__task-due {
     display: none;
+  }
+
+  .home__resume-item {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .home__resume-meta {
+    display: none;
+  }
+
+  .home__watermark--ip {
+    width: 5.5rem;
   }
 
   .home__panels {
