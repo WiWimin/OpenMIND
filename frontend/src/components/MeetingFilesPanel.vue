@@ -352,7 +352,7 @@ watch(
   gap: var(--space-3);
   padding: var(--space-2) var(--space-3);
   color: var(--color-muted-foreground);
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   font-weight: 650;
   background: var(--color-surface-muted);
   border-bottom: 1px solid var(--color-border);
@@ -460,7 +460,7 @@ watch(
 .file-explorer__open {
   padding: 2px 8px;
   color: var(--color-primary-strong);
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   font-weight: 600;
   background: var(--color-primary-soft);
   border-radius: var(--radius-sm);
@@ -469,7 +469,7 @@ watch(
 .file-explorer__pending {
   padding: 2px 8px;
   color: var(--color-muted-foreground);
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   background: var(--color-surface-muted);
   border-radius: var(--radius-pill);
   cursor: not-allowed;
@@ -569,7 +569,7 @@ watch(
   padding: 2px 8px;
   color: var(--color-muted-foreground);
   font: inherit;
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   background: transparent;
   border: 0;
   border-radius: var(--radius-sm);

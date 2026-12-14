@@ -156,7 +156,7 @@ const visible = computed(() => props.items.slice(0, maxVisible))
   width: 1.125rem;
   height: 1.125rem;
   color: var(--color-muted-foreground);
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   background: var(--color-surface-muted);
   border-radius: 999px;
 }
@@ -179,7 +179,7 @@ const visible = computed(() => props.items.slice(0, maxVisible))
   flex-wrap: wrap;
   gap: var(--space-3);
   color: var(--color-muted-foreground);
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
 }
 
 .items-card__more {

@@ -50,7 +50,8 @@ describe('AgentChat streaming (onSendStream)', () => {
     expect(wrapper.text()).toContain('会议资料')
     // 增量直接写入正文（不走打字动画，长文本也立即完整）
     expect(wrapper.text()).toContain('这是流式输出的第一段正文，继续追加第二段。')
-    expect(wrapper.text()).toContain('正在输入')
+    // 流式期间显示诚实的生成中状态（带已耗时）
+    expect(wrapper.text()).toContain('生成中')
     expect(onSend).not.toHaveBeenCalled()
 
     deferred.resolve?.({
@@ -62,7 +63,7 @@ describe('AgentChat streaming (onSendStream)', () => {
 
     expect(wrapper.text()).not.toContain('已结合会议资料生成。')
     expect(wrapper.find('.agent-message__status').exists()).toBe(false)
-    expect(wrapper.text()).not.toContain('正在输入')
+    expect(wrapper.text()).not.toContain('生成中')
     expect(wrapper.find('.agent-message__body--error').exists()).toBe(false)
   })
 

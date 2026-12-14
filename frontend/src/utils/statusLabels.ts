@@ -15,7 +15,8 @@ export interface StatusMeta {
 }
 
 export const meetingStatusMeta: Record<MeetingStatus, StatusMeta> = {
-  scheduled: { label: '进行中', tone: 'info' },
+  // scheduled 表示「已安排（未归档）」，不是「会议正在进行」；进行中仅用于任务 in_progress
+  scheduled: { label: '已安排', tone: 'info' },
   archived: { label: '已归档', tone: 'neutral' },
 }
 

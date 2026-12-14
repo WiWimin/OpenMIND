@@ -4,7 +4,7 @@
       <span class="stream__rail" aria-hidden="true">
         <span
           class="stream__dot"
-          :class="{ 'stream__dot--selected': isSelected(entry.key) }"
+          :class="[markerDotClass(entry.marker), { 'stream__dot--selected': isSelected(entry.key) }]"
         />
       </span>
       <span class="stream__time">{{ entry.time }}</span>
@@ -92,6 +92,11 @@ function markerClass(marker: TranscriptEntry['marker']): string {
     return 'stream__body--question'
   }
   return ''
+}
+
+/** 时间轴圆点按标记类型着色，与轮次卡左色条呼应 */
+function markerDotClass(marker: TranscriptEntry['marker']): string {
+  return marker ? `stream__dot--${marker}` : ''
 }
 </script>
 
@@ -199,20 +204,39 @@ function markerClass(marker: TranscriptEntry['marker']): string {
   box-shadow: 0 0 0 1px rgba(21, 94, 239, 0.35);
 }
 
-/* 标记高亮：重点=黄、决议=蓝、疑问=紫（贴近设计稿底色） */
+/* 标记高亮：左色条 + 低饱和底色（重点=琥珀、决议=蓝、疑问=紫） */
 .stream__body--highlight {
-  background: rgba(250, 204, 21, 0.18);
+  background: rgba(250, 204, 21, 0.14);
   border-color: rgba(202, 138, 4, 0.32);
+  border-left: 3px solid rgba(202, 138, 4, 0.75);
 }
 
 .stream__body--decision {
-  background: rgba(56, 130, 246, 0.1);
+  background: rgba(56, 130, 246, 0.08);
   border-color: rgba(21, 94, 239, 0.3);
+  border-left: 3px solid rgba(21, 94, 239, 0.75);
 }
 
 .stream__body--question {
-  background: rgba(139, 92, 246, 0.1);
+  background: rgba(139, 92, 246, 0.08);
   border-color: rgba(139, 92, 246, 0.3);
+  border-left: 3px solid rgba(139, 92, 246, 0.75);
+}
+
+/* 时间轴圆点随标记类型着色 */
+.stream__dot--highlight {
+  border-color: rgba(202, 138, 4, 0.8);
+  background: rgba(250, 204, 21, 0.3);
+}
+
+.stream__dot--decision {
+  border-color: rgba(21, 94, 239, 0.8);
+  background: rgba(56, 130, 246, 0.25);
+}
+
+.stream__dot--question {
+  border-color: rgba(139, 92, 246, 0.8);
+  background: rgba(139, 92, 246, 0.25);
 }
 
 .stream__meta {
@@ -224,10 +248,26 @@ function markerClass(marker: TranscriptEntry['marker']): string {
 .stream__tag {
   padding: 0.1rem 0.5rem;
   color: var(--color-muted-foreground);
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   font-weight: 600;
   background: var(--color-surface-muted);
   border-radius: var(--radius-pill);
+}
+
+/* 标记标签随类型着色，颜色不只靠底色（含文字色） */
+.stream__body--highlight .stream__tag {
+  color: #a16207;
+  background: rgba(250, 204, 21, 0.24);
+}
+
+.stream__body--decision .stream__tag {
+  color: var(--color-primary-strong);
+  background: rgba(56, 130, 246, 0.16);
+}
+
+.stream__body--question .stream__tag {
+  color: #6d28d9;
+  background: rgba(139, 92, 246, 0.16);
 }
 
 .stream__text {
@@ -252,7 +292,7 @@ function markerClass(marker: TranscriptEntry['marker']): string {
   padding: 0.05rem 0.55rem;
   color: var(--color-primary-strong);
   font: inherit;
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   font-weight: 600;
   background: var(--color-primary-soft);
   border: 1px solid rgba(21, 94, 239, 0.25);

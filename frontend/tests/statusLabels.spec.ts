@@ -52,7 +52,7 @@ describe('status labels', () => {
   })
 
   it('maps meeting statuses', () => {
-    expect(meetingStatusMeta.scheduled.tone).toBe('info')
+    expect(meetingStatusMeta.scheduled).toEqual({ label: '已安排', tone: 'info' })
     expect(meetingStatusMeta.archived.label).toBe('已归档')
   })
 

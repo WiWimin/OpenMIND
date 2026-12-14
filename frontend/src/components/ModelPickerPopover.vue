@@ -440,7 +440,7 @@ onBeforeUnmount(() => {
   margin: var(--space-2) 0 2px;
   padding: 0 var(--space-2);
   color: var(--color-muted-foreground);
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   font-weight: 700;
   letter-spacing: 0.06em;
 }
@@ -499,7 +499,7 @@ onBeforeUnmount(() => {
 
 .model-picker__item-hint {
   color: var(--color-muted-foreground);
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
 }
 
 .model-picker__check {

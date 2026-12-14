@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <StageShell
     stage="asr"
     title="实时录音转写"
@@ -141,7 +141,7 @@
                 />
                 <EmptyState
                   v-else-if="audioItems.length === 0"
-                  title="还没有音频或文稿"
+                  title="还没有音频或文稿" description="上传录音文件转写，或直接补充文字记录。"
                 />
               </template>
 
@@ -1822,7 +1822,7 @@ onBeforeUnmount(() => {
   padding: 2px 8px;
   color: #e2e8f0;
   font: inherit;
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   background: rgba(255, 255, 255, 0.1);
   border: 0;
   border-radius: var(--radius-pill);

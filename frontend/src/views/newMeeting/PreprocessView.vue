@@ -407,16 +407,15 @@ async function savePreparation(): Promise<void> {
 .aside-section__eyebrow {
   margin: 0;
   color: var(--color-accent-strong);
-  font-size: 0.625rem;
+  font-size: var(--text-xs);
   font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  letter-spacing: 0.08em;
 }
 
 .aside-section--accent {
   padding: var(--space-3);
-  background: linear-gradient(180deg, rgba(230, 247, 244, 0.65), #ffffff 55%);
-  border: 1px solid rgba(13, 148, 136, 0.22);
+  background: var(--color-accent-soft);
+  border: 1px solid var(--color-accent-border);
   border-radius: var(--radius-md);
 }
 

@@ -3,7 +3,6 @@
     <PageHeader title="会议管理" back>
       <template #actions>
         <AppButton variant="ghost" @click="onWorkspaceButton">{{ workspaceButtonLabel }}</AppButton>
-        <AppButton variant="ghost" @click="goTemplates">模板管理</AppButton>
       </template>
     </PageHeader>
 
@@ -86,6 +85,7 @@
                   class="status-chip"
                   :class="{ 'status-chip--active': status === option.value }"
                   :title="statusChipHint(option.value)"
+                  :aria-pressed="status === option.value"
                   @click="setStatus(option.value)"
                 >
                   {{ option.label }}
@@ -110,19 +110,18 @@
           <EmptyState
             v-else-if="activeFolderMeetings.length === 0"
             :title="emptyTitle"
+            :description="emptyDescription"
           >
             <AppButton @click="openCreate">新建会议</AppButton>
           </EmptyState>
 
           <template v-else>
-            <div class="meeting-card-grid">
-              <MeetingCard
-                v-for="meeting in activeFolderMeetings"
-                :key="meeting.meeting_id"
-                :meeting="meeting"
-                @open="enterMeeting"
-              />
-            </div>
+            <MeetingTable
+              class="meeting-card-grid"
+              :meetings="activeFolderMeetings"
+              @open="enterMeeting"
+              @generate="goGenerateMinutes"
+            />
             <p v-if="pagination.total > items.length" class="meeting-list__cap-hint">
               当前展示前 {{ items.length }} 场会议（共 {{ pagination.total }} 场）。
             </p>
@@ -196,7 +195,7 @@ import LoadingSpinner from '@/components/LoadingSpinner.vue'
 import MeetingFilesPanel from '@/components/MeetingFilesPanel.vue'
 import MeetingFormDialog, { type MeetingFormPayload } from '@/components/MeetingFormDialog.vue'
 import CategoryTree, { type TreeCategory } from '@/components/meetings/CategoryTree.vue'
-import MeetingCard from '@/components/meetings/MeetingCard.vue'
+import MeetingTable from '@/components/meetings/MeetingTable.vue'
 import NavIcon from '@/components/NavIcon.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
@@ -275,13 +274,13 @@ function meetingBadgeMeta(status: MeetingStatus | undefined): StatusMeta {
   return meetingStatusMeta[status ?? 'scheduled']
 }
 
-/** 状态筛选说明：进行中 = 可编辑；已归档 = 只读 */
+/** 状态筛选说明：已安排 = 可编辑；已归档 = 只读 */
 function statusChipHint(value: StatusFilter): string {
   if (value === 'archived') {
     return '已归档的会议为只读：不能导入资料、不能编辑，仅可查看与导出'
   }
   if (value === 'scheduled') {
-    return '进行中的会议可正常编辑与导入资料'
+    return '已安排的会议可正常编辑与导入资料'
   }
   return '查看全部会议'
 }
@@ -354,7 +353,17 @@ const emptyTitle = computed(() => {
   if (searchActive.value) {
     return '没有匹配的会议'
   }
-  return view.value === 'root' ? '还没有符合条件的会议' : '该分类下还没有会议'
+  return view.value === 'root' ? '还没有会议' : '该分类下还没有会议'
+})
+
+const emptyDescription = computed(() => {
+  if (searchActive.value) {
+    return '换个关键词再试，或清除搜索查看全部会议。'
+  }
+  if (view.value === 'root') {
+    return '从新建第一场会议开始：导入资料、生成纪要、跟进待办。'
+  }
+  return '在会议列表中选择会议，通过「编辑」把它归入此分类。'
 })
 
 const breadcrumbItems = computed(() => {
@@ -422,6 +431,14 @@ function goWorkbench(): void {
   void router.push({
     name: ROUTE_NAMES.preprocess,
     query: { meetingId: activeMeeting.value.meeting_id },
+  })
+}
+
+/** 表格行内「生成纪要」：直达该会议的纪要生成阶段页 */
+function goGenerateMinutes(meeting: Meeting): void {
+  void router.push({
+    name: ROUTE_NAMES.minutesGenerate,
+    query: { meetingId: meeting.meeting_id },
   })
 }
 
@@ -654,10 +671,6 @@ async function onRestore(): Promise<void> {
   }
 }
 
-function goTemplates(): void {
-  void router.push({ name: ROUTE_NAMES.templateManage })
-}
-
 onMounted(() => {
   refreshCategories()
   void load().then(() => openFromQuery())
@@ -686,15 +699,14 @@ watch(
   display: flex;
   align-items: flex-start;
   gap: var(--space-4);
-  padding: var(--space-4);
+  padding: var(--space-3);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
 }
 
 .meeting-split__side {
-  flex: 0 0 15.5rem;
+  flex: 0 0 14rem;
   max-height: calc(100vh - 13rem);
   padding-right: var(--space-3);
   overflow-y: auto;
@@ -750,7 +762,7 @@ watch(
 .meeting-list__cap-hint {
   margin: 0;
   color: var(--color-muted-foreground);
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
 }
 
 /* 状态筛选胶囊 */
@@ -766,7 +778,7 @@ watch(
   padding: 0.25rem 0.7rem;
   color: var(--color-muted-foreground);
   font: inherit;
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   font-weight: 600;
   background: transparent;
   border: 0;
@@ -780,7 +792,7 @@ watch(
 .status-chip--active {
   color: var(--color-primary-strong);
   background: var(--color-surface);
-  box-shadow: var(--shadow-sm);
+  box-shadow: none;
 }
 
 /* 搜索框 */
@@ -816,11 +828,10 @@ watch(
   box-shadow: var(--focus-ring);
 }
 
-/* 卡片网格 */
+/* 文件行列表（资源管理器式） */
 .meeting-card-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr));
-  gap: var(--space-3);
+  display: flex;
+  flex-direction: column;
 }
 
 /* 会议文件视图 */

@@ -208,7 +208,7 @@ watch(
 .memory-form__updated {
   margin: 0;
   color: var(--color-muted-foreground);
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   text-align: right;
 }
 </style>

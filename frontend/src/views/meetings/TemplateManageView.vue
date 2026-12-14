@@ -49,6 +49,7 @@
           type="button"
           class="template-manage__filter"
           :class="{ 'template-manage__filter--active': activeFilter === filter.value }"
+          :aria-pressed="activeFilter === filter.value"
           @click="activeFilter = filter.value"
         >
           {{ filter.label }}
@@ -71,7 +72,7 @@
       <ErrorMessage v-else-if="error" :error="error" retryable @retry="load()" />
       <EmptyState
         v-else-if="filteredTemplates.length === 0"
-        title="没有匹配的模板"
+        title="没有匹配的模板" description="换个关键词，或新建一个自定义模板。"
       />
       <div v-else class="template-grid">
         <article
@@ -500,7 +501,6 @@ onBeforeUnmount(() => {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
 }
 
 .template-manage__search:focus-within {
@@ -545,7 +545,7 @@ onBeforeUnmount(() => {
 .template-manage__title {
   margin: 0;
   color: var(--color-foreground);
-  font-size: 1.75rem;
+  font-size: 1.3125rem;
   font-weight: 700;
   letter-spacing: -0.02em;
 }
@@ -576,7 +576,7 @@ onBeforeUnmount(() => {
 .template-manage__filter--active {
   color: var(--color-primary-strong);
   background: var(--color-surface);
-  box-shadow: var(--shadow-sm);
+  box-shadow: none;
 }
 
 .template-grid-wrap {
@@ -601,37 +601,38 @@ onBeforeUnmount(() => {
   overflow: hidden;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-sm);
-  transition:
-    border-color var(--transition-fast),
-    box-shadow var(--transition-fast),
-    transform var(--transition-fast);
+  border-radius: var(--radius-lg);
+  box-shadow: none;
+  transition: border-color var(--transition-fast);
 }
 
 .template-card:hover {
-  border-color: rgba(21, 94, 239, 0.35);
-  box-shadow: var(--shadow-md);
-  transform: translateY(-2px);
+  border-color: var(--color-border-strong);
 }
 
-/* 蓝色渐变头图：分类小标签 + 大标题 + 描述行 */
+.template-card:focus-within {
+  border-color: var(--color-primary-border);
+  box-shadow: var(--focus-ring);
+}
+
+/* 蓝色浅底头图：分类小标签 + 标题 + 预览行（纯色，不用渐变） */
 .template-card__hero {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  padding: var(--space-4) var(--space-4) var(--space-3);
-  background: linear-gradient(180deg, var(--color-primary-soft) 0%, var(--color-surface) 100%);
+  padding: var(--space-4);
+  background: var(--color-surface-strong);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .template-card__category {
   align-self: flex-start;
   padding: 1px 9px;
   color: var(--color-primary-strong);
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   font-weight: 650;
-  background: rgba(255, 255, 255, 0.75);
-  border: 1px solid rgba(21, 94, 239, 0.16);
+  background: var(--color-primary-soft);
+  border: 1px solid var(--color-primary-border);
   border-radius: var(--radius-pill);
 }
 
@@ -661,14 +662,15 @@ onBeforeUnmount(() => {
 .template-card__tag {
   flex: 0 0 auto;
   padding: 1px 7px;
-  font-size: 0.625rem;
+  font-size: var(--text-xs);
   font-weight: 650;
   border-radius: var(--radius-pill);
 }
 
 .template-card__tag--success {
-  color: var(--color-up);
-  background: var(--color-up-soft, rgba(22, 163, 74, 0.12));
+  color: var(--color-ok);
+  background: var(--color-ok-soft);
+  border: 1px solid var(--color-ok-border);
 }
 
 /* 元信息行：来源 + 默认徽标 */
@@ -681,7 +683,7 @@ onBeforeUnmount(() => {
 
 .template-card__source {
   color: var(--color-subtle-foreground);
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   font-weight: 600;
 }
 
@@ -760,7 +762,7 @@ onBeforeUnmount(() => {
   padding: 3px 8px;
   color: var(--color-primary-strong);
   font: inherit;
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   font-weight: 600;
   background: transparent;
   border: 0;
@@ -783,7 +785,7 @@ onBeforeUnmount(() => {
 }
 
 .template-card__action--danger:hover:not(:disabled) {
-  background: rgba(220, 38, 38, 0.08);
+  background: var(--color-down-soft);
 }
 
 /* ===== 模板文档预览 ===== */
@@ -803,7 +805,7 @@ onBeforeUnmount(() => {
 .tpl-doc__chip {
   padding: 1px 9px;
   color: var(--color-primary-strong);
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   font-weight: 650;
   background: var(--color-primary-soft);
   border-radius: var(--radius-pill);
@@ -817,17 +819,16 @@ onBeforeUnmount(() => {
 .tpl-doc__file {
   color: var(--color-subtle-foreground);
   font-family: var(--font-mono);
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
 }
 
 /* 纸张感正文区：像打开一份文档 */
 .tpl-doc__paper {
   min-height: 16rem;
   padding: var(--space-5) var(--space-6);
-  background: #ffffff;
+  background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow-sm);
 }
 
 .tpl-doc__body {

@@ -112,8 +112,7 @@ describe('MeetingManageView', () => {
     expect(wrapper.text()).toContain('里程碑与分工')
     expect(wrapper.text()).not.toContain('删除分类')
 
-    // 卡片带状态色标 / 时间 / 资料统计 / 纪要标签
-    expect(wrapper.find('.meeting-card__bar').exists()).toBe(true)
+    // 文件行带状态色标 / 时间 / 资料统计 / 纪要标签
     expect(wrapper.text()).toContain('3 份资料')
     expect(wrapper.find('.meeting-card__minutes').exists()).toBe(true)
     expect(wrapper.text()).toContain('暂无资料')

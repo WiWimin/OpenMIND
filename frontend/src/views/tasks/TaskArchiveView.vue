@@ -12,11 +12,8 @@
       </template>
     </PageHeader>
 
-    <div class="task-archive__strip">
+    <div class="task-archive__strip" aria-live="polite">
       <span class="task-archive__pill">已完成 {{ store.pagination.total }} 项</span>
-      <span class="task-archive__hint">
-        归档任务为已完成任务；点击列表项右侧的撤回图标可将其恢复为待办。
-      </span>
     </div>
 
     <div class="task-archive__panel">
@@ -84,25 +81,20 @@ function goTasks(): void {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-4);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
 }
 
 .task-archive__pill {
   padding: 2px 9px;
-  color: var(--color-accent-strong);
-  font-size: 0.75rem;
+  color: var(--color-ok);
+  font-size: var(--text-xs);
   font-weight: 600;
-  background: var(--color-accent-soft);
+  background: var(--color-ok-soft);
+  border: 1px solid var(--color-ok-border);
   border-radius: var(--radius-pill);
-}
-
-.task-archive__hint {
-  color: var(--color-muted-foreground);
-  font-size: 0.75rem;
 }
 
 .task-archive__panel {
@@ -113,6 +105,5 @@ function goTasks(): void {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
 }
 </style>

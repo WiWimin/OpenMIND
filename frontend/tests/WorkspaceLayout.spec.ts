@@ -10,6 +10,8 @@ import * as tasksApi from '@/api/tasks'
 import WorkspaceLayout from '@/layouts/WorkspaceLayout.vue'
 import { useAuthStore } from '@/stores/auth'
 import type { AuthUser } from '@/types/auth'
+import type { Meeting } from '@/types/meeting'
+import type { PersonalTask } from '@/types/task'
 
 const { pushMock, routeState } = vi.hoisted(() => ({
   pushMock: vi.fn(),
@@ -68,6 +70,30 @@ const user: AuthUser = {
 
 function emptyList(total = 0) {
   return { items: [], pagination: { page: 1, page_size: 1, total, total_pages: 0 } }
+}
+
+const noticeTask: PersonalTask = {
+  task_id: 'tsk_1',
+  user_id: 'u1',
+  meeting_id: 'mtg_1',
+  action_id: 'act_1',
+  title: '整理周会议程',
+  status: 'todo',
+  priority: 'medium',
+  due_date: '2026-01-01',
+  created_at: '2026-10-01T09:00:00+08:00',
+  updated_at: '2026-10-01T09:00:00+08:00',
+}
+
+const noticeMeeting: Meeting = {
+  meeting_id: 'mtg_1',
+  title: '项目周会',
+  topic: null,
+  meeting_time: '2026-10-18T10:00:00+08:00',
+  status: 'scheduled',
+  created_at: '2026-10-01T09:00:00+08:00',
+  updated_at: '2026-10-01T09:00:00+08:00',
+  archived_at: null,
 }
 
 function resetRoute() {
@@ -178,6 +204,51 @@ describe('WorkspaceLayout', () => {
     await flushPromises()
 
     expect(wrapper.find('.workspace__notice-badge').text()).toBe('3')
+  })
+
+  it('opens the notice panel with real todo tasks and scheduled meetings', async () => {
+    vi.mocked(tasksApi.listTasks).mockResolvedValue({
+      items: [noticeTask],
+      pagination: { page: 1, page_size: 5, total: 2, total_pages: 1 },
+    })
+    vi.mocked(meetingsApi.listMeetings).mockResolvedValue({
+      items: [noticeMeeting],
+      pagination: { page: 1, page_size: 5, total: 1, total_pages: 1 },
+    })
+
+    const { wrapper } = mountLayout()
+    await flushPromises()
+
+    expect(wrapper.find('.workspace__notice-panel').exists()).toBe(false)
+
+    await wrapper.get('.workspace__notice-btn').trigger('click')
+
+    expect(wrapper.find('.workspace__notice-panel').exists()).toBe(true)
+    expect(wrapper.text()).toContain('待办任务')
+    expect(wrapper.text()).toContain('整理周会议程')
+    expect(wrapper.text()).toContain('项目周会')
+  })
+
+  it('opens the command palette from the search trigger and Ctrl+K', async () => {
+    vi.mocked(tasksApi.listTasks).mockResolvedValue(emptyList(0))
+    vi.mocked(meetingsApi.listMeetings).mockResolvedValue(emptyList(0))
+
+    const { wrapper } = mountLayout()
+    await flushPromises()
+
+    expect(wrapper.find('.cmdk').exists()).toBe(false)
+
+    await wrapper.get('.workspace__search-trigger').trigger('click')
+    expect(wrapper.find('.cmdk').exists()).toBe(true)
+
+    // Esc（输入框聚焦时）关闭
+    await wrapper.get('.cmdk__input').trigger('keydown', { key: 'Escape' })
+    expect(wrapper.find('.cmdk').exists()).toBe(false)
+
+    // 全局 Ctrl+K 重新打开
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))
+    await flushPromises()
+    expect(wrapper.find('.cmdk').exists()).toBe(true)
   })
 
   it('logs out and returns to the login page', async () => {

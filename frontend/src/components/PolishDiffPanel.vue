@@ -221,7 +221,7 @@ async function copyRevised(): Promise<void> {
   align-items: center;
   flex-wrap: wrap;
   gap: var(--space-2);
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   color: var(--color-muted-foreground);
 }
 

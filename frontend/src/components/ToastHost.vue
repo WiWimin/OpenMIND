@@ -60,9 +60,9 @@ const { toasts } = useToast()
   padding: var(--space-2) var(--space-3);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
-  box-shadow: var(--shadow-md);
-  font-size: 0.875rem;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  font-size: var(--text-base);
   font-weight: 500;
 }
 
@@ -73,32 +73,32 @@ const { toasts } = useToast()
   width: 1.25rem;
   height: 1.25rem;
   border-radius: 50%;
-  color: #ffffff;
+  color: var(--color-primary-contrast);
   flex: 0 0 auto;
 }
 
 .toast--success {
-  border-color: rgba(5, 150, 105, 0.28);
+  border-color: var(--color-ok-border);
 }
 
 .toast--success .toast__icon {
-  background: linear-gradient(135deg, #059669, #34d399);
+  background: var(--color-ok);
 }
 
 .toast--success .toast__text {
-  color: #065f46;
+  color: var(--color-ok);
 }
 
 .toast--error {
-  border-color: rgba(225, 29, 72, 0.28);
+  border-color: var(--color-down-border);
 }
 
 .toast--error .toast__icon {
-  background: linear-gradient(135deg, #e11d48, #fb7185);
+  background: var(--color-down);
 }
 
 .toast--error .toast__text {
-  color: #9f1239;
+  color: var(--color-down);
 }
 
 .toast-enter-active,

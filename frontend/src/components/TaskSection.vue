@@ -58,7 +58,7 @@
       @retry="store.fetchList()"
     />
 
-    <EmptyState v-else-if="store.items.length === 0" title="还没有任务">
+    <EmptyState v-else-if="store.items.length === 0" title="还没有任务" description="确认会议纪要中的行动项并转为任务后，会出现在这里。">
       <img
         class="task-section__empty-img"
         :src="taskEmptyUrl"
@@ -613,13 +613,13 @@ async function confirmCancel(): Promise<void> {
 .task-section__state {
   display: flex;
   justify-content: center;
-  padding: var(--space-5);
+  padding: var(--space-4);
 }
 
 /* 空态插画：放在「还没有任务」文字下方 */
 .task-section__empty-img {
   display: block;
-  width: min(220px, 70%);
+  width: min(176px, 60%);
   height: auto;
   margin: 0 auto;
 }
@@ -664,7 +664,7 @@ async function confirmCancel(): Promise<void> {
   grid-template-columns: minmax(0, 1fr) 9.5rem 12.5rem auto;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
+  padding: 0.65rem 1rem;
   border-bottom: 1px solid var(--color-border);
   transition: background var(--transition-fast);
 }

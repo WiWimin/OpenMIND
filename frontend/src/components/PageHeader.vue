@@ -4,6 +4,7 @@
       v-if="back"
       type="button"
       class="page-header__back"
+      :aria-label="backLabel"
       @click="handleBack"
     >
       <svg viewBox="0 0 24 24" width="15" height="15" fill="none" aria-hidden="true">
@@ -70,8 +71,8 @@ function handleBack(): void {
 .page-header {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  margin-bottom: var(--space-5);
+  gap: var(--space-1);
+  margin-bottom: var(--space-4);
 }
 
 .page-header__back {
@@ -105,17 +106,18 @@ function handleBack(): void {
   gap: var(--space-4);
 }
 
-.page-header__title {
-  margin: 0;
-  font-size: 1.6rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-
 .page-header__description {
+  max-width: 68ch;
   margin: var(--space-1) 0 0;
   color: var(--color-muted-foreground);
-  font-size: 0.9375rem;
+  font-size: var(--text-sm);
+}
+
+.page-header__title {
+  margin: 0;
+  font-size: 1.3125rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
 }
 
 .page-header__actions {

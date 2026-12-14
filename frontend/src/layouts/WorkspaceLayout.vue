@@ -44,18 +44,98 @@
       </button>
 
       <div class="workspace__topbar-actions">
-        <!-- 消息提醒：简化为徽章 + 点击跳转 -->
-        <button
-          type="button"
-          class="workspace__notice-btn"
-          aria-label="消息提醒"
-          @click="goNotifications"
-        >
-          <NavIcon name="bell" :size="19" />
-          <span v-if="noticeCount > 0" class="workspace__notice-badge">
-            {{ noticeCount > 99 ? '99+' : noticeCount }}
-          </span>
-        </button>
+        <!-- 消息提醒：真实下拉面板（待办任务 + 即将开始的会议） -->
+        <div ref="noticeEl" class="workspace__notice">
+          <button
+            type="button"
+            class="workspace__notice-btn"
+            aria-label="消息提醒"
+            aria-haspopup="true"
+            :aria-expanded="noticeOpen"
+            :title="noticeTitle"
+            @click="toggleNotice"
+          >
+            <NavIcon name="bell" :size="19" />
+            <span v-if="noticeCount > 0" class="workspace__notice-badge">
+              {{ noticeCount > 99 ? '99+' : noticeCount }}
+            </span>
+          </button>
+
+          <div v-if="noticeOpen" class="workspace__notice-panel" role="menu" aria-label="消息提醒面板">
+            <p class="workspace__notice-head">提醒</p>
+
+            <div class="workspace__notice-group">
+              <p class="workspace__notice-group-title">
+                待办任务
+                <span v-if="noticeTodo > 0" class="workspace__notice-count">{{ noticeTodo }}</span>
+              </p>
+              <template v-if="noticeTodoItems.length > 0">
+                <button
+                  v-for="task in noticeTodoItems"
+                  :key="task.task_id"
+                  type="button"
+                  class="workspace__notice-item"
+                  role="menuitem"
+                  @click="goNoticeTasks"
+                >
+                  <span class="workspace__notice-item-icon" aria-hidden="true">
+                    <NavIcon name="tasks" :size="14" />
+                  </span>
+                  <span class="workspace__notice-item-main">
+                    <span class="workspace__notice-item-label">{{ task.title }}</span>
+                    <span
+                      class="workspace__notice-item-hint"
+                      :class="{ 'workspace__notice-item-hint--danger': isTaskOverdue(task) }"
+                    >
+                      {{ taskDueLabel(task) }}
+                    </span>
+                  </span>
+                </button>
+              </template>
+              <p v-else class="workspace__notice-empty">暂无待办任务</p>
+            </div>
+
+            <div class="workspace__notice-group">
+              <p class="workspace__notice-group-title">
+                已安排会议
+                <span v-if="noticeScheduled > 0" class="workspace__notice-count">
+                  {{ noticeScheduled }}
+                </span>
+              </p>
+              <template v-if="noticeScheduledItems.length > 0">
+                <button
+                  v-for="meeting in noticeScheduledItems"
+                  :key="meeting.meeting_id"
+                  type="button"
+                  class="workspace__notice-item"
+                  role="menuitem"
+                  @click="goNoticeMeeting(meeting)"
+                >
+                  <span class="workspace__notice-item-icon workspace__notice-item-icon--soft" aria-hidden="true">
+                    <NavIcon name="calendar" :size="14" />
+                  </span>
+                  <span class="workspace__notice-item-main">
+                    <span class="workspace__notice-item-label">{{ meeting.title }}</span>
+                    <span class="workspace__notice-item-hint">
+                      {{ meeting.meeting_time ? formatNoticeTime(meeting.meeting_time) : '时间未设置' }}
+                    </span>
+                  </span>
+                </button>
+              </template>
+              <p v-else class="workspace__notice-empty">暂无已安排会议</p>
+            </div>
+
+            <button
+              type="button"
+              class="workspace__notice-more"
+              role="menuitem"
+              @click="goNoticeTasks"
+            >
+              查看全部任务
+              <NavIcon name="chevron" :size="13" />
+            </button>
+          </div>
+        </div>
 
         <details ref="menuEl" class="workspace__account">
           <summary class="workspace__account-summary" aria-label="账户菜单">
@@ -237,17 +317,26 @@
 
     <CreateMeetingDialog ref="createDialog" />
 
+    <!-- Ctrl+K 命令面板：页面跳转 / 动作 / 会议直达 -->
+    <CommandPalette
+      :open="paletteOpen"
+      @close="paletteOpen = false"
+      @create-meeting="openCreate"
+      @open-panel="openPanel"
+    />
+
     <ToastHost />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { version as appVersion } from '../../package.json'
 import { listMeetings } from '@/api/meetings'
 import { listTasks } from '@/api/tasks'
+import CommandPalette from '@/components/CommandPalette.vue'
 import KnowledgeDialog from '@/components/settings/KnowledgeDialog.vue'
 import MemoryDialog from '@/components/settings/MemoryDialog.vue'
 import ModelConfigDialog from '@/components/settings/ModelConfigDialog.vue'
@@ -266,6 +355,9 @@ import { ROUTE_NAMES } from '@/constants/routeNames'
 import { useAuthStore } from '@/stores/auth'
 import { useSettingsPanels } from '@/composables/useSettingsPanels'
 import { isOnboardingDone, markOnboardingDone } from '@/utils/onboarding'
+import type { Meeting } from '@/types/meeting'
+import type { PersonalTask } from '@/types/task'
+import { formatDateTime } from '@/utils/datetime'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -364,14 +456,88 @@ function onSideClick(link: SideLink): void {
   }
 }
 
-// 消息提醒：点击跳转任务页
-function goNotifications(): void {
+// 消息提醒：真实下拉面板（待办任务 + 已安排会议），点击条目跳转对应页面
+const noticeEl = ref<HTMLElement | null>(null)
+const noticeOpen = ref(false)
+const noticeTodoItems = ref<PersonalTask[]>([])
+const noticeScheduledItems = ref<Meeting[]>([])
+
+const noticeTitle = computed(() => {
+  const todo = noticeTodo.value
+  const scheduled = noticeScheduled.value
+  if (todo + scheduled === 0) {
+    return '消息提醒'
+  }
+  return `消息提醒：${todo} 项待办 · ${scheduled} 场已安排会议`
+})
+
+function toggleNotice(): void {
+  noticeOpen.value = !noticeOpen.value
+}
+
+function closeNotice(): void {
+  noticeOpen.value = false
+}
+
+function isTaskOverdue(task: PersonalTask): boolean {
+  if (!task.due_date) {
+    return false
+  }
+  const due = new Date(`${task.due_date}T23:59:59`)
+  return !Number.isNaN(due.getTime()) && due.getTime() < Date.now()
+}
+
+function taskDueLabel(task: PersonalTask): string {
+  if (isTaskOverdue(task)) {
+    return '已逾期'
+  }
+  return task.due_date ? `截止 ${task.due_date}` : '未设置截止时间'
+}
+
+function formatNoticeTime(value: string): string {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) {
+    return value
+  }
+  return formatDateTime(value)
+}
+
+function goNoticeTasks(): void {
+  closeNotice()
   void router.push({ name: ROUTE_NAMES.tasks })
 }
 
-// 快速搜索（预留入口，后续迭代接入命令面板）
+function goNoticeMeeting(meeting: Meeting): void {
+  closeNotice()
+  void router.push({
+    name: ROUTE_NAMES.preprocess,
+    query: { meetingId: meeting.meeting_id },
+  })
+}
+
+function onDocumentClick(event: MouseEvent): void {
+  if (noticeOpen.value && noticeEl.value && !noticeEl.value.contains(event.target as Node)) {
+    closeNotice()
+  }
+}
+
+// 快速搜索：Ctrl+K 或点击顶栏触发器打开命令面板
+const paletteOpen = ref(false)
+
 function openSearch(): void {
-  // TODO: 接入 Ctrl+K 命令面板
+  paletteOpen.value = true
+}
+
+function onDocumentKeydown(event: KeyboardEvent): void {
+  // Ctrl/Cmd+K：全局命令面板（输入框聚焦时同样可用）
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+    event.preventDefault()
+    paletteOpen.value = true
+    return
+  }
+  if (event.key === 'Escape' && noticeOpen.value) {
+    closeNotice()
+  }
 }
 
 // 顶部导航：排除系统设置和新建会议（新建会议独立渲染为按钮）
@@ -386,11 +552,13 @@ const noticeCount = computed(() => noticeTodo.value + noticeScheduled.value)
 async function refreshNotices(): Promise<void> {
   try {
     const [todo, scheduled] = await Promise.all([
-      listTasks({ status: 'todo', page: 1, page_size: 1 }),
-      listMeetings({ status: 'scheduled', page: 1, page_size: 1 }),
+      listTasks({ status: 'todo', page: 1, page_size: 5 }),
+      listMeetings({ status: 'scheduled', page: 1, page_size: 5 }),
     ])
     noticeTodo.value = todo.pagination.total
+    noticeTodoItems.value = todo.items
     noticeScheduled.value = scheduled.pagination.total
+    noticeScheduledItems.value = scheduled.items
   } catch {
     // 消息提醒仅作快捷入口，拉取失败时静默保持为空
   }
@@ -402,6 +570,7 @@ function closeMenus(): void {
       element.open = false
     }
   }
+  closeNotice()
 }
 
 watch(
@@ -423,6 +592,13 @@ watch(
 
 onMounted(() => {
   void refreshNotices()
+  document.addEventListener('click', onDocumentClick)
+  document.addEventListener('keydown', onDocumentKeydown)
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('click', onDocumentClick)
+  document.removeEventListener('keydown', onDocumentKeydown)
 })
 
 async function handleLogout(): Promise<void> {
@@ -453,10 +629,8 @@ async function handleLogout(): Promise<void> {
   gap: var(--space-3);
   height: 56px;
   padding: 0 var(--space-5);
-  background: rgba(255, 255, 255, 0.92);
+  background: var(--color-surface);
   border-bottom: 1px solid var(--color-border);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
 }
 
 .workspace__brand {
@@ -473,7 +647,7 @@ async function handleLogout(): Promise<void> {
   height: 1.9rem;
   object-fit: cover;
   border-radius: 9px;
-  box-shadow: 0 2px 8px rgba(21, 94, 239, 0.18);
+  box-shadow: none;
 }
 
 .workspace__wordmark {
@@ -525,14 +699,32 @@ async function handleLogout(): Promise<void> {
   background: var(--color-primary-soft);
 }
 
+/* 当前一级模块：与侧栏一致的「浅底 + 主色文字」，让位置始终可辨 */
+.workspace__topnav-link.router-link-active {
+  color: var(--color-primary-strong);
+  font-weight: 650;
+  background: var(--color-primary-soft);
+}
+
+.workspace__topnav-link.router-link-active .workspace__topnav-icon {
+  color: var(--color-primary);
+  opacity: 1;
+}
+
+.workspace__topnav-link:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
 /* 新建会议独立按钮 */
 .workspace__new-btn {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   flex: 0 0 auto;
-  padding: 0.38rem 0.85rem;
-  color: #ffffff;
+  min-height: 2.25rem;
+  padding: 0.3rem 0.85rem;
+  color: var(--color-primary-contrast);
   font: inherit;
   font-size: 0.8125rem;
   font-weight: 600;
@@ -548,7 +740,6 @@ async function handleLogout(): Promise<void> {
 
 .workspace__new-btn:hover {
   background: var(--color-primary-strong);
-  box-shadow: 0 2px 8px rgba(21, 94, 239, 0.28);
 }
 
 /* 顶栏分隔线 */
@@ -567,7 +758,8 @@ async function handleLogout(): Promise<void> {
   flex: 1 1 auto;
   max-width: 22rem;
   min-width: 8rem;
-  padding: 0.38rem 0.7rem;
+  min-height: 2.25rem;
+  padding: 0.3rem 0.7rem;
   color: var(--color-muted-foreground);
   font: inherit;
   font-size: 0.8125rem;
@@ -597,7 +789,7 @@ async function handleLogout(): Promise<void> {
   flex: 0 0 auto;
   padding: 1px 5px;
   color: var(--color-subtle-foreground);
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   font-weight: 600;
   font-family: var(--font-mono, monospace);
   background: var(--color-surface);
@@ -647,13 +839,174 @@ async function handleLogout(): Promise<void> {
   min-width: 1.05rem;
   height: 1.05rem;
   padding: 0 4px;
-  color: #ffffff;
-  font-size: 0.625rem;
+  color: var(--color-primary-contrast);
+  font-size: 0.6875rem;
   font-weight: 700;
   line-height: 1;
-  background: #ef4444;
+  background: var(--color-down);
   border-radius: var(--radius-pill);
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.95);
+  box-shadow: 0 0 0 2px var(--color-surface);
+}
+
+/* 消息提醒下拉面板 */
+.workspace__notice {
+  position: relative;
+}
+
+.workspace__notice-btn[aria-expanded='true'] {
+  color: var(--color-foreground);
+  background: var(--color-surface-muted);
+}
+
+.workspace__notice-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  width: min(20rem, calc(100vw - 2rem));
+  max-height: min(26rem, calc(100vh - 5rem));
+  overflow-y: auto;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-md);
+  animation: menu-in var(--transition-fast);
+}
+
+.workspace__notice-head {
+  margin: 0;
+  padding: var(--space-3) var(--space-3) var(--space-2);
+  color: var(--color-foreground);
+  font-size: 0.8125rem;
+  font-weight: 650;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.workspace__notice-group {
+  padding: var(--space-2) var(--space-2) var(--space-1);
+}
+
+.workspace__notice-group + .workspace__notice-group {
+  border-top: 1px solid var(--color-border);
+}
+
+.workspace__notice-group-title {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0 0 var(--space-1);
+  padding: 0 var(--space-1);
+  color: var(--color-subtle-foreground);
+  font-size: var(--text-xs);
+  font-weight: 650;
+  letter-spacing: 0.03em;
+}
+
+.workspace__notice-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.1rem;
+  height: 1.1rem;
+  padding: 0 4px;
+  color: var(--color-primary-strong);
+  font-size: 0.6875rem;
+  background: var(--color-primary-soft);
+  border-radius: var(--radius-pill);
+}
+
+.workspace__notice-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: 0.45rem var(--space-2);
+  color: var(--color-foreground);
+  font: inherit;
+  font-size: 0.8125rem;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: background var(--transition-fast);
+}
+
+.workspace__notice-item:hover {
+  background: var(--color-surface-muted);
+}
+
+.workspace__notice-item-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  color: var(--color-accent-strong);
+  background: var(--color-accent-soft);
+  border-radius: var(--radius-sm);
+}
+
+.workspace__notice-item-icon--soft {
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.workspace__notice-item-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.workspace__notice-item-label {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspace__notice-item-hint {
+  color: var(--color-muted-foreground);
+  font-size: var(--text-xs);
+}
+
+.workspace__notice-item-hint--danger {
+  color: var(--color-down);
+  font-weight: 600;
+}
+
+.workspace__notice-empty {
+  margin: 0;
+  padding: 0.4rem var(--space-2);
+  color: var(--color-subtle-foreground);
+  font-size: 0.75rem;
+}
+
+.workspace__notice-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  margin: var(--space-1) var(--space-2) var(--space-2);
+  padding: 0.45rem;
+  color: var(--color-primary-strong);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: var(--color-primary-soft);
+  border: 0;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: background var(--transition-fast);
+}
+
+.workspace__notice-more:hover {
+  background: rgba(21, 94, 239, 0.16);
 }
 
 .workspace__account {
@@ -693,23 +1046,21 @@ async function handleLogout(): Promise<void> {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.1rem;
-  height: 2.1rem;
-  color: #ffffff;
-  font-size: 0.875rem;
+  width: 2rem;
+  height: 2rem;
+  color: var(--color-primary-contrast);
+  font-size: 0.8125rem;
   font-weight: 700;
   letter-spacing: 0.01em;
-  background: linear-gradient(135deg, var(--color-primary), var(--color-accent));
-  border: 2px solid #ffffff;
+  background: var(--color-primary);
+  border: 2px solid var(--color-surface);
   border-radius: 50%;
-  box-shadow: 0 3px 10px rgba(21, 94, 239, 0.28);
 }
 
 .workspace__avatar--lg {
   width: 2.5rem;
   height: 2.5rem;
   font-size: 1rem;
-  box-shadow: 0 4px 12px rgba(21, 94, 239, 0.3);
 }
 
 .workspace__user {
@@ -784,7 +1135,7 @@ async function handleLogout(): Promise<void> {
 
 .workspace__menu-head span {
   color: var(--color-muted-foreground);
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
 }
 
 /* 账户菜单头部：大号渐变头像 + 姓名/副标题 */
@@ -847,7 +1198,7 @@ async function handleLogout(): Promise<void> {
 
 .workspace__menu-item--stacked span {
   color: var(--color-muted-foreground);
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
 }
 
 .workspace__menu-item--danger {
@@ -1065,7 +1416,7 @@ async function handleLogout(): Promise<void> {
 
 .workspace__version {
   color: var(--color-subtle-foreground);
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   white-space: nowrap;
 }
 

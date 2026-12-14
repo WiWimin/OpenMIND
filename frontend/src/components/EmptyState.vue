@@ -22,8 +22,8 @@ withDefaults(
 
 <style scoped>
 .empty-state {
-  padding: var(--space-5) var(--space-4);
-  background: var(--color-surface);
+  padding: var(--space-4) var(--space-4);
+  background: var(--color-surface-strong);
   border: 1px dashed var(--color-border);
   border-radius: var(--radius-lg);
   text-align: center;
@@ -32,7 +32,7 @@ withDefaults(
 .empty-state__title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 1.0625rem;
+  font-size: 1rem;
   font-weight: 600;
 }
 
@@ -43,7 +43,7 @@ withDefaults(
 }
 
 .empty-state__actions {
-  margin-top: var(--space-4);
+  margin-top: var(--space-3);
   display: flex;
   justify-content: center;
   gap: var(--space-2);

@@ -13,6 +13,7 @@
             <select
               :value="meetingId"
               :disabled="meetingsLoading || meetings.length === 0"
+              :title="meeting ? `当前会议：${meeting.title}` : '选择一场会议'"
               @change="onSelect"
             >
               <option v-if="meetings.length === 0" value="">暂无会议</option>
@@ -40,7 +41,7 @@
 
     <ErrorMessage v-if="error" :error="error" retryable @retry="loadMeeting" />
 
-    <div class="stage-shell__body">
+    <div class="stage-shell__body" :aria-busy="loading">
       <LoadingSpinner v-if="loading" class="stage-shell__state" />
 
       <EmptyState
@@ -188,7 +189,7 @@ onMounted(() => {
   height: 100%;
 }
 
-/* 页头卡片：左侧标题与会议选择，右侧三步流程 */
+/* 页头卡片：左侧阶段标题，右侧当前会议选择与新建入口 */
 .stage-shell__card {
   flex: 0 0 auto;
   display: flex;
@@ -235,7 +236,7 @@ onMounted(() => {
 .stage-shell__title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 1.25rem;
+  font-size: 1.3125rem;
   font-weight: 700;
   letter-spacing: -0.01em;
 }

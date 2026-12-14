@@ -272,7 +272,7 @@ watch(
 .material-uploader__types span {
   padding: 1px 8px;
   color: var(--color-muted-foreground);
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   font-weight: 650;
   letter-spacing: 0.04em;
   background: var(--color-surface);
@@ -312,7 +312,7 @@ watch(
 .material-uploader__file-state {
   flex: 0 0 auto;
   padding: 1px 8px;
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   font-weight: 650;
   color: var(--color-muted-foreground);
   background: var(--color-surface);

@@ -1,23 +1,34 @@
 <template>
   <section class="home">
-    <!-- Hero 横幅：渐变背景融入页面，标语居中，右侧 IP -->
+    <!-- Hero 横幅：问候 + 快捷动作，右侧 IP -->
     <section class="home__hero">
-      <div class="home__hero-mask" aria-hidden="true" />
       <div class="home__hero-copy">
-        <h1 class="home__greeting">{{ greeting }}，{{ userName }} <span aria-hidden="true">👋</span></h1>
+        <h1 class="home__greeting">{{ greeting }}，{{ userName }}</h1>
         <p class="home__summary">
-          今天有 <strong>{{ stats.scheduled }}</strong> 场会议和
+          今天有 <strong>{{ stats.scheduled }}</strong> 场会议 ·
           <strong>{{ stats.todo }}</strong> 项待办任务
         </p>
+        <div class="home__hero-actions">
+          <AppButton size="sm" @click="openCreate">新建会议</AppButton>
+          <AppButton
+            v-if="recentMeetings.length > 0"
+            variant="ghost"
+            size="sm"
+            @click="continueLatestMeeting"
+          >
+            继续上次会议
+          </AppButton>
+          <AppButton variant="ghost" size="sm" @click="goUploadAudio">上传音频</AppButton>
+        </div>
       </div>
-      <!-- 标语：两行错落居中，细体艺术字 -->
-      <div class="home__hero-slogan">
-        <span class="home__hero-slogan-line">专注高效</span>
-        <span class="home__hero-slogan-line home__hero-slogan-line--offset">从每一场会议开始</span>
-        <span class="home__hero-slogan-rule" aria-hidden="true" />
+      <!-- 鹦鹉 IP：欢迎介绍姿态 + 旁边对话气泡 -->
+      <div class="home__hero-ip-wrap">
+        <span class="home__hero-bubble" aria-hidden="true">
+          <span class="home__hero-bubble-title">开会啦～</span>
+          <span class="home__hero-bubble-text">记录要点 · 跟进待办</span>
+        </span>
+        <img class="home__hero-ip" :src="parrotUrl" alt="" aria-hidden="true" />
       </div>
-      <!-- 鹦鹉 IP -->
-      <img class="home__hero-ip" :src="parrotUrl" alt="" aria-hidden="true" />
     </section>
 
     <ErrorMessage
@@ -27,6 +38,53 @@
       retryable
       @retry="loadStats"
     />
+
+    <!-- 统计卡：数值优先，图标靠右，四列同一基线 -->
+    <section v-else class="home__stats" aria-label="数据概览">
+      <div class="home__stat-grid">
+        <button type="button" class="home__stat" @click="goMeetings">
+          <span class="home__stat-main">
+            <span class="home__stat-value">{{ stats.scheduled }}</span>
+            <span class="home__stat-label">已安排会议</span>
+          </span>
+          <span class="home__stat-icon home__stat-icon--primary" aria-hidden="true">
+            <NavIcon name="video" :size="16" />
+          </span>
+        </button>
+        <button type="button" class="home__stat" @click="goTasks">
+          <span class="home__stat-main">
+            <span class="home__stat-value">{{ stats.todo }}</span>
+            <span class="home__stat-label">待办任务</span>
+          </span>
+          <span class="home__stat-icon home__stat-icon--accent" aria-hidden="true">
+            <NavIcon name="tasks" :size="16" />
+          </span>
+        </button>
+        <button type="button" class="home__stat" @click="goMeetings">
+          <span class="home__stat-main">
+            <span class="home__stat-value">{{ stats.archived }}</span>
+            <span class="home__stat-label">已归档会议</span>
+          </span>
+          <span class="home__stat-icon home__stat-icon--muted" aria-hidden="true">
+            <NavIcon name="archive" :size="16" />
+          </span>
+        </button>
+        <button type="button" class="home__stat" @click="goTasks">
+          <span class="home__stat-main">
+            <span
+              class="home__stat-value"
+              :class="{ 'home__stat-value--danger': stats.overdue > 0 }"
+            >
+              {{ stats.overdue }}
+            </span>
+            <span class="home__stat-label">逾期任务</span>
+          </span>
+          <span class="home__stat-icon home__stat-icon--danger" aria-hidden="true">
+            <NavIcon name="clock" :size="16" />
+          </span>
+        </button>
+      </div>
+    </section>
 
     <!-- 分隔线 -->
     <div class="home__divider" />
@@ -53,7 +111,11 @@
         @retry="store.fetchList()"
       />
 
-      <EmptyState v-else-if="recentMeetings.length === 0" title="还没有会议">
+      <EmptyState
+        v-else-if="recentMeetings.length === 0"
+        title="还没有会议"
+        description="从新建第一场会议开始：导入资料、生成纪要、跟进待办。"
+      >
         <AppButton @click="openCreate">新建会议</AppButton>
       </EmptyState>
 
@@ -107,7 +169,11 @@
         @retry="loadTasks"
       />
 
-      <EmptyState v-else-if="tasks.length === 0" title="暂无待办任务">
+      <EmptyState
+        v-else-if="tasks.length === 0"
+        title="暂无待办任务"
+        description="在纪要页确认行动项并转为任务后，会显示在这里。"
+      >
         <RouterLink :to="{ name: ROUTE_NAMES.meetings }">
           <AppButton variant="ghost">去查看会议</AppButton>
         </RouterLink>
@@ -162,7 +228,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import { listMeetings } from '@/api/meetings'
 import { listTasks, updateTask } from '@/api/tasks'
-import parrotUrl from '@/assets/homepage-ip.png'
+import parrotUrl from '@/assets/ip/parrot-welcome.png'
 import AppButton from '@/components/AppButton.vue'
 import CreateMeetingDialog from '@/components/CreateMeetingDialog.vue'
 import EmptyState from '@/components/EmptyState.vue'
@@ -187,7 +253,7 @@ const route = useRoute()
 const router = useRouter()
 const toast = useToast()
 
-const stats = ref({ scheduled: 0, todo: 0 })
+const stats = ref({ scheduled: 0, archived: 0, todo: 0, overdue: 0 })
 const statsLoading = ref(true)
 const statsError = ref<unknown>(null)
 
@@ -228,17 +294,30 @@ function formatMeetingTime(value: string | null): string {
   return `${date.getMonth() + 1}月${date.getDate()}日 ${time}`
 }
 
+/** 逾期判定：截止日期早于今天 23:59:59 且未完成 */
+function isTaskDueBefore(task: PersonalTask, deadline: number): boolean {
+  if (!task.due_date) {
+    return false
+  }
+  const due = new Date(`${task.due_date}T23:59:59`)
+  return !Number.isNaN(due.getTime()) && due.getTime() < deadline
+}
+
 async function loadStats(): Promise<void> {
   statsLoading.value = true
   statsError.value = null
   try {
-    const [scheduled, todo] = await Promise.all([
+    const [scheduled, archived, todo] = await Promise.all([
       listMeetings({ status: 'scheduled', page: 1, page_size: 1 }),
-      listTasks({ status: 'todo', page: 1, page_size: 1 }),
+      listMeetings({ status: 'archived', page: 1, page_size: 1 }),
+      listTasks({ status: 'todo', page: 1, page_size: 100 }),
     ])
     stats.value = {
       scheduled: scheduled.pagination.total,
+      archived: archived.pagination.total,
       todo: todo.pagination.total,
+      // 逾期数按当前返回的待办计算（不做跨页全量统计，避免口径夸大）
+      overdue: todo.items.filter((task) => isTaskDueBefore(task, Date.now())).length,
     }
   } catch (error) {
     statsError.value = error
@@ -304,6 +383,26 @@ function openDetail(meetingId: string): void {
   void router.push({ name: ROUTE_NAMES.preprocess, query: { meetingId } })
 }
 
+function continueLatestMeeting(): void {
+  const latest = recentMeetings.value[0]
+  if (latest) {
+    openDetail(latest.meeting_id)
+  }
+}
+
+function goUploadAudio(): void {
+  // 录音转写页会自动选中最近一场会议；无会议时展示空状态引导
+  void router.push({ name: ROUTE_NAMES.asr })
+}
+
+function goMeetings(): void {
+  void router.push({ name: ROUTE_NAMES.meetings })
+}
+
+function goTasks(): void {
+  void router.push({ name: ROUTE_NAMES.tasks })
+}
+
 onMounted(() => {
   void loadStats()
   void loadTasks()
@@ -335,119 +434,213 @@ watch(
   gap: var(--space-4);
 }
 
-/* === Hero 横幅：渐变背景，标语居中，右侧 IP === */
+/* === Hero 横幅：问候 + 快捷动作，右侧 IP === */
 .home__hero {
   position: relative;
   overflow: hidden;
-  padding: 1.75rem 2rem 2rem;
-  background: linear-gradient(118deg, #2b7bf6 0%, #4f97ff 52%, #8fc7ff 100%);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5);
+  padding: 1.4rem 1.75rem;
+  background: var(--color-primary-soft);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-xl);
-  box-shadow: 0 12px 32px rgba(21, 94, 239, 0.15);
-}
-
-.home__hero-mask {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    90deg,
-    rgba(31, 107, 245, 0.88) 0%,
-    rgba(43, 123, 246, 0.55) 45%,
-    rgba(43, 123, 246, 0) 72%
-  );
-  pointer-events: none;
 }
 
 .home__hero-copy {
   position: relative;
   z-index: 1;
-  max-width: 60%;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
 }
 
 .home__greeting {
   margin: 0;
-  font-family: var(--font-display);
-  font-size: 1.5rem;
+  font-size: 1.25rem;
   font-weight: 700;
-  letter-spacing: -0.02em;
-  color: #ffffff;
+  letter-spacing: -0.015em;
+  color: var(--color-foreground);
 }
 
 .home__summary {
   margin: var(--space-1) 0 0;
-  color: rgba(255, 255, 255, 0.9);
+  color: var(--color-muted-foreground);
   font-size: 0.875rem;
 }
 
 .home__summary strong {
   padding: 0 2px;
-  color: #ffffff;
+  color: var(--color-foreground);
   font-size: 1rem;
   font-weight: 700;
 }
 
-/* 标语：两行错落居中，细体艺术字 + 渐变横线 */
-.home__hero-slogan {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
+/* 快捷动作：新建会议 / 继续上次会议 / 上传音频 */
+.home__hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+/* IP 形象：右侧与横幅并排，气泡相对鹦鹉定位 */
+.home__hero-ip-wrap {
+  position: relative;
   z-index: 1;
+  flex: 0 0 auto;
+}
+
+.home__hero-ip {
+  position: relative;
+  z-index: 1;
+  display: block;
+  flex: 0 0 auto;
+  width: 12rem;
+  height: auto;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+/* 鹦鹉旁的对话气泡：靠近头部，带小尾巴指向鹦鹉 */
+.home__hero-bubble {
+  position: absolute;
+  top: -4%;
+  left: 14%;
+  z-index: 2;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 0.15rem;
-  pointer-events: none;
+  gap: 2px;
+  max-width: 9.5rem;
+  padding: 10px 14px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
 }
 
-.home__hero-slogan-line {
-  color: rgba(255, 255, 255, 0.95);
-  font-family: "STKaiti", "KaiTi", "楷体", "Noto Serif SC", serif;
-  font-size: 1.375rem;
-  font-weight: 300;
-  letter-spacing: 0.18em;
-  white-space: nowrap;
-  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.15);
-}
-
-/* 第二行向右偏移，上下错落 */
-.home__hero-slogan-line--offset {
-  margin-left: 2.2rem;
-  font-size: 1.0625rem;
-  letter-spacing: 0.12em;
-  opacity: 0.85;
-}
-
-/* 渐变白色横线 */
-.home__hero-slogan-rule {
-  display: block;
-  width: 7rem;
-  height: 2px;
-  margin-top: 0.5rem;
-  background: linear-gradient(
-    90deg,
-    rgba(255, 255, 255, 0) 0%,
-    rgba(255, 255, 255, 0.8) 50%,
-    rgba(255, 255, 255, 0) 100%
-  );
-  border-radius: 1px;
-}
-
-/* IP 形象：右侧浮在 Hero 上 */
-.home__hero-ip {
+.home__hero-bubble::after {
+  content: "";
   position: absolute;
-  right: 1.5rem;
-  bottom: -0.3rem;
-  z-index: 2;
-  width: 6.5rem;
-  height: auto;
-  filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.12));
-  pointer-events: none;
+  right: 30%;
+  bottom: -6px;
+  width: 12px;
+  height: 12px;
+  background: var(--color-surface);
+  border-right: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+  transform: rotate(45deg);
+}
+
+.home__hero-bubble-title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--color-primary-strong);
+  line-height: 1.3;
+}
+
+.home__hero-bubble-text {
+  font-size: 0.8rem;
+  color: var(--color-muted-foreground);
+  line-height: 1.4;
+}
+
+/* === 统计卡：数据概览 === */
+.home__stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.home__stat {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+  transition:
+    border-color var(--transition-fast),
+    background var(--transition-fast);
+}
+
+.home__stat-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.home__stat:hover {
+  border-color: var(--color-primary-border);
+  background: var(--color-surface-strong);
+}
+
+.home__stat:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.home__stat-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: var(--radius-md);
+}
+
+.home__stat-icon--primary {
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.home__stat-icon--accent {
+  color: var(--color-accent-strong);
+  background: var(--color-accent-soft);
+}
+
+.home__stat-icon--muted {
+  color: var(--color-muted-foreground);
+  background: var(--color-surface-muted);
+}
+
+.home__stat-icon--danger {
+  color: var(--color-down);
+  background: var(--color-down-soft);
+}
+
+.home__stat-value {
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--color-foreground);
+}
+
+.home__stat-value--danger {
+  color: var(--color-down);
+}
+
+.home__stat-label {
+  color: var(--color-muted-foreground);
+  font-size: var(--text-xs);
 }
 
 /* === 分隔线 === */
 .home__divider {
   height: 1px;
-  background: linear-gradient(90deg, transparent 5%, var(--color-border) 50%, transparent 95%);
+  background: var(--color-border);
 }
 
 /* === 区块通用 === */
@@ -486,7 +679,8 @@ watch(
 }
 
 .home__section-link:hover {
-  opacity: 0.8;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .home__state {
@@ -520,6 +714,17 @@ watch(
 
 .home__meeting:hover {
   background: var(--color-surface-muted);
+}
+
+.home__meeting:focus-visible {
+  outline: none;
+  background: var(--color-primary-soft);
+  box-shadow: var(--focus-ring);
+}
+
+.home__meeting:hover .home__meeting-title,
+.home__meeting:focus-visible .home__meeting-title {
+  color: var(--color-primary-strong);
 }
 
 .home__meeting-icon {
@@ -560,7 +765,8 @@ watch(
   flex-shrink: 0;
 }
 
-.home__meeting:hover .home__meeting-arrow {
+.home__meeting:hover .home__meeting-arrow,
+.home__meeting:focus-visible .home__meeting-arrow {
   opacity: 1;
 }
 
@@ -636,7 +842,7 @@ watch(
   left: 0.3rem;
   width: 0.28rem;
   height: 0.55rem;
-  border: solid #ffffff;
+  border: solid var(--color-primary-contrast);
   border-width: 0 2px 2px 0;
   transform: rotate(45deg) scale(0);
   pointer-events: none;
@@ -644,8 +850,8 @@ watch(
 }
 
 .home__task-check:checked {
-  background: #16a34a;
-  border-color: #16a34a;
+  background: var(--color-ok);
+  border-color: var(--color-ok);
 }
 
 .home__task-check:checked + .home__task-check-mark {
@@ -671,7 +877,7 @@ watch(
   gap: 3px;
   justify-content: center;
   color: var(--color-muted-foreground);
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   white-space: nowrap;
 }
 
@@ -680,33 +886,25 @@ watch(
   font-weight: 600;
 }
 
-@media (max-width: 640px) {
-  .home__hero-copy {
-    max-width: 100%;
-  }
-
+@media (max-width: 900px) {
   .home__hero-ip {
+    width: 10rem;
+  }
+
+  .home__stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .home__hero {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-3);
+  }
+
+  .home__hero-ip-wrap {
     display: none;
-  }
-
-  /* 小屏下标语缩小，避免与左侧文案重叠 */
-  .home__hero-slogan {
-    top: auto;
-    bottom: 0.5rem;
-    transform: translate(-50%, 0);
-  }
-
-  .home__hero-slogan-line {
-    font-size: 1rem;
-  }
-
-  .home__hero-slogan-line--offset {
-    font-size: 0.8125rem;
-    margin-left: 1.2rem;
-  }
-
-  .home__hero-slogan-rule {
-    width: 4rem;
   }
 
   .home__meeting {
