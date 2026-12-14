@@ -174,14 +174,14 @@
         </EmptyState>
 
         <div v-else class="home__task-list">
-          <label
+          <div
             v-for="task in tasks"
             :key="task.task_id"
             class="home__task"
             :class="{ 'home__task--leaving': leavingIds.has(task.task_id) }"
           >
             <span class="home__task-main">
-              <span class="home__task-check-wrap">
+              <label class="home__task-check-wrap" :title="`完成任务：${task.title}`">
                 <input
                   type="checkbox"
                   class="home__task-check"
@@ -191,7 +191,7 @@
                   @change="completeTask(task)"
                 />
                 <span class="home__task-check-mark" aria-hidden="true" />
-              </span>
+              </label>
               <span
                 class="home__task-title"
                 :class="{ 'home__task-title--done': checkedIds.has(task.task_id) }"
@@ -209,7 +209,7 @@
                   : '未设置'
               }}
             </span>
-          </label>
+          </div>
         </div>
         <span class="home__watermark home__watermark--slogan" aria-hidden="true">专注高效</span>
       </section>
@@ -360,19 +360,39 @@ async function completeTask(task: PersonalTask): Promise<void> {
   checkedIds.value.add(task.task_id)
   try {
     await updateTask(task.task_id, { status: 'completed' })
-    toast.success('任务已完成，已移入已归档任务')
     stats.value = { ...stats.value, todo: Math.max(stats.value.todo - 1, 0) }
     leavingIds.value.add(task.task_id)
-    window.setTimeout(() => {
+    const removal = window.setTimeout(() => {
       tasks.value = tasks.value.filter((item) => item.task_id !== task.task_id)
       checkedIds.value.delete(task.task_id)
       leavingIds.value.delete(task.task_id)
     }, 1200)
+    toast.success('任务已完成，已移入已归档任务', {
+      action: { label: '撤销', run: () => void undoCompleteTask(task, removal) },
+    })
   } catch (error) {
     checkedIds.value.delete(task.task_id)
     tasksError.value = error
   } finally {
     savingTaskId.value = null
+  }
+}
+
+/** 撤销「完成任务」：把状态改回待办，并让任务重新出现在列表里 */
+async function undoCompleteTask(task: PersonalTask, removal: number): Promise<void> {
+  window.clearTimeout(removal)
+  leavingIds.value.delete(task.task_id)
+  checkedIds.value.delete(task.task_id)
+  try {
+    await updateTask(task.task_id, { status: 'todo' })
+    stats.value = { ...stats.value, todo: stats.value.todo + 1 }
+    if (!tasks.value.some((item) => item.task_id === task.task_id)) {
+      tasks.value = [task, ...tasks.value].slice(0, TASK_LIMIT)
+    }
+    toast.success('已撤销，任务回到待办列表')
+  } catch (error) {
+    tasksError.value = error
+    void loadTasks()
   }
 }
 
@@ -969,7 +989,7 @@ watch(
   gap: 0.6rem;
   padding: 0.5rem 0.4rem;
   border-radius: var(--radius-sm);
-  cursor: pointer;
+  cursor: default;
   transition: background var(--transition-fast);
 }
 
@@ -1003,6 +1023,7 @@ watch(
   display: inline-flex;
   width: 1.1rem;
   height: 1.1rem;
+  cursor: pointer;
 }
 
 .home__task-check {

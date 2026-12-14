@@ -1,5 +1,25 @@
 <template>
   <section class="stage-shell">
+    <!-- 当前会议：始终显示在页面最上方，避免进入流程后不知道在操作哪场会议 -->
+    <div v-if="meeting" class="stage-shell__context">
+      <span class="stage-shell__context-label">当前会议</span>
+      <RouterLink
+        class="stage-shell__context-title"
+        :to="{ name: ROUTE_NAMES.meetings, query: { meeting: meeting.meeting_id } }"
+        :title="meeting.title"
+      >
+        {{ meeting.title }}
+      </RouterLink>
+      <StatusBadge
+        class="stage-shell__context-badge"
+        :label="meetingStatusMeta[meeting.status].label"
+        :tone="meetingStatusMeta[meeting.status].tone"
+      />
+      <span v-if="meeting.status === 'archived'" class="stage-shell__context-hint">
+        已归档会议为只读，不能导入资料或编辑
+      </span>
+    </div>
+
     <div v-if="$slots.actions" class="stage-shell__actions">
       <slot name="actions" />
     </div>
@@ -33,7 +53,10 @@ import CreateMeetingDialog from '@/components/CreateMeetingDialog.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import ErrorMessage from '@/components/ErrorMessage.vue'
 import LoadingSpinner from '@/components/LoadingSpinner.vue'
+import StatusBadge from '@/components/StatusBadge.vue'
+import { ROUTE_NAMES } from '@/constants/routeNames'
 import type { Meeting } from '@/types/meeting'
+import { meetingStatusMeta } from '@/utils/statusLabels'
 
 type StageKey = 'preprocess' | 'asr' | 'minutes'
 
@@ -137,6 +160,46 @@ onMounted(() => {
   flex-direction: column;
   gap: var(--space-4);
   height: 100%;
+}
+
+/* 当前会议行：一条轻描淡写的上下文字，不做卡片 */
+.stage-shell__context {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.stage-shell__context-label {
+  color: var(--color-subtle-foreground);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.stage-shell__context-title {
+  max-width: 32rem;
+  overflow: hidden;
+  color: var(--color-foreground);
+  font-size: var(--text-base);
+  font-weight: 620;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stage-shell__context-title:hover {
+  color: var(--color-primary-strong);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.stage-shell__context-hint {
+  color: var(--color-subtle-foreground);
+  font-size: var(--text-xs);
 }
 
 /* 页面级操作行：只在页面提供了 actions 时出现，无卡片、无边框 */

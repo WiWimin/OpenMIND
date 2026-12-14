@@ -1,3 +1,4 @@
+import { handleUnauthorized } from '@/api/unauthorized'
 import type { ApiError } from '@/types/api'
 
 /**
@@ -35,6 +36,9 @@ export function fallbackError(status: number): ApiError {
 }
 
 export function toApiError(body: unknown, status: number): ApiError {
+  if (status === 401) {
+    handleUnauthorized()
+  }
   if (body && typeof body === 'object' && 'error_code' in body) {
     const candidate = body as ApiError
     if (typeof candidate.error_code === 'string') {

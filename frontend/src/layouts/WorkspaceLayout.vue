@@ -235,7 +235,7 @@
               class="workspace__quick-link"
               :class="{ 'workspace__quick-link--active': isSideActive(link) }"
               :title="asideCollapsed ? link.label : undefined"
-              :to="{ name: link.routeName }"
+              :to="sideLinkTarget(link)"
             >
               <NavIcon class="workspace__quick-icon" :name="link.icon" :size="17" />
               <span class="workspace__quick-label">{{ link.label }}</span>
@@ -347,7 +347,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 
 import { version as appVersion } from '../../package.json'
 import { listMeetings } from '@/api/meetings'
@@ -460,6 +460,27 @@ function isSideActive(link: SideLink): boolean {
     return route.hash === `#${link.anchor}`
   }
   return true
+}
+
+// 新建会议流程的三个步骤：在步骤之间切换时必须带上当前会议，否则会被换成另一场会议
+const WORKFLOW_ROUTES: string[] = [
+  ROUTE_NAMES.preprocess,
+  ROUTE_NAMES.asr,
+  ROUTE_NAMES.minutesGenerate,
+]
+
+/** 侧边栏链接目标：流程内互跳时保留 ?meetingId=，其他入口保持原样 */
+function sideLinkTarget(link: SideLink): RouteLocationRaw {
+  const current = String(route.name ?? '')
+  const meetingId = String(route.query.meetingId ?? '')
+  if (
+    meetingId &&
+    WORKFLOW_ROUTES.includes(current) &&
+    WORKFLOW_ROUTES.includes(String(link.routeName))
+  ) {
+    return { name: link.routeName, query: { meetingId } }
+  }
+  return { name: link.routeName as string }
 }
 
 // 页内导航点击：锚点滚动 or 状态筛选（不跨路由）

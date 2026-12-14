@@ -9,7 +9,13 @@
         role="status"
       >
         <span class="toast__icon" aria-hidden="true">
-          <svg v-if="toast.tone === 'success'" viewBox="0 0 24 24" width="14" height="14" fill="none">
+          <svg
+            v-if="toast.tone === 'success'"
+            viewBox="0 0 24 24"
+            width="14"
+            height="14"
+            fill="none"
+          >
             <path
               d="m6.5 12.5 3.5 3.4 7-7.3"
               stroke="currentColor"
@@ -24,15 +30,24 @@
           </svg>
         </span>
         <span class="toast__text">{{ toast.message }}</span>
+        <button v-if="toast.action" type="button" class="toast__action" @click="runAction(toast)">
+          {{ toast.action.label }}
+        </button>
       </p>
     </TransitionGroup>
   </div>
 </template>
 
 <script setup lang="ts">
-import { useToast } from '@/composables/useToast'
+import { useToast, type Toast } from '@/composables/useToast'
 
-const { toasts } = useToast()
+const { toasts, dismiss } = useToast()
+
+function runAction(toast: Toast): void {
+  const action = toast.action
+  dismiss(toast.id)
+  action?.run()
+}
 </script>
 
 <style scoped>
@@ -64,6 +79,22 @@ const { toasts } = useToast()
   box-shadow: var(--shadow-sm);
   font-size: var(--text-base);
   font-weight: 500;
+  pointer-events: auto;
+}
+
+.toast__action {
+  flex: 0 0 auto;
+  margin-left: var(--space-1);
+  padding: 0.1rem 0.45rem;
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-sm);
+  color: var(--color-primary-strong);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 1.5;
+  cursor: pointer;
 }
 
 .toast__icon {

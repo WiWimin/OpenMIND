@@ -80,6 +80,40 @@ describe('StageShell', () => {
     expect(wrapper.find('select').exists()).toBe(false)
   })
 
+  it('shows the current meeting so the user knows which meeting they are working on', async () => {
+    vi.mocked(meetingsApi.listMeetings).mockResolvedValue({
+      items: [meeting],
+      pagination: { page: 1, page_size: 50, total: 1, total_pages: 1 },
+    })
+    vi.mocked(meetingsApi.getMeeting).mockResolvedValue(meeting)
+
+    const wrapper = mountShell()
+    await flushPromises()
+
+    const context = wrapper.get('.stage-shell__context')
+    expect(context.text()).toContain('当前会议')
+    expect(context.text()).toContain('项目启动会')
+    expect(wrapper.find('.stage-shell__context-title').exists()).toBe(true)
+  })
+
+  it('marks an archived meeting as read-only', async () => {
+    const archived: Meeting = {
+      ...meeting,
+      status: 'archived',
+      archived_at: '2026-10-20T10:00:00+08:00',
+    }
+    vi.mocked(meetingsApi.listMeetings).mockResolvedValue({
+      items: [archived],
+      pagination: { page: 1, page_size: 50, total: 1, total_pages: 1 },
+    })
+    vi.mocked(meetingsApi.getMeeting).mockResolvedValue(archived)
+
+    const wrapper = mountShell()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('只读')
+  })
+
   it('shows the empty state when the user has no meetings', async () => {
     vi.mocked(meetingsApi.listMeetings).mockResolvedValue({
       items: [],

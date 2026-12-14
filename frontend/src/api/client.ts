@@ -1,7 +1,8 @@
 import axios, { type AxiosError, type AxiosInstance } from 'axios'
 
+import { handleUnauthorized } from '@/api/unauthorized'
 import type { ApiError } from '@/types/api'
-import { getToken } from '@/utils/authToken'
+import { clearToken, getToken } from '@/utils/authToken'
 
 const baseURL = import.meta.env.VITE_API_BASE_URL ?? '/api/v1'
 
@@ -16,6 +17,13 @@ export const http: AxiosInstance = axios.create({
   },
 })
 
+/** 登录/注册本身返回 401 时只提示，不触发「登录失效」的全局跳转 */
+const AUTH_ENTRY_PATHS = ['/auth/login', '/auth/register']
+
+function isAuthEntry(url: string | undefined): boolean {
+  return Boolean(url) && AUTH_ENTRY_PATHS.some((path) => url!.includes(path))
+}
+
 http.interceptors.request.use((config) => {
   const token = getToken()
   if (token) {
@@ -27,7 +35,12 @@ http.interceptors.request.use((config) => {
 http.interceptors.response.use(
   (response) => response,
   (error: AxiosError<ApiError>) => {
+    const status = error.response?.status
     const payload = error.response?.data
+    if (status === 401 && !isAuthEntry(error.config?.url)) {
+      clearToken()
+      handleUnauthorized()
+    }
     if (payload && typeof payload === 'object' && 'error_code' in payload) {
       return Promise.reject(payload)
     }
