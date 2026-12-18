@@ -231,7 +231,7 @@ function submit(): void {
   box-shadow: var(--focus-ring);
 }
 
-@media (max-width: 480px) {
+@media (max-width: 600px) {
   .meeting-form {
     padding: 1.5rem var(--space-4) var(--space-4);
   }

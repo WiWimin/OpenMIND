@@ -611,7 +611,7 @@ onBeforeUnmount(() => {
 }
 
 /* 窄屏：搜索与创建入口整体换到第二行，避免挤成两行按钮 */
-@media (max-width: 1180px) {
+@media (max-width: 1200px) {
   .template-manage__actions {
     flex: 1 1 100%;
     margin-left: 0;
@@ -622,7 +622,7 @@ onBeforeUnmount(() => {
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 900px) {
   .template-manage__actions,
   .template-manage__create-actions {
     flex-wrap: wrap;

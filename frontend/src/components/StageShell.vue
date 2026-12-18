@@ -2,6 +2,26 @@
   <section class="stage-shell">
     <!-- 当前会议：始终显示在页面最上方，避免进入流程后不知道在操作哪场会议 -->
     <div v-if="meeting" class="stage-shell__context">
+      <!-- 返回：左侧一枚箭头 + 「返回」，随当前步自动指向上一环节 -->
+      <button
+        v-if="prevTarget"
+        type="button"
+        class="stage-shell__back"
+        :aria-label="`返回：${prevLabel}`"
+        @click="goPrev"
+      >
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" aria-hidden="true">
+          <path
+            d="M20 12H5m0 0 5.5-5.5M5 12l5.5 5.5"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+        <span>返回</span>
+      </button>
+      <span v-if="prevTarget" class="stage-shell__context-divider" aria-hidden="true" />
       <div class="stage-shell__context-main">
         <span class="stage-shell__context-label">当前会议</span>
         <select
@@ -44,6 +64,7 @@
       </nav>
     </div>
 
+    <!-- 流程返回 + 页面级操作：左侧一枚「返回」，右侧留给页面自己的动作 -->
     <div v-if="$slots.actions" class="stage-shell__actions">
       <slot name="actions" />
     </div>
@@ -174,6 +195,35 @@ function onPickMeeting(event: Event): void {
 /** 步骤跳转：始终带上当前会议，避免换步骤时被换成另一场会议 */
 function stepTarget(step: { route: string }): RouteLocationRaw {
   return { name: step.route, query: meetingId.value ? { meetingId: meetingId.value } : {} }
+}
+
+/**
+ * 返回的目标：第一步之前是「会议管理」，之后各步回退到上一环节。
+ * 会议管理不隐藏侧栏之外的上下文，直接带列表页，不带 meetingId。
+ */
+const prevTarget = computed<{ name: string; label: string; query?: Record<string, string> } | null>(() => {
+  if (currentIndex.value < 0) {
+    return null
+  }
+  if (currentIndex.value === 0) {
+    return { name: ROUTE_NAMES.meetings, label: '会议管理' }
+  }
+  const step = STEPS[currentIndex.value - 1]
+  return {
+    name: step.route,
+    label: step.label,
+    ...(meetingId.value ? { query: { meetingId: meetingId.value } } : {}),
+  }
+})
+
+const prevLabel = computed(() => prevTarget.value?.label ?? '')
+
+function goPrev(): void {
+  const target = prevTarget.value
+  if (!target) {
+    return
+  }
+  void router.push({ name: target.name, ...(target.query ? { query: target.query } : {}) })
 }
 
 function openCreate(): void {
@@ -325,15 +375,71 @@ onMounted(() => {
   background: var(--color-border-strong);
 }
 
-/* 页面级操作行：只在页面提供了 actions 时出现，无卡片、无边框 */
+/* 页面级操作行：左侧「返回」，右侧页面动作，无卡片、无边框 */
 .stage-shell__actions {
   flex: 0 0 auto;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
   gap: var(--space-2);
 }
+
+.stage-shell__actions-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+/* 返回与「当前会议」之间的发丝分隔：只到文字高度，不画满整行 */
+.stage-shell__context-divider {
+  width: 1px;
+  height: 1rem;
+  margin: 0 0.15rem 0 0.35rem;
+  background: var(--color-border);
+}
+
+/* 返回：只有一根箭头和两个字，不做按钮底色 */
+.stage-shell__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  height: 1.9rem;
+  padding: 0 0.5rem 0 0.35rem;
+  color: var(--color-muted-foreground);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition:
+    color var(--transition-fast),
+    border-color var(--transition-fast),
+    background var(--transition-fast);
+}
+
+.stage-shell__back svg {
+  transition: transform var(--transition-fast);
+}
+
+.stage-shell__back:hover {
+  color: var(--color-primary-strong);
+  background: var(--color-surface);
+  border-color: var(--color-border);
+}
+
+.stage-shell__back:hover svg {
+  transform: translateX(-2px);
+}
+
+.stage-shell__back:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
 /* 内容区：撑满剩余高度，内部滚动交给各页面 */
 .stage-shell__body {
   display: flex;

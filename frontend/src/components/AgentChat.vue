@@ -1931,7 +1931,7 @@ defineExpose({ sendPrompt, sendTask, setPendingQuickAction, setDraft, focusInput
 
 .agent-welcome__starters {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
   gap: var(--space-2);
   max-width: 42rem;
 }
@@ -2648,7 +2648,7 @@ defineExpose({ sendPrompt, sendTask, setPendingQuickAction, setDraft, focusInput
   border: 0;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 900px) {
   .agent-chat__header {
     padding: var(--space-3);
   }
@@ -2660,10 +2660,6 @@ defineExpose({ sendPrompt, sendTask, setPendingQuickAction, setDraft, focusInput
 
   .agent-welcome__title {
     font-size: 1.25rem;
-  }
-
-  .agent-welcome__starters {
-    grid-template-columns: minmax(0, 1fr);
   }
 
   .agent-chat__messages {

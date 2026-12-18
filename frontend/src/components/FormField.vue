@@ -165,7 +165,7 @@ const inputType = computed(() =>
   color: var(--color-down);
 }
 
-@media (max-width: 640px) {
+@media (max-width: 600px) {
   .form-field__input {
     min-height: 2.75rem;
   }

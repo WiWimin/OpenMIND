@@ -29,6 +29,11 @@
           已安排 <strong>{{ stats.scheduled }}</strong> 场会议 ·
           <strong>{{ stats.todo }}</strong> 项待办任务
         </p>
+        <!-- Agent 口吻的状态行：让首屏有"有人在替你工作"的存在感 -->
+        <p class="home__agent-line">
+          <span class="home__agent-dot" aria-hidden="true" />
+          {{ agentLine }}
+        </p>
       </div>
       <!-- 主张：细瘦字体两行错落 -->
       <p class="home__slogan">
@@ -59,7 +64,10 @@
       <!-- 下一场会议：只提醒最近的一场，避免与下方「我的会议」重复 -->
       <section v-if="upcomingMeetings.length > 0" class="home__section" aria-label="下一场会议">
         <header class="home__section-head">
-          <h2 class="home__section-title">下一场会议</h2>
+          <h2 class="home__section-title">
+            <span class="app-icon-chip"><NavIcon name="clock" :size="14" /></span>
+            下一场会议
+          </h2>
           <RouterLink class="home__section-link" :to="{ name: ROUTE_NAMES.meetings }">
             全部会议
             <NavIcon name="chevron" :size="14" />
@@ -77,25 +85,30 @@
               <span class="home__resume-dot" aria-hidden="true" />
               <span class="home__resume-name">{{ meeting.title }}</span>
             </span>
-            <span class="home__resume-meta">{{ formatMeetingTime(meeting.meeting_time) }}</span>
+            <span class="home__resume-when">
+              <span class="home__resume-clock">{{ formatTime(meeting.meeting_time) }}</span>
+              <span
+                class="home__resume-until"
+                :class="{ 'home__resume-until--soon': startsSoon(meeting.meeting_time) }"
+              >
+                {{ countdownLabel(meeting.meeting_time) }}
+              </span>
+            </span>
             <span class="home__resume-go">
               继续
               <NavIcon name="chevron" :size="13" />
             </span>
           </button>
         </div>
-        <img
-          class="home__watermark home__watermark--ip"
-          :src="resumeParrotUrl"
-          alt=""
-          aria-hidden="true"
-        />
       </section>
 
       <!-- 我的会议：全部会议（含已归档）按最近更新排序 -->
       <section id="my-meetings" class="home__section">
         <header class="home__section-head">
-          <h2 class="home__section-title">我的会议</h2>
+          <h2 class="home__section-title">
+            <span class="app-icon-chip"><NavIcon name="video" :size="14" /></span>
+            我的会议
+          </h2>
           <RouterLink class="home__section-link" :to="{ name: ROUTE_NAMES.meetings }">
             查看全部
             <NavIcon name="chevron" :size="14" />
@@ -125,6 +138,7 @@
             :key="meeting.meeting_id"
             type="button"
             class="home__meeting"
+            :class="{ 'home__meeting--focus': meeting.meeting_id === focusMeetingId }"
             @click="openDetail(meeting.meeting_id)"
           >
             <span class="home__meeting-main">
@@ -133,7 +147,11 @@
               </span>
               <span class="home__meeting-title">{{ meeting.title }}</span>
             </span>
-            <span class="home__meeting-time">{{ formatMeetingTime(meeting.meeting_time) }}</span>
+            <!-- 首场会议已在上面放大过一次，这里不再重复时间，只留一句指路 -->
+            <span v-if="meeting.meeting_id === focusMeetingId" class="home__meeting-echo">
+              已在上方聚焦
+            </span>
+            <span v-else class="home__meeting-time">{{ formatMeetingTime(meeting.meeting_time) }}</span>
             <span class="home__meeting-tail">
               <StatusBadge
                 class="home__meeting-badge"
@@ -146,13 +164,15 @@
             </span>
           </button>
         </div>
-        <span class="home__watermark home__watermark--brand" aria-hidden="true">OpenMIND</span>
       </section>
 
       <!-- 待办任务（上下堆叠） -->
       <section id="todo-tasks" class="home__section">
         <header class="home__section-head">
-          <h2 class="home__section-title">待办任务</h2>
+          <h2 class="home__section-title">
+            <span class="app-icon-chip"><NavIcon name="tasks" :size="14" /></span>
+            待办任务
+          </h2>
           <RouterLink class="home__section-link" :to="{ name: ROUTE_NAMES.tasks }">
             查看全部
             <NavIcon name="chevron" :size="14" />
@@ -212,8 +232,15 @@
             </span>
           </div>
         </div>
-        <span class="home__watermark home__watermark--slogan" aria-hidden="true">专注高效</span>
       </section>
+
+      <!-- 面板角标：本站的「信笺落款」，全站唯一的品牌落款位 -->
+      <div class="home__letterhead" aria-hidden="true">
+        <span class="home__letterhead-rule" />
+        <span class="home__letterhead-brand">OpenMIND</span>
+        <span class="home__letterhead-dot" />
+        <span class="home__letterhead-slogan">专注高效</span>
+      </div>
     </div>
 
     <CreateMeetingDialog ref="createDialog" />
@@ -221,13 +248,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { listMeetings } from '@/api/meetings'
 import { listTasks, updateTask } from '@/api/tasks'
 import parrotUrl from '@/assets/ip/parrot-welcome.png'
-import resumeParrotUrl from '@/assets/ip/memory-parrot.png'
 import AppButton from '@/components/AppButton.vue'
 import CreateMeetingDialog from '@/components/CreateMeetingDialog.vue'
 import EmptyState from '@/components/EmptyState.vue'
@@ -240,7 +266,12 @@ import { ROUTE_NAMES } from '@/constants/routeNames'
 import { useAuthStore } from '@/stores/auth'
 import { useMeetingsStore } from '@/stores/meetings'
 import type { PersonalTask } from '@/types/task'
-import { formatRelativeDate, formatRelativeDateTime, isOverdueByDueDate } from '@/utils/datetime'
+import {
+  formatRelativeDate,
+  formatRelativeDateTime,
+  formatTime,
+  isOverdueByDueDate,
+} from '@/utils/datetime'
 import { meetingStatusMeta } from '@/utils/statusLabels'
 
 const MEETING_LIMIT = 5
@@ -301,6 +332,22 @@ const recentMeetings = computed(() =>
     .slice(0, MEETING_LIMIT),
 )
 
+/**
+ * Agent 状态行：只陈述"我已经替你做完的事"和"还等你拍板的事"，
+ * 用可控的真实数字，不写寒暄、不加感叹号。
+ */
+const agentLine = computed(() => {
+  const withMinutes = store.items.filter((meeting) => meeting.has_minutes).length
+  const pending = tasks.value.length
+  if (withMinutes === 0 && pending === 0) {
+    return 'Agent 待命：新建一场会议，我从记录开始接手'
+  }
+  const parts: string[] = []
+  if (withMinutes > 0) parts.push(`已整理 ${withMinutes} 份纪要`)
+  if (pending > 0) parts.push(`${pending} 项待办待你确认`)
+  return `Agent ${parts.join(' · ')}`
+})
+
 /** 会议时间与截止日期统一用 utils/datetime 的人话格式，避免各页面写法不一致 */
 function formatMeetingTime(value: string | null): string {
   return value ? formatRelativeDateTime(value, { placeholder: '未安排时间' }) : '未安排时间'
@@ -308,6 +355,32 @@ function formatMeetingTime(value: string | null): string {
 
 function formatDueDate(value: string): string {
   return formatRelativeDate(value, { placeholder: value })
+}
+
+/* 首场会议是首屏焦点：显示具体时刻 +「还有多久」，每分钟自己走一格 */
+const focusMeetingId = computed(() => upcomingMeetings.value[0]?.meeting_id ?? '')
+
+const nowTick = ref(Date.now())
+let tickTimer: number | undefined
+
+function minutesUntil(value: string | null): number {
+  if (!value) return Number.NaN
+  return Math.round((new Date(value).getTime() - nowTick.value) / 60000)
+}
+
+function startsSoon(value: string | null): boolean {
+  const minutes = minutesUntil(value)
+  return minutes > 0 && minutes <= 60
+}
+
+function countdownLabel(value: string | null): string {
+  const minutes = minutesUntil(value)
+  if (Number.isNaN(minutes)) return ''
+  if (minutes <= 0) return '即将开始'
+  if (minutes < 60) return `${minutes} 分钟后`
+  const hours = Math.floor(minutes / 60)
+  const rest = minutes % 60
+  return rest === 0 ? `${hours} 小时后` : `${hours} 小时 ${rest} 分后`
 }
 
 async function loadStats(): Promise<void> {
@@ -417,6 +490,7 @@ function openCreate(): void {
   createDialog.value?.open()
 }
 
+/** 首屏主动作：有下一场会就进工作台，没有才新建——避免和顶栏的「新建会议」重复 */
 function openDetail(meetingId: string): void {
   // 点击会议直达工作台（资料预处理），不再经过文件列表页
   void router.push({ name: ROUTE_NAMES.preprocess, query: { meetingId } })
@@ -427,6 +501,16 @@ onMounted(() => {
   void loadTasks()
   void store.fetchList()
   scrollToHashSection()
+  tickTimer = window.setInterval(() => {
+    nowTick.value = Date.now()
+  }, 30000)
+})
+
+onBeforeUnmount(() => {
+  if (tickTimer !== undefined) {
+    window.clearInterval(tickTimer)
+    tickTimer = undefined
+  }
 })
 
 function scrollToHashSection(): void {
@@ -459,22 +543,73 @@ watch(
   overflow: hidden;
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   min-height: 13.5rem;
-  padding: 1.5rem 1.75rem 1.75rem;
-  background: linear-gradient(102deg, #2f6bf2 0%, #4a83f7 56%, #74a4fb 100%);
+  /* 左侧留出问候栏的独立轨道，主张不再被长用户名 / 长句压到 */
+  padding: 1.5rem 1.75rem 1.75rem 23rem;
+  background:
+    /* 一条贯穿全幅的桌沿细线：问候、主张、IP 都站在同一条面上 */
+    linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0) calc(100% - 0.62rem),
+        rgba(255, 255, 255, 0.22) calc(100% - 0.62rem),
+        rgba(255, 255, 255, 0.22) calc(100% - 0.62rem + 1px),
+        rgba(255, 255, 255, 0) calc(100% - 0.62rem + 1px)
+      )
+      no-repeat,
+    linear-gradient(
+        102deg,
+        #12348f 0%,
+        #1f56cf 30%,
+        #3f7cf3 64%,
+        #7aa8fc 100%
+      );
   border-radius: var(--radius-xl);
+  box-shadow:
+    0 26px 58px -34px rgba(21, 94, 239, 0.55),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.16);
 }
 
-/* 右侧光晕 + 圆桌环形：向外淡出，和鹦鹉蓝自然衔接 */
+/* Hero 的质感交给横幅图本身，这里不再叠纹理层 */
+
+/* 一条横向的柔光带：从左端问候一直铺到右端 IP，把三处串在同一层空气里 */
+.home__hero::before {
+  content: '';
+  position: absolute;
+  inset: 16% 0 20% 0;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.14) 0%,
+    rgba(255, 255, 255, 0.07) 34%,
+    rgba(255, 255, 255, 0.1) 60%,
+    rgba(255, 255, 255, 0.18) 84%,
+    rgba(255, 255, 255, 0.24) 100%
+  );
+  filter: blur(24px);
+}
+
+/* 整块横幅：一条底托 + 一层斜光，让左右中三处落在同一张“会议桌”上 */
+.home__hero::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 46%;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(9, 38, 102, 0) 0%, rgba(9, 38, 102, 0.12) 100%);
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.12);
+}
+
+/* 圆桌环形：圆心压住 IP，一圈圈向左淡出，弧线正好穿过中段留白 */
 .home__hero-art {
   position: absolute;
-  right: -7rem;
-  bottom: -10rem;
-  width: 32rem;
-  height: 32rem;
+  top: 50%;
+  right: -17.75rem;
+  width: 52rem;
+  height: 52rem;
+  transform: translateY(-50%);
   pointer-events: none;
-  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0) 68%);
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0) 72%);
 }
 
 .home__hero-art svg {
@@ -483,7 +618,7 @@ watch(
   height: 100%;
 }
 
-/* 顶部信息：时间问候 + 今日压力 */
+/* 顶部信息：直接压在渐变上，用一条竖线起头，不再做成独立卡片 */
 .home__hero-head {
   position: absolute;
   top: 50%;
@@ -491,50 +626,34 @@ watch(
   z-index: 1;
   display: flex;
   flex-direction: column;
-  gap: 0.3rem;
-  padding: 0.95rem 1.5rem 0.95rem 1.05rem;
+  gap: 0.35rem;
+  /* 固定在左侧轨道内，超长用户名 / 长句只在自身内部收束，不侵占主张 */
+  max-width: 20rem;
+  padding: 0.35rem 0 0.35rem 1rem;
+  border-left: 1px solid rgba(255, 255, 255, 0.42);
   transform: translateY(-50%);
-  isolation: isolate;
 }
 
-/* 文字底：一层柔光 + 半透明渐变的磨砂底，像一张浮在主色上的会议面板 */
-.home__hero-head::before {
-  content: '';
-  position: absolute;
-  z-index: -2;
-  inset: -1.4rem -2.6rem -1.4rem -1.9rem;
-  background: radial-gradient(
-    60% 100% at 22% 50%,
-    rgba(255, 255, 255, 0.22) 0%,
-    rgba(255, 255, 255, 0.06) 48%,
-    rgba(255, 255, 255, 0) 76%
-  );
-  filter: blur(22px);
-  pointer-events: none;
-}
-
+/* 竖线向下淡出，牵着问候落到桌沿线 */
 .home__hero-head::after {
   content: '';
   position: absolute;
-  z-index: -1;
-  inset: 0;
-  background: linear-gradient(
-    148deg,
-    rgba(255, 255, 255, 0.2) 0%,
-    rgba(255, 255, 255, 0.07) 46%,
-    rgba(255, 255, 255, 0.02) 100%
-  );
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: var(--radius-lg);
-  -webkit-mask-image: linear-gradient(90deg, #000 58%, rgba(0, 0, 0, 0) 100%);
-  mask-image: linear-gradient(90deg, #000 58%, rgba(0, 0, 0, 0) 100%);
+  left: -1px;
+  top: calc(100% + 0.2rem);
+  width: 1px;
+  height: 2.4rem;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0));
   pointer-events: none;
 }
 .home__greeting {
   margin: 0;
+  max-width: 100%;
+  overflow: hidden;
   font-size: 1.5rem;
   font-weight: 700;
   letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: #fff;
 }
 
@@ -552,6 +671,39 @@ watch(
   font-variant-numeric: tabular-nums;
 }
 
+/* Agent 状态行：一点呼吸光 + 一句陈述句，不额外加底色 */
+.home__agent-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.15rem 0 0;
+  color: rgba(255, 255, 255, 0.74);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+}
+
+.home__agent-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #b9f2d8;
+  box-shadow: 0 0 0 3px rgba(185, 242, 216, 0.18);
+  animation: home-agent-pulse 2.8s ease-in-out infinite;
+}
+
+@keyframes home-agent-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 /* 主张：两行细瘦字，上一行靠左、下一行右移，形成错落 */
 .home__slogan {
   position: relative;
@@ -560,8 +712,18 @@ watch(
   flex-direction: column;
   align-items: flex-start;
   gap: 0.15rem;
-  margin: 0 auto;
-  padding-left: 1.5rem;
+  margin: 0;
+}
+
+/* 主张背后一层内光，接住左右两处，避免中段空掉 */
+.home__slogan::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -2.2rem -3rem -2rem -2.4rem;
+  background: radial-gradient(58% 66% at 42% 50%, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0) 72%);
+  filter: blur(16px);
+  pointer-events: none;
 }
 
 .home__slogan-main {
@@ -575,22 +737,22 @@ watch(
 }
 
 .home__slogan-sub {
-  margin-left: 6.25rem;
+  margin-left: 0.15rem;
   font-family: var(--font-slogan);
-  font-size: 1.125rem;
+  font-size: 1.0625rem;
   line-height: 1.4;
-  letter-spacing: 0.44em;
-  text-indent: 0.44em;
-  color: rgba(255, 255, 255, 0.95);
+  letter-spacing: 0.4em;
+  text-indent: 0.4em;
+  color: rgba(255, 255, 255, 0.9);
 }
 
 /* IP 形象：贴住横幅底边，头顶为对话气泡 */
 .home__hero-ip-wrap {
   position: absolute;
-  right: 1.75rem;
+  right: 2.75rem;
   bottom: 0;
   z-index: 1;
-  width: 10.5rem;
+  width: 11rem;
 }
 
 .home__hero-ip {
@@ -645,6 +807,30 @@ watch(
   white-space: nowrap;
 }
 
+@media (max-width: 1180px) {
+  .home__hero {
+    padding-left: 18rem;
+  }
+
+  .home__hero-head {
+    max-width: 15.5rem;
+  }
+
+  .home__slogan-main {
+    font-size: 2.5rem;
+  }
+
+  .home__hero-art {
+    right: -11.75rem;
+    width: 40rem;
+    height: 40rem;
+  }
+
+  .home__hero-ip-wrap {
+    width: 9.5rem;
+  }
+}
+
 @media (max-width: 900px) {
   .home__hero-ip-wrap {
     width: 9.5rem;
@@ -661,19 +847,14 @@ watch(
 
   .home__hero-head {
     position: static;
+    max-width: none;
     margin-bottom: 1.75rem;
-    padding: 0.85rem 1.25rem 0.85rem 0.9rem;
+    padding: 0.2rem 0 0.2rem 0.9rem;
     transform: none;
   }
 
-  .home__hero-head::before {
-    opacity: 0.85;
-    inset: -1rem -1.6rem -1rem -1.4rem;
-  }
-
   .home__hero-head::after {
-    -webkit-mask-image: linear-gradient(90deg, #000 62%, rgba(0, 0, 0, 0) 100%);
-    mask-image: linear-gradient(90deg, #000 62%, rgba(0, 0, 0, 0) 100%);
+    display: none;
   }
 
   .home__greeting {
@@ -682,7 +863,6 @@ watch(
 
   .home__slogan {
     margin: 0;
-    padding-left: 0;
   }
 
   .home__slogan-main {
@@ -690,7 +870,7 @@ watch(
   }
 
   .home__slogan-sub {
-    margin-left: 3rem;
+    margin-left: 0;
     font-size: 1rem;
   }
 
@@ -710,8 +890,10 @@ watch(
 }
 
 .home__resume-item {
+  position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 6.5rem minmax(0, 1.35fr);
+  /* 宽屏下时间/状态贴右列，标题独享剩余宽度，避免中间出现大段空档 */
+  grid-template-columns: minmax(0, 1fr) 12rem auto;
   align-items: center;
   gap: 0.6rem;
   width: 100%;
@@ -730,6 +912,30 @@ watch(
   background: var(--color-surface-muted);
 }
 
+/* 可点击的行：悬停时左缘亮起一道 2px 竖条，提示"这里是入口" */
+.home__resume-item::before,
+.home__meeting::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0.05rem;
+  width: 2px;
+  height: 0.95rem;
+  border-radius: 2px;
+  background: var(--color-primary);
+  opacity: 0;
+  transform: translateY(-50%);
+  transition: opacity var(--transition-fast);
+  pointer-events: none;
+}
+
+.home__resume-item:hover::before,
+.home__resume-item:focus-visible::before,
+.home__meeting:hover::before,
+.home__meeting:focus-visible::before {
+  opacity: 0.85;
+}
+
 .home__resume-item:hover .home__resume-name {
   color: var(--color-primary-strong);
 }
@@ -742,10 +948,11 @@ watch(
 
 .home__resume-dot {
   flex: 0 0 auto;
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  background: var(--color-primary);
+  background: radial-gradient(circle at 34% 30%, #7aa8fc, #155eef 78%);
+  box-shadow: 0 0 0 3px rgba(21, 94, 239, 0.1);
 }
 
 .home__resume-main {
@@ -772,6 +979,36 @@ watch(
   font-variant-numeric: tabular-nums;
 }
 
+/* 首场会议的时刻做首屏焦点：大字时刻 + 小字「还有多久」 */
+.home__resume-when {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  line-height: 1.15;
+}
+
+.home__resume-clock {
+  font-family: var(--font-display);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+  color: var(--color-foreground);
+}
+
+.home__resume-until {
+  font-size: 0.6875rem;
+  letter-spacing: 0.02em;
+  color: var(--color-subtle-foreground);
+  white-space: nowrap;
+}
+
+.home__resume-until--soon {
+  color: var(--color-primary-strong);
+  font-weight: 600;
+}
+
 .home__resume-go {
   display: inline-flex;
   align-items: center;
@@ -787,14 +1024,18 @@ watch(
 
 /* === 列表背景：三块列表共用一张卡片面，弱化单卡感 === */
 .home__panels {
+  position: relative;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
-  padding: 0.75rem 1.15rem 1.15rem;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  padding: 0.85rem 1.25rem 1.25rem;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(213, 220, 232, 0.85);
   border-radius: var(--radius-xl);
-  box-shadow: 0 1px 2px rgba(15, 35, 70, 0.03);
+  box-shadow:
+    0 1px 2px rgba(15, 35, 70, 0.03),
+    0 24px 48px -42px rgba(18, 42, 88, 0.38);
 }
 
 /* === 区块通用 === */
@@ -804,79 +1045,119 @@ watch(
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
-  padding-bottom: 3.85rem;
+  padding-bottom: 1.35rem;
   scroll-margin-top: 5rem;
 }
 
-/* 列表右下角的水印：与会议办公相关的淡灰装饰，不参与交互 */
-.home__watermark {
+/* 面板右下角的信笺落款：细线 + 品牌 + 主张，全站唯一 */
+.home__letterhead {
   position: absolute;
-  right: 0.4rem;
-  bottom: 0.35rem;
-  z-index: 0;
+  right: 1.35rem;
+  bottom: 0.95rem;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
   pointer-events: none;
   user-select: none;
 }
 
-.home__watermark--ip {
-  right: 0.5rem;
-  bottom: -1px;
-  width: 8.75rem;
-  filter: grayscale(1);
-  opacity: 0.36;
+.home__letterhead-rule {
+  width: 2.1rem;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(20, 32, 47, 0), rgba(20, 32, 47, 0.24));
 }
 
-.home__watermark--brand {
-  bottom: 1.15rem;
+.home__letterhead-brand {
   font-family: var(--font-display);
-  font-size: 1.5rem;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  color: var(--color-muted-foreground);
-  opacity: 0.45;
+  font-size: 0.625rem;
+  font-weight: 500;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  color: rgba(20, 32, 47, 0.28);
 }
 
-.home__watermark--slogan {
-  right: 0.5rem;
-  bottom: 1.1rem;
+.home__letterhead-dot {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: rgba(21, 94, 239, 0.4);
+}
+
+.home__letterhead-slogan {
   font-family: var(--font-slogan);
-  font-size: 1.375rem;
+  font-size: 0.75rem;
   letter-spacing: 0.18em;
-  color: var(--color-muted-foreground);
-  opacity: 0.4;
+  color: rgba(20, 32, 47, 0.2);
+}
+
+/* 右下角的同心弧：以纸角为圆心，被纸边裁掉，像信笺的角标 */
+.home__panels::after {
+  content: '';
+  position: absolute;
+  right: -1.2rem;
+  bottom: -1.2rem;
+  z-index: 0;
+  width: 15rem;
+  height: 15rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' fill='none'%3E%3Cg stroke='%232f6bf2' stroke-width='1'%3E%3Ccircle cx='240' cy='240' r='58' stroke-opacity='0.13'/%3E%3Ccircle cx='240' cy='240' r='104' stroke-opacity='0.08'/%3E%3C/g%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  pointer-events: none;
 }
 
 .home__section-head {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding-bottom: 0.4rem;
-  margin-bottom: 0.25rem;
-  border-bottom: 1px solid var(--color-border);
+  padding-bottom: 0.55rem;
+  margin-bottom: 0.35rem;
+}
+
+/* 一条从左实到右虚的细线，比整条实线更轻 */
+.home__section-head::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 1px;
+  background: linear-gradient(90deg, var(--color-border) 0%, var(--color-border) 52%, rgba(231, 235, 241, 0) 100%);
 }
 
 .home__section-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
   margin: 0;
-  font-size: 0.9375rem;
-  font-weight: 620;
-  letter-spacing: -0.01em;
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
   color: var(--color-foreground);
+}
+
+.home__section-title :deep(svg) {
+  flex: 0 0 auto;
 }
 
 .home__section-link {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  color: var(--color-primary-strong);
-  font-size: 0.75rem;
-  font-weight: 600;
+  color: var(--color-subtle-foreground);
+  font-family: var(--font-display);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
   text-decoration: none;
+  transition: color var(--transition-fast);
 }
 
 .home__section-link:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  color: var(--color-primary-strong);
+  text-decoration: none;
 }
 
 .home__state {
@@ -892,8 +1173,10 @@ watch(
 }
 
 .home__meeting {
+  position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 6.5rem minmax(0, 1.35fr);
+  /* 宽屏下时间/状态贴右列，标题独享剩余宽度，避免中间出现大段空档 */
+  grid-template-columns: minmax(0, 1fr) 12rem auto;
   align-items: center;
   gap: 0.6rem;
   width: 100%;
@@ -934,11 +1217,11 @@ watch(
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 1.75rem;
-  height: 1.75rem;
+  width: 1.5rem;
+  height: 1.5rem;
   color: var(--color-subtle-foreground);
-  background: var(--color-surface-muted);
-  border-radius: var(--radius-sm);
+  border-radius: 0.45rem;
+  box-shadow: inset 0 0 0 1px rgba(20, 32, 47, 0.09);
   flex-shrink: 0;
 }
 
@@ -954,7 +1237,7 @@ watch(
   font-size: var(--text-xs);
   color: var(--color-subtle-foreground);
   font-variant-numeric: tabular-nums;
-  text-align: center;
+  text-align: right;
   white-space: nowrap;
 }
 
@@ -968,6 +1251,36 @@ watch(
 
 .home__meeting-badge {
   flex-shrink: 0;
+}
+
+/* 首场会议在列表里不再复述一遍自己：让位、变淡，只留一句指路 */
+.home__meeting--focus .home__meeting-title {
+  font-weight: 500;
+  color: var(--color-subtle-foreground);
+}
+
+.home__meeting--focus .home__meeting-icon {
+  opacity: 0.6;
+}
+
+.home__meeting-echo {
+  font-size: 0.6875rem;
+  letter-spacing: 0.02em;
+  color: var(--color-subtle-foreground);
+  opacity: 0.72;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.home__meeting--focus:hover .home__meeting-title,
+.home__meeting--focus:focus-visible .home__meeting-title {
+  color: var(--color-primary-strong);
+}
+
+/* 行与行之间只留一根发丝线，靠留白分组而不是靠盒子 */
+.home__meeting + .home__meeting,
+.home__task + .home__task {
+  box-shadow: 0 -1px 0 rgba(20, 32, 47, 0.08);
 }
 
 .home__meeting-arrow {
@@ -990,7 +1303,8 @@ watch(
 
 .home__task {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 6.5rem minmax(0, 1.35fr);
+  /* 宽屏下时间/状态贴右列，标题独享剩余宽度，避免中间出现大段空档 */
+  grid-template-columns: minmax(0, 1fr) 12rem auto;
   align-items: center;
   gap: 0.6rem;
   padding: 0.5rem 0.4rem;
@@ -1112,7 +1426,7 @@ watch(
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  justify-content: center;
+  justify-content: flex-end;
   color: var(--color-muted-foreground);
   font-size: var(--text-xs);
   white-space: nowrap;
@@ -1149,8 +1463,13 @@ watch(
     display: none;
   }
 
-  .home__watermark--ip {
-    width: 5.5rem;
+  .home__section-orn {
+    width: 4.5rem;
+    height: 4.5rem;
+  }
+
+  .home__letterhead-slogan {
+    display: none;
   }
 
   .home__panels {

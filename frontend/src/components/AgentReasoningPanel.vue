@@ -359,7 +359,7 @@ function statusText(status: ChatTraceStage['status']): string {
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 900px) {
   .agent-reasoning__text {
     max-height: 10rem;
   }

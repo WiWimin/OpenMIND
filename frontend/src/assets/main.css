@@ -322,6 +322,35 @@ a {
   background: var(--color-border);
 }
 
+/* 区段/页面标题前的小图标托：只描一道极细的线，靠留白而不是填充来"托住"图标 */
+.app-icon-chip {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  color: var(--color-primary-strong);
+  background: rgba(21, 94, 239, 0.035);
+  border-radius: 0.45rem;
+  box-shadow: inset 0 0 0 1px rgba(21, 94, 239, 0.16);
+}
+
+.app-icon-chip svg {
+  color: inherit;
+}
+
+/* 标题下的细线：从左实到右虚，比整条实线更轻 */
+.app-hairline {
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    var(--color-border) 0%,
+    var(--color-border) 58%,
+    rgba(231, 235, 241, 0) 100%
+  );
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -333,7 +362,7 @@ a {
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 600px) {
   .ds-chip {
     min-height: 2.25rem;
   }

@@ -611,7 +611,7 @@ watch(
   gap: 4px;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 600px) {
   .cmdk {
     padding-top: 8vh;
   }

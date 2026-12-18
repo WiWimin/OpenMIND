@@ -127,7 +127,7 @@ function handleBack(): void {
   flex-shrink: 0;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 600px) {
   .page-header__row {
     flex-wrap: wrap;
   }

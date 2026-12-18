@@ -17,25 +17,6 @@ vi.mock('@/api/chat', () => ({
   organizeRecords: vi.fn(),
 }))
 
-vi.mock('@/api/minutes', () => ({
-  listMinutes: vi.fn(async () => ({
-    items: [],
-    pagination: { page: 1, page_size: 100, total: 0, total_pages: 0 },
-  })),
-}))
-vi.mock('@/api/actionItems', () => ({
-  listActionItems: vi.fn(async () => ({
-    items: [],
-    pagination: { page: 1, page_size: 100, total: 0, total_pages: 0 },
-  })),
-}))
-vi.mock('@/api/issues', () => ({
-  listIssues: vi.fn(async () => ({
-    items: [],
-    pagination: { page: 1, page_size: 100, total: 0, total_pages: 0 },
-  })),
-}))
-
 const meeting = {
   meeting_id: 'mtg_1',
   title: '项目周会',
@@ -93,15 +74,11 @@ describe('MinutesGenerateView 页面结构', () => {
     expect(wrapper.findComponent({ name: 'AgentDocDrawer' }).exists()).toBe(true)
   })
 
-  it('主栏常驻产出概览摘要卡，展示纪要/行动项/待解问题计数', async () => {
+  it('主栏不再展示产出概览摘要卡（纪要/行动项/待解问题计数）', async () => {
     const wrapper = mountView()
     await flushPromises()
 
-    const overview = wrapper.find('.overview')
-    expect(overview.exists()).toBe(true)
-    expect(overview.text()).toContain('会议纪要')
-    expect(overview.text()).toContain('未生成')
-    expect(overview.text()).toContain('行动项')
-    expect(overview.text()).toContain('待解问题')
+    expect(wrapper.find('.overview').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('待解问题')
   })
 })

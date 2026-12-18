@@ -123,7 +123,7 @@ withDefaults(
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 600px) {
   .app-button {
     min-height: 2.75rem;
   }

@@ -2,7 +2,10 @@
   <section class="tasks-view">
     <!-- 顶部工具行：标题 + 状态筛选 + 页面动作（状态筛选从侧边栏移到页面内） -->
     <div class="tasks-toolbar">
-      <h1 class="tasks-toolbar__title">我的任务</h1>
+      <h1 class="tasks-toolbar__title">
+        <span class="app-icon-chip"><NavIcon name="tasks" :size="15" aria-hidden="true" /></span>
+        我的任务
+      </h1>
 
       <div class="tasks-toolbar__chips" role="group" aria-label="任务状态筛选">
         <button
@@ -108,10 +111,17 @@ watch(() => route.query.status, applyQueryStatus)
 }
 
 .tasks-toolbar__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
   margin: 0;
   font-size: 1.0625rem;
   font-weight: 620;
   letter-spacing: -0.015em;
+}
+
+.tasks-toolbar__title :deep(svg) {
+  color: inherit;
 }
 
 .tasks-toolbar__chips {
@@ -189,11 +199,19 @@ watch(() => route.query.status, applyQueryStatus)
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+  min-height: 24rem;
   padding: 0.85rem 1.25rem 1.15rem;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  background-color: rgba(255, 255, 255, 0.9);
+  /* 任务页是一张清单纸：右下角一枚极淡的勾选线稿，只留一个符号 */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' fill='none'%3E%3Cg stroke='%232f6bf2' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='26' y='26' width='108' height='108' rx='18' stroke-opacity='0.16'/%3E%3Cpath d='M52 82l20 20 38-44' stroke-opacity='0.26'/%3E%3C/g%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 3.5rem bottom 3.25rem;
+  background-size: 6.5rem auto;
+  border: 1px solid rgba(255, 255, 255, 0.78);
   border-radius: var(--radius-lg);
-  box-shadow: 0 1px 2px rgba(15, 35, 70, 0.03);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.9) inset,
+    0 28px 56px -36px rgba(18, 42, 88, 0.4);
 }
 
 @media (max-width: 640px) {

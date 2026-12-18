@@ -42,9 +42,9 @@ const meeting: Meeting = {
   archived_at: null,
 }
 
-function mountShell() {
+function mountShell(stage: 'preprocess' | 'asr' | 'minutes' = 'preprocess') {
   return mount(StageShell, {
-    props: { stage: 'preprocess', title: '资料预处理' },
+    props: { stage, title: '资料预处理' },
     slots: {
       default: '<p data-test="stage-slot">stage content</p>',
     },
@@ -146,5 +146,46 @@ describe('StageShell', () => {
 
     expect(wrapper.text()).toContain('先选择一场会议')
     expect(wrapper.find('[data-test="stage-slot"]').exists()).toBe(false)
+  })
+
+  it('goes back to the meeting list from the first step', async () => {
+    vi.mocked(meetingsApi.listMeetings).mockResolvedValue({
+      items: [meeting],
+      pagination: { page: 1, page_size: 50, total: 1, total_pages: 1 },
+    })
+    vi.mocked(meetingsApi.getMeeting).mockResolvedValue(meeting)
+
+    const wrapper = mountShell('preprocess')
+    await flushPromises()
+
+    const back = wrapper.get('.stage-shell__back')
+    // 第一步之前没有环节，回退语义是「会议管理」列表，且不带 meetingId
+    expect(back.text()).toBe('返回')
+    expect(back.attributes('aria-label')).toBe('返回：会议管理')
+
+    await back.trigger('click')
+    expect(pushMock).toHaveBeenCalledWith({ name: 'meetings' })
+  })
+
+  it('goes back to the previous step, keeping the same meeting', async () => {
+    vi.mocked(meetingsApi.listMeetings).mockResolvedValue({
+      items: [meeting],
+      pagination: { page: 1, page_size: 50, total: 1, total_pages: 1 },
+    })
+    vi.mocked(meetingsApi.getMeeting).mockResolvedValue(meeting)
+
+    const wrapper = mountShell('asr')
+    await flushPromises()
+
+    const back = wrapper.get('.stage-shell__back')
+    // 按钮只显示「返回」两字，目标环节只进 aria-label
+    expect(back.text()).toBe('返回')
+    expect(back.attributes('aria-label')).toBe('返回：资料预处理')
+
+    await back.trigger('click')
+    expect(pushMock).toHaveBeenCalledWith({
+      name: 'new-meeting-preprocess',
+      query: { meetingId: 'mtg_1' },
+    })
   })
 })

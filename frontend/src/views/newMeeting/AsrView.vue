@@ -2033,7 +2033,7 @@ onBeforeUnmount(() => {
 }
 
 /* ===== 响应式 ===== */
-@media (max-width: 1180px) {
+@media (max-width: 1200px) {
   .asr-page {
     height: auto;
   }

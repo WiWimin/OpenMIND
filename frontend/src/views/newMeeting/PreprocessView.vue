@@ -648,7 +648,7 @@ async function savePreparation(): Promise<void> {
   color: var(--color-primary);
 }
 
-@media (max-width: 1180px) {
+@media (max-width: 1200px) {
   .preprocess {
     grid-template-columns: minmax(0, 1fr);
     height: auto;

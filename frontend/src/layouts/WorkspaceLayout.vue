@@ -1,5 +1,7 @@
 <template>
   <div class="workspace">
+    <AppBackdrop :variant="backdropVariant" />
+
     <header class="workspace__topbar">
       <RouterLink class="workspace__brand" :to="{ name: ROUTE_NAMES.dashboard }">
         <img class="workspace__mark" :src="logoUrl" alt="" aria-hidden="true" draggable="false" />
@@ -396,6 +398,7 @@ import ModelConfigDialog from '@/components/settings/ModelConfigDialog.vue'
 import WorkspaceSetupDialog from '@/components/settings/WorkspaceSetupDialog.vue'
 import CreateMeetingDialog from '@/components/CreateMeetingDialog.vue'
 import NavIcon from '@/components/NavIcon.vue'
+import AppBackdrop from '@/components/AppBackdrop.vue'
 import ToastHost from '@/components/ToastHost.vue'
 import logoUrl from '@/assets/logo-bird.png'
 import { NAV_MODULES, SIDE_GROUPS, sideGroupForRoute, type SideLink } from '@/constants/navigation'
@@ -411,6 +414,17 @@ const auth = useAuthStore()
 const router = useRouter()
 const route = useRoute()
 const { activePanel, openPanel, closePanel } = useSettingsPanels()
+
+// 页面底色统一，母题与落款字随模块切换
+const backdropVariant = computed<'home' | 'meetings' | 'tasks' | 'workflow'>(() => {
+  const name = String(route.name ?? '')
+  if (name === ROUTE_NAMES.dashboard || name === ROUTE_NAMES.root) return 'home'
+  if (name === ROUTE_NAMES.tasks || name === ROUTE_NAMES.taskArchive) return 'tasks'
+  if (name === ROUTE_NAMES.preprocess || name === ROUTE_NAMES.asr || name === ROUTE_NAMES.minutesGenerate) {
+    return 'workflow'
+  }
+  return 'meetings'
+})
 
 // 首次登录引导：记忆中心 → 本地文件夹配置，仅对未走完引导的账号弹出一次
 type OnboardingStep = 'idle' | 'memory' | 'workspace'
@@ -686,12 +700,18 @@ async function handleLogout(): Promise<void> {
 
 <style scoped>
 .workspace {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-height: 100vh;
 }
 
-/* 顶部一级导航（贯穿整个页面） */
+/* 内容层压在统一背景之上，背景只做氛围、不参与交互 */
+.workspace__body {
+  position: relative;
+  z-index: 1;
+}
+
 .workspace__topbar {
   position: sticky;
   top: 0;
@@ -701,9 +721,9 @@ async function handleLogout(): Promise<void> {
   gap: var(--space-3);
   height: 56px;
   padding: 0 var(--space-5);
-  background: rgba(255, 255, 255, 0.88);
-  backdrop-filter: saturate(150%) blur(14px);
-  border-bottom: 1px solid var(--color-border);
+  background: rgba(255, 255, 255, 0.55);
+  backdrop-filter: saturate(160%) blur(22px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.6);
 }
 
 .workspace__brand {
@@ -1340,8 +1360,9 @@ async function handleLogout(): Promise<void> {
   width: 232px;
   height: calc(100vh - 56px);
   padding: var(--space-3) var(--space-3) var(--space-4);
-  background: var(--color-surface);
-  border-right: 1px solid var(--color-border);
+  background: rgba(255, 255, 255, 0.46);
+  backdrop-filter: saturate(160%) blur(24px);
+  border-right: 1px solid rgba(255, 255, 255, 0.6);
   transition:
     flex-basis var(--transition) ease,
     width var(--transition) ease,
@@ -1530,9 +1551,10 @@ async function handleLogout(): Promise<void> {
   padding: var(--space-5) var(--space-6) var(--space-7);
 }
 
+/* 主内容：吃满侧栏右侧的可用宽度，只留两侧留白；仅在超宽屏用 120rem 兜底防止行过长 */
 .workspace__content {
   width: 100%;
-  max-width: 82rem;
+  max-width: 120rem;
   margin: 0 auto;
 }
 

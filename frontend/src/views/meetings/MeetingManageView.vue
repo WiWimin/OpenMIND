@@ -826,8 +826,9 @@ watch(
   height: calc(100vh - 56px);
   padding: var(--space-3) var(--space-3) var(--space-4);
   overflow-y: auto;
-  background: #fbfcfe;
-  border-right: 1px solid var(--color-border);
+  background: rgba(255, 255, 255, 0.5);
+  backdrop-filter: blur(26px) saturate(140%);
+  border-right: 1px solid rgba(255, 255, 255, 0.6);
 }
 
 .meeting-split__side-head {
@@ -851,7 +852,14 @@ watch(
   gap: var(--space-2);
   min-width: 0;
   padding: var(--space-3) var(--space-4) var(--space-2);
-  background: var(--color-surface);
+  background-color: rgba(255, 255, 255, 0.88);
+  /* 会议页是一整张纸：顶部一层柔光，右下角一枚极淡的日历线稿作点缀 */
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200' fill='none'%3E%3Cg stroke='%232f6bf2' stroke-width='1.1' stroke-linecap='round'%3E%3Crect x='30' y='44' width='140' height='126' rx='12' stroke-opacity='0.15'/%3E%3Cpath d='M30 76h140' stroke-opacity='0.15'/%3E%3Cpath d='M70 32v26M130 32v26' stroke-opacity='0.15'/%3E%3Ccircle cx='62' cy='104' r='3.4' stroke-opacity='0.09'/%3E%3Ccircle cx='100' cy='104' r='3.4' stroke-opacity='0.09'/%3E%3Ccircle cx='138' cy='104' r='3.4' stroke-opacity='0.07'/%3E%3Ccircle cx='62' cy='136' r='3.4' stroke-opacity='0.07'/%3E%3Ccircle cx='100' cy='136' r='3.4' stroke-opacity='0.07'/%3E%3C/g%3E%3Ccircle cx='100' cy='104' r='3.4' fill='%232f6bf2' fill-opacity='0.3'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 8rem);
+  background-repeat: no-repeat, no-repeat;
+  background-position: right 4.5rem bottom 3.5rem, top left;
+  background-size: 13rem auto, 100% 8rem;
 }
 
 /* ===== 地址栏：上一级 + 路径 + 搜索 ===== */
@@ -1197,3 +1205,4 @@ watch(
   }
 }
 </style>
+

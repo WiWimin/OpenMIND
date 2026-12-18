@@ -237,7 +237,7 @@ onBeforeUnmount(() => {
   padding: var(--space-4) var(--space-5) var(--space-6);
 }
 
-@media (max-width: 768px) {
+@media (max-width: 900px) {
   .doc-drawer__panel {
     width: 100vw;
     border-left: 0;

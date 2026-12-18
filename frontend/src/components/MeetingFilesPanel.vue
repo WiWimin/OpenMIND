@@ -597,7 +597,7 @@ watch(
   color: var(--color-foreground);
 }
 
-@media (max-width: 720px) {
+@media (max-width: 900px) {
   .file-explorer__cell--date,
   .file-explorer__col--date {
     display: none;

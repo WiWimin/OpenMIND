@@ -740,13 +740,15 @@ async function confirmCancel(): Promise<void> {
 
 .task-section__head {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 9.5rem 12.5rem auto;
+  /* 任务列与关联会议列按 1.6:1 分掉剩余宽度，宽屏下四列不会全挤到右端 */
+  grid-template-columns: minmax(0, 1.6fr) minmax(9.5rem, 1fr) 12.5rem auto;
   gap: var(--space-3);
   padding: 0.5rem 1rem 0.55rem;
   color: var(--color-subtle-foreground);
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
+  font-family: var(--font-display);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
   border-bottom: 1px solid var(--color-border);
 }
 
@@ -793,7 +795,7 @@ async function confirmCancel(): Promise<void> {
 
 .task-item {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 9.5rem 12.5rem auto;
+  grid-template-columns: minmax(0, 1.6fr) minmax(9.5rem, 1fr) 12.5rem auto;
   align-items: center;
   gap: var(--space-3);
   padding: 0.7rem 1rem;

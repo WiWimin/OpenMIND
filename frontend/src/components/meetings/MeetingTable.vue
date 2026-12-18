@@ -357,7 +357,7 @@ function canGenerateMinutes(meeting: Meeting): boolean {
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 600px) {
   /* 窄屏：分类与时间并到名称右侧，只留名称与状态 */
   .meeting-list__head,
   .meeting-row,

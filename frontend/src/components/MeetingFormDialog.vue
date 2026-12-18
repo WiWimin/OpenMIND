@@ -112,7 +112,7 @@ const bubble = computed(() =>
   border-radius: 1px;
 }
 
-@media (max-width: 480px) {
+@media (max-width: 600px) {
   .meeting-form__mascot {
     bottom: 100%;
     right: 1.1rem;
