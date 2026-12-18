@@ -68,6 +68,20 @@ htmlcov/
 # Test runtime storage / local artifacts
 tests/storage-test/
 frontend/e2e-artifacts/
+backend/.pytest-out.txt
+
+# Generated meeting test corpus (rebuild: cd tests/fixtures/meetings/build && python main.py)
+# 55 MB 的 docx/xlsx/pdf/wav 生成物，不进版本库，避免仓库长期变胖
+tests/fixtures/meetings/
+
+# AI eval run outputs (dataset + 每次评测的中间产物)
+backend/scripts/eval/chat_ux/
+
+# Design working files: screenshots, smoke scripts, 中间稿
+/design/
+
+# Raw IP source art (large PNG sheets, 应用内使用的是 frontend/src/assets/ip 下的派生图)
+/ip-images/
 
 # Generated visual-check pages / archives
 docs/techdoc-5.0/pdf-pages*/
