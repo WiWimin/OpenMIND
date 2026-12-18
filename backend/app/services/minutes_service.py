@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -38,6 +39,53 @@ _STATUS_DRAFT = "draft"
 _STATUS_CONFIRMED = "confirmed"
 _MAX_MATERIALS = 10
 _MAX_MATERIAL_CHARS = 12000
+
+# 模型仍可能套用空白公文模板，输出「[请填写会议时间]」「[如有…请补充]」。
+# 这些占位符会直接出现在纪要文件里，属于不可交付内容：整行丢弃，
+# 行内占位符降级为「未提及」，保证「缺失信息明确」而不是「看起来没写完」。
+_PLACEHOLDER_LINE = re.compile(
+    r"^\s*[#>*\-\d.、]*\s*[\[【（(][^\]】）)]*"
+    r"(请填写|请补充|待补充|此处填写|如有)[^\]】）)]*[\]】）)]\s*$"
+)
+_PLACEHOLDER_INLINE = re.compile(
+    r"[\[【（(][^\]】）)]*(请填写|请补充|待补充|此处填写)[^\]】）)]*[\]】）)]"
+)
+_EMPTY_SECTION = re.compile(r"^(#{1,4}\s*)?[\d一二三四五六七八九十]+[、.]?\s*(备注|其他)\s*$")
+_HEADING = re.compile(r"^\s*#{1,4}\s*\S")
+# 模型生成的 Markdown 表格常多补一个空单元格（`| a | b | c | |`），
+# 渲染出来会多一列空白列，这里把行尾空列收掉。
+_TABLE_EMPTY_TAIL = re.compile(r"\|\s*\|(?=\s*$\n?)")
+
+
+def _is_heading(line: str) -> bool:
+    return bool(_HEADING.match(line))
+
+
+def sanitize_minutes_text(content: str) -> str:
+    """清掉纪要里的空白模板占位符、空小节与表格空列。"""
+    kept: list[str] = []
+    for line in (content or "").splitlines():
+        if _PLACEHOLDER_LINE.match(line):
+            continue
+        line = _PLACEHOLDER_INLINE.sub("未提及", line)
+        if line.count("|") >= 2:
+            while _TABLE_EMPTY_TAIL.search(line):
+                line = _TABLE_EMPTY_TAIL.sub("|", line, count=1)
+        kept.append(line)
+    cleaned: list[str] = []
+    for index, line in enumerate(kept):
+        stripped = line.strip()
+        if _EMPTY_SECTION.match(stripped):
+            rest = [item.strip() for item in kept[index + 1 :] if item.strip()]
+            if not rest or _EMPTY_SECTION.match(rest[0]):
+                continue
+        if _is_heading(stripped):
+            # 只有标题、没有正文的小节直接丢弃（否则气泡里会留下「## 决议事项」空壳）
+            rest = [item.strip() for item in kept[index + 1 :] if item.strip()]
+            if not rest or _is_heading(rest[0]):
+                continue
+        cleaned.append(line)
+    return "\n".join(cleaned).strip()
 
 
 def generate_text(
@@ -193,6 +241,7 @@ def run_minutes_generation(
             memory_context=context.memory_context,
             template_instructions=context.template_instructions,
         )
+        content = sanitize_minutes_text(content) or content
     if progress_cb:
         progress_cb(70)
     minutes = minutes_repository.create(

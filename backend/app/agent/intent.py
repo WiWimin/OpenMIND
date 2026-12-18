@@ -40,7 +40,10 @@ _RULES: tuple[tuple[AgentIntent, re.Pattern[str]], ...] = (
     ),
     (
         AgentIntent.issues_extract,
-        re.compile(r"未解决问题|待确认事项|风险点|问题清单|遗留问题"),
+        re.compile(
+            r"未解决问题|待确认事项|待定事项|还没定|未定事项|风险点|风险清单|"
+            r"问题清单|遗留问题|没解决|未解决|待解决|尚待解决"
+        ),
     ),
     (
         # 会前速览：只读本场资料的摘要卡，必须排在 prepare 之前；
@@ -50,11 +53,14 @@ _RULES: tuple[tuple[AgentIntent, re.Pattern[str]], ...] = (
     ),
     (
         AgentIntent.prepare,
-        re.compile(r"会前准备|准备稿|准备清单|生成准备"),
+        re.compile(r"会前准备|准备稿|准备清单|生成准备|准备什么|要准备|参会前要"),
     ),
     (
         AgentIntent.organize,
-        re.compile(r"整理记录|整理会议记录|整理一下|整理稿|去口语|润色|精简记录"),
+        re.compile(
+            r"整理记录|整理会议记录|整理.{0,4}(记录|内容|通顺)|整理一下|整理稿|"
+            r"去口语|润色|精简记录|提炼.{0,12}(要点|重点)|要点提炼|提纲"
+        ),
     ),
     (
         AgentIntent.knowledge_search,
@@ -62,7 +68,11 @@ _RULES: tuple[tuple[AgentIntent, re.Pattern[str]], ...] = (
     ),
     (
         AgentIntent.build_file,
-        re.compile(r"生成文件|导出文件|写成文档|可交付|build\s*模式", re.IGNORECASE),
+        re.compile(
+            r"生成文件|导出文件|导出.{0,8}(文档|简报|报告|纪要|清单)|写成文档|"
+            r"可交付|markdown|build\s*模式",
+            re.IGNORECASE,
+        ),
     ),
     (
         AgentIntent.web_search,
@@ -91,6 +101,133 @@ _CLARIFY_BY_SCENE: dict[str, str] = {
 
 _INTENT_VALUES = {intent.value for intent in AgentIntent}
 
+# 语义护栏：模型路由再准也会偶发把「内容提问」送进检索/生成通道。
+# 实测（两页 400 问）knowledge_search 通道可答题误拒率 100%，help 会把
+# 「最晚什么时候提审」答成功能菜单，因此对少数高风险意图加硬边界。
+_KB_HINTS = ("知识库", "个人资料", "我的资料", "我的文档", "我的资料库")
+_HELP_HINTS = (
+    "你能做什么",
+    "能做什么",
+    "怎么用",
+    "如何使用",
+    "使用说明",
+    "帮助",
+    "功能",
+    "help",
+)
+_PRODUCE_VERBS = (
+    "生成",
+    "写一份",
+    "写个",
+    "写一版",
+    "整理",
+    "提取",
+    "导出",
+    "做成",
+    "汇总成",
+    "拆分",
+    "起草",
+    "输出成",
+    "转写",
+)
+_QUESTION_HINTS = (
+    "吗",
+    "呢",
+    "？",
+    "?",
+    "谁",
+    "哪",
+    "多少",
+    "几",
+    "为什么",
+    "是否",
+    "是不是",
+    "多久",
+    "什么时候",
+    "什么",
+    "如何",
+    "怎么",
+)
+_PRODUCE_INTENTS = {
+    AgentIntent.minutes_generate,
+    AgentIntent.organize,
+    AgentIntent.action_items_extract,
+    AgentIntent.issues_extract,
+    AgentIntent.prepare,
+    AgentIntent.brief,
+}
+_BRIEF_HINTS = ("资料", "材料", "文档", "附件", "速览", "摘要")
+_VAGUE_PATTERN = re.compile(
+    r"^(帮我)?(处理|看看|弄|搞|分析)(一下|下)?[。！!？?]*$|^(这个|那个)?怎么办[。！!？?]*$"
+)
+
+
+def _looks_like_question(text: str) -> bool:
+    return any(hint in text for hint in _QUESTION_HINTS)
+
+
+def _has_produce_verb(text: str) -> bool:
+    return any(verb in text for verb in _PRODUCE_VERBS)
+
+
+def _guard_decision(
+    decision: AgentIntentDecision, message: str
+) -> AgentIntentDecision:
+    """给高风险意图加硬边界：拿不准就回到 chat，宁可回答错也不走错通道。"""
+    text = message.strip()
+    lowered = text.lower()
+    intent = decision.intent
+    downgrade = False
+
+    if intent is AgentIntent.knowledge_search and not any(
+        hint in text for hint in _KB_HINTS
+    ):
+        downgrade = True
+    elif intent is AgentIntent.help and not any(
+        hint in lowered for hint in _HELP_HINTS
+    ):
+        downgrade = True
+    elif intent is AgentIntent.clarify and not _VAGUE_PATTERN.search(text):
+        downgrade = True
+    elif intent is AgentIntent.brief and not any(hint in text for hint in _BRIEF_HINTS):
+        downgrade = True
+    elif intent is AgentIntent.minutes_generate and not any(
+        hint in text for hint in ("纪要", "稿", "文档")
+    ):
+        # 「总结一下这次会议的结论」不是要生成纪要文档，先直接回答；
+        # 只有明确提到纪要/稿/文档才进生成流程。
+        downgrade = True
+    elif intent is AgentIntent.organize and not any(
+        hint in text
+        for hint in ("整理", "润色", "精简", "去口语", "改写", "提炼", "要点", "提纲")
+    ):
+        # 「总结这次谈判的结果」是提问，不是整理记录。
+        downgrade = True
+    elif (
+        intent in _PRODUCE_INTENTS
+        and any(hint in text for hint in _QUESTION_HINTS)
+        and not any(verb in text for verb in _PRODUCE_VERBS)
+    ):
+        # 「要准备什么」「哪些还没定，给份清单」是产出指令，不是事实提问：
+        # 这两类句式天然带疑问词，若一律降级会退化成「资料中没有」的拒答（实测 73 次）。
+        allowed = (intent is AgentIntent.prepare and "准备" in text) or (
+            intent is AgentIntent.issues_extract
+            and ("清单" in text or "风险" in text)
+        )
+        if not allowed:
+            downgrade = True
+
+    if not downgrade:
+        return decision
+    return AgentIntentDecision(
+        intent=AgentIntent.chat,
+        confidence=min(decision.confidence, 0.6),
+        source="rule",
+        needs_clarification=False,
+        clarification_question="",
+    )
+
+
 
 def _rule_decision(message: str, scene: str) -> AgentIntentDecision | None:
     text = message.strip()
@@ -105,6 +242,15 @@ def _rule_decision(message: str, scene: str) -> AgentIntentDecision | None:
     # 多规则冲突：取优先级最高者，但降低置信度交给 LLM 复核
     intent = matches[0]
     confidence = 0.92 if len(matches) == 1 else 0.62
+    # 「简洁版纪要，只要结论和待办」会同时命中 minutes 与 action 规则；
+    # 低置信度交给 LLM 后实测被改判成 organize/chat，模板版本纪要直接丢失。
+    # 只要出现「纪要/行动项/待办」这类唯一指向性词，就按最高优先级意图执行。
+    if (intent is AgentIntent.minutes_generate and "纪要" in text) or (
+        intent is AgentIntent.action_items_extract
+        and "纪要" not in text
+        and any(word in text for word in ("待办", "行动项"))
+    ):
+        confidence = 0.92
     decision = AgentIntentDecision(
         intent=intent,
         confidence=confidence,
@@ -185,16 +331,23 @@ def classify(
 
     rule = _rule_decision(message, scene)
     if rule is not None and rule.confidence >= 0.8:
-        return rule
+        return _guard_decision(rule, message)
+
+    # 明确的「提问 + 无产出动作」直接判 chat：省掉一次路由模型调用（约 2s），
+    # 也避免模型把事实提问误送进检索/生成通道（实测主要误判来源）。
+    if _looks_like_question(message) and not _has_produce_verb(message):
+        return AgentIntentDecision(
+            intent=AgentIntent.chat, confidence=0.55, source="fallback"
+        )
 
     llm = _llm_decision(
         db, user_id=user_id, message=message, scene=scene, meeting_state=meeting_state
     )
     if llm is not None:
-        return llm
+        return _guard_decision(llm, message)
 
     if rule is not None:
-        return rule
+        return _guard_decision(rule, message)
 
     # 规则与 LLM 均未命中：普通对话是最安全的默认
     return AgentIntentDecision(intent=AgentIntent.chat, confidence=0.4, source="fallback")

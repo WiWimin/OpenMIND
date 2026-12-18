@@ -1,5 +1,10 @@
 from app.ai.prompts.brief import build_brief
-from app.ai.prompts.chat import build_chat, build_deliverable, build_web_chat
+from app.ai.prompts.chat import (
+    build_chat,
+    build_deliverable,
+    build_web_chat,
+    normalize_answer,
+)
 from app.ai.prompts.extract_action_items import build_extract_action_items
 from app.ai.prompts.extract_issues import build_extract_issues
 from app.ai.prompts.intent import build_intent
@@ -22,4 +27,5 @@ __all__ = [
     "build_quick_task",
     "build_template_draft",
     "build_web_chat",
+    "normalize_answer",
 ]

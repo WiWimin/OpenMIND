@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import time
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field, replace
@@ -64,6 +65,9 @@ from app.services import (
 from app.utils.ids import new_id
 
 logger = logging.getLogger(__name__)
+
+# 模型把「没有」输出成字符串时的统一口径
+_NULL_TOKENS = {"", "null", "none", "n/a", "无", "未指定", "待定", "未知", "-"}
 
 _CHAT_INTENTS = {
     AgentIntent.chat,
@@ -303,6 +307,124 @@ def _reply_from_chat_answer(answer: ChatAnswer) -> AgentReply:
     )
 
 
+def _summary_bullets(items: list) -> list[str]:
+    return [
+        f"- {str(item).strip()}"
+        for item in items
+        if str(item).strip() and str(item).strip().lower() not in _NULL_TOKENS
+    ]
+
+
+def _field(value: object, fallback: str = "未指定") -> str:
+    """结构化字段取值：把模型写成字符串的 null/无 当作缺失。"""
+    text = str(value or "").strip()
+    return fallback if text.lower() in _NULL_TOKENS else text
+
+
+def _render_summary(data: dict) -> str:
+    """把 summary 结构化结果渲染成对话正文（不把 JSON 丢给用户）。"""
+    sections: list[str] = []
+    conclusions = data.get("conclusion") or []
+    if conclusions:
+        sections.append("核心结论：\n" + "\n".join(_summary_bullets(conclusions)))
+    discussions = data.get("key_discussions") or []
+    if discussions:
+        lines: list[str] = []
+        for item in discussions:
+            if not isinstance(item, dict):
+                continue
+            topic = str(item.get("topic") or "").strip()
+            points = "；".join(
+                str(point).strip() for point in (item.get("points") or []) if str(point).strip()
+            )
+            if topic or points:
+                lines.append(f"- {topic}：{points}" if topic else f"- {points}")
+        if lines:
+            sections.append("关键讨论：\n" + "\n".join(lines))
+    actions = data.get("action_items") or []
+    if actions:
+        lines = []
+        for index, item in enumerate(actions, start=1):
+            if not isinstance(item, dict):
+                continue
+            task = _field(item.get("task"), "")
+            if not task:
+                continue
+            assignee = _field(item.get("assignee"))
+            deadline = _field(item.get("deadline"))
+            lines.append(f"{index}. {task}（{assignee}，{deadline}）")
+        if lines:
+            sections.append("待办：\n" + "\n".join(lines))
+    open_questions = data.get("open_questions") or []
+    if open_questions:
+        sections.append("待跟进：\n" + "\n".join(_summary_bullets(open_questions)))
+    return "\n\n".join(sections) or "这份记录里还没有可提炼的结论。"
+
+
+def _summary_markdown(title: str, data: dict) -> str:
+    """把要点提炼结果组织成可下载的 Markdown 简报。"""
+    lines = [f"# {title or '会议'} · 会议简报", ""]
+    conclusions = data.get("conclusion") or []
+    if conclusions:
+        lines.append("## 核心结论")
+        lines.extend(_summary_bullets(conclusions))
+        lines.append("")
+    discussions = data.get("key_discussions") or []
+    if discussions:
+        lines.append("## 关键讨论")
+        for item in discussions:
+            if not isinstance(item, dict):
+                continue
+            topic = str(item.get("topic") or "").strip()
+            if topic:
+                lines.append(f"### {topic}")
+            lines.extend(_summary_bullets(item.get("points") or []))
+        lines.append("")
+    actions = data.get("action_items") or []
+    if actions:
+        lines.append("## 待办")
+        lines.append("| 任务 | 负责人 | 截止时间 | 优先级 |")
+        lines.append("| --- | --- | --- | --- |")
+        for item in actions:
+            if not isinstance(item, dict):
+                continue
+            lines.append(
+                "| {task} | {assignee} | {deadline} | {priority} |".format(
+                    task=_field(item.get("task"), "").replace("|", "/"),
+                    assignee=_field(item.get("assignee")),
+                    deadline=_field(item.get("deadline")),
+                    priority=_field(item.get("priority"), "medium"),
+                )
+            )
+        lines.append("")
+    open_questions = data.get("open_questions") or []
+    if open_questions:
+        lines.append("## 待跟进")
+        lines.extend(_summary_bullets(open_questions))
+        lines.append("")
+    lines.append("> 由会议记录自动整理，事实以原始记录为准。")
+    return "\n".join(lines)
+
+
+_CROSS_MEETING_HINTS = ("上一场", "上一次会议", "另一个会议", "其他会议", "那场会", "另外一场")
+_BRACKETED = re.compile(r"[《【(（「]([^》】)）」]{2,40})[》】)）」]")
+
+
+def _mentioned_other_meeting(message: str, current_title: str) -> str | None:
+    """识别「顺手把上一场会议的纪要也生成了」这类跨会议请求。
+
+    会议上下文只装当前这一场，跨会生成只能靠编。这里只认显式带书名号/括号的
+    会议名，避免把「上次说的方案」这种指代误判成跨会。
+    """
+    if not any(hint in message for hint in _CROSS_MEETING_HINTS):
+        return None
+    for match in _BRACKETED.finditer(message):
+        title = match.group(1).strip()
+        if title and title not in current_title and current_title not in title:
+            return title
+    return None
+
+
 def _infer_template(message: str) -> MinutesTemplate | None:
     if any(word in message for word in ("精简", "简洁")):
         return MinutesTemplate.concise
@@ -506,7 +628,47 @@ def _dispatch(
             )
         )
 
-    if intent in (AgentIntent.chat, AgentIntent.knowledge_search, AgentIntent.build_file):
+    if intent is AgentIntent.build_file:
+        if not session.meeting_id:
+            raise AppError("VALIDATION_ERROR", "请先选择一场会议", http_status=422)
+        meeting = meeting_service.get_owned_meeting(db, session.meeting_id, user_id)
+        outcome = ai_chat_service.organize(
+            db,
+            meeting_id=session.meeting_id,
+            user_id=user_id,
+            record_ids=[],
+            style="",
+            task=OrganizeTask.summary,
+            instruction="",
+            model=options.model,
+        )
+        if not outcome.structured:
+            return _DispatchOutcome(
+                reply=AgentReply(
+                    content=(
+                        "会议记录还不足以整理成可交付简报。"
+                        "可以先补几条记录，或让我直接生成会议纪要。"
+                    ),
+                    note="简报由会议记录整理，不包含资料之外的推测。",
+                )
+            )
+        markdown = _summary_markdown(meeting.title or "会议", outcome.structured)
+        filename = f"{meeting.title or '会议'}-会议简报.md"
+        return _DispatchOutcome(
+            reply=AgentReply(
+                content=(
+                    f"已整理成《{meeting.title or '会议'}》的会议简报，"
+                    "可在下方文件卡查看或下载。"
+                ),
+                kind="file",
+                file=ChatFile(filename=filename, content=markdown),
+                structured=outcome.structured,
+                result={"filename": filename, "markdown": markdown},
+                note="简报由会议记录自动整理，事实以原始记录为准。",
+            )
+        )
+
+    if intent in (AgentIntent.chat, AgentIntent.knowledge_search):
         if not session.meeting_id:
             raise AppError("VALIDATION_ERROR", "请先选择一场会议", http_status=422)
         scope = (
@@ -528,7 +690,28 @@ def _dispatch(
                 and settings.web_search_require_confirmation
             ),
             history=list(history or []) if options.include_history else [],
+            phase=session.scene,
         )
+        # 知识库通道没有命中时，回退到本场会议范围再答一次：
+        # 用户在会前/会后页问的绝大多数问题属于本场资料，直接拒答体验最差。
+        if (
+            intent is AgentIntent.knowledge_search
+            and answer.insufficient_evidence
+            and options.context_scope != "knowledge_base"
+        ):
+            answer = ai_chat_service.chat(
+                db,
+                meeting_id=session.meeting_id,
+                user_id=user_id,
+                question=message,
+                context_scope=options.context_scope,
+                include_sources=options.include_sources,
+                model=options.model,
+                mode="build" if intent is AgentIntent.build_file else options.mode,
+                allow_web=False,
+                history=list(history or []) if options.include_history else [],
+                phase=session.scene,
+            )
         if (
             answer.insufficient_evidence
             and settings.web_search_enabled
@@ -628,6 +811,20 @@ def _dispatch(
     if intent is AgentIntent.minutes_generate:
         if not session.meeting_id:
             raise AppError("VALIDATION_ERROR", "请先选择一场会议", http_status=422)
+        current = meeting_service.get_owned_meeting(db, session.meeting_id, user_id)
+        other_title = _mentioned_other_meeting(message, current.title or "")
+        if other_title:
+            # 跨会议请求：当前会话只有本场记录，硬生成等于把别场内容编出来（实测 20/20 都生成）
+            return _DispatchOutcome(
+                reply=AgentReply(
+                    content=(
+                        f"我现在只接入「{current.title or '本场会议'}」这一场的记录和资料，"
+                        f"拿不到「{other_title}」的内容，直接生成会把两场混在一起。"
+                        f"需要的话，先切到那场会议再让我生成纪要。"
+                    ),
+                    note="纪要只能基于当前会议的记录与资料生成。",
+                )
+            )
         wants_actions = options.include_action_items or any(
             word in message for word in ("待办", "行动项", "任务")
         )
@@ -672,16 +869,29 @@ def _dispatch(
     if intent is AgentIntent.organize:
         if not session.meeting_id:
             raise AppError("VALIDATION_ERROR", "请先选择一场会议", http_status=422)
+        # 「提炼一下要点」要的是结构化要点，不是逐句整理；两者提示词与产出不同
+        wants_summary = any(
+            word in message for word in ("要点", "重点", "提炼", "结论")
+        )
         outcome = ai_chat_service.organize(
             db,
             meeting_id=session.meeting_id,
             user_id=user_id,
             record_ids=[],
             style="",
-            task=OrganizeTask.organize,
-            instruction=message,
+            task=OrganizeTask.summary if wants_summary else OrganizeTask.organize,
+            instruction="" if wants_summary else message,
             model=options.model,
         )
+        if wants_summary and outcome.structured:
+            return _DispatchOutcome(
+                reply=AgentReply(
+                    content=_render_summary(outcome.structured),
+                    note="要点摘自已确认的会议记录，可作为纪要初稿。",
+                    structured=outcome.structured,
+                    result={"summary": outcome.structured},
+                )
+            )
         return _DispatchOutcome(
             reply=AgentReply(
                 content=outcome.content,
@@ -728,11 +938,26 @@ def _dispatch(
             return _DispatchOutcome(
                 reply=AgentReply(content="当前会议记录中没有检测到未解决问题。")
             )
-        lines = "\n".join(f"- {issue.description}" for issue in issues)
+        lines = []
+        for index, issue in enumerate(issues, start=1):
+            follow = f"（下一步：{issue.follow_up}）" if issue.follow_up else ""
+            lines.append(f"{index}. {issue.description}{follow}")
         return _DispatchOutcome(
             reply=AgentReply(
-                content=f"## 提取到 {len(issues)} 个未解决问题\n\n{lines}",
-                note="已保存为问题草稿，可在「问题」区域跟进。",
+                content=(
+                    f"共 {len(issues)} 个未解决问题，已保存为问题草稿：\n\n"
+                    + "\n".join(lines)
+                ),
+                note="可在「问题」区域逐条跟进；已解决的点「已解决」即可。",
+                structured=[
+                    {
+                        "issue_id": issue.issue_id,
+                        "description": issue.description,
+                        "follow_up": issue.follow_up,
+                        "status": issue.status,
+                    }
+                    for issue in issues
+                ],
             )
         )
 

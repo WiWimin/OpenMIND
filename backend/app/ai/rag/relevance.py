@@ -18,8 +18,11 @@ from app.services.model_config_service import ModelConfig, build_llm_client
 
 logger = logging.getLogger(__name__)
 
-# 词面预筛：问题 bigram 被候选覆盖的比例（0~1）。无向量索引的记录相关性用
-RECORD_MIN_SCORE = 0.3
+# 词面预筛：问题 bigram 被候选覆盖的比例（0~1）。无向量索引的记录相关性用。
+# 实测（2026-12 两页 400 问）：0.3 会把「和乙的谈判什么时候完成」这类短问句
+# 判为无关（实际重合 0.14–0.22），导致有记录却拒答；下调到 0.15 后仍能挡住
+# 主题完全无关的负样本（实测重合 0.0）。
+RECORD_MIN_SCORE = 0.15
 
 
 def _bigrams(text: str) -> set[str]:

@@ -210,7 +210,7 @@ class LLMClient:
 
 - `SceneSpec(name, purpose, temperature, max_tokens, timeout_s, input_token_limit)`；`get_scene()` 未登记/空名回退默认场景（0.2/60s/无上限）。
 - `purpose` 供 `resolve_model_config(purpose=scene_purpose(...))` 做 BYOK 用途路由；`chat(..., scene=...)` 用 `temperature/max_tokens/timeout_s` 填充调用方未显式覆盖的参数（显式传参优先）。
-- 已登记场景与 `run_structured(scene=...)` 同名：`prepare`、`chat`、`chat_build`、`organize*`、`minutes`（timeout 120s）、`extract_*`、`template_draft`（温度 0.4）、`rag_judge`（温度 0 / 16 token / 上限 4000）。
+- 已登记场景与 `run_structured(scene=...)` 同名：`prepare`、`chat`、`chat_build`、`premise_check`（温度 0 / 120 token / 20s，问答前前提核对）、`organize*`、`minutes`（timeout 120s）、`extract_*`、`template_draft`（温度 0.4）、`rag_judge`（温度 0 / 16 token / 上限 4000）。
 
 ### 3.11 调用审计与成本估算（`ai/audit.py` + `ai_audit_service` + `ai/pricing.py`，2026-11 B4 / B5 运行态）
 
@@ -479,6 +479,14 @@ failed → processing   （重试）
   （`role` → `work_scenarios` → `communication_style`）拼接，超限时当前字段截断加 `…` 并丢弃后续字段，
   防止记忆内容挤占会议业务资料的上下文窗口；画像仅注入 user 段，system 保留「不得覆盖事实」约束。
 
+- **输出类提示词的四段契约（2026-12 输出侧实测后统一）**：生成类提示词按
+  「字段定义 → 判别规则 → 事实边界 → 输出格式」书写，并要求
+  1) 每个字段写清长度、粒度与示例值；2) 缺失值统一写 `null` / 「未指定」，
+  **禁止输出 `[请填写…]` 这类空白模板占位符**；3) 负责人、日期、数字必须逐字来自原文，
+  写不清就留空；4) 结构化输出禁止 markdown 代码块与额外解释。
+  提示词负责「尽量一次写对」，`minutes_service` / `action_item_service` / `issue_service`
+  再做确定性收口（见 §8.4–8.6）。
+
 ## 八、AI 功能规格
 
 > 接口契约见 `api.md 五`；以下为实现要点。
@@ -510,6 +518,11 @@ failed → processing   （重试）
 - 来源 `origin`：`material` / `record` / `web`；`web` 来源携带 `url`/`title`，前端渲染为可点击链接。
 - 不落库（问答历史非 MVP）。
 
+**回答前校验（`ai/chat/grounding.py`，2026-12）**
+- **外部主体闸门**：问题点名竞争对手 / 竞品 / 友商 / 同行 / 行业均价等主体，而这些词在注入的证据里完全未出现时，直接回「这次会议的资料和记录里没有提到××」，不再调用 LLM。实测小模型会把本公司数字挂到竞争对手名下并附来源编号，比拒答更伤信任。
+- **前提核对**：问题含「既然 / 不是说 / 明明 / 主要靠」等断言时，先以 `scene=premise_check`（温度 0、120 token、20s）让模型输出一行「成立 / 不成立 / 没有依据 + 正确说法」，再作为硬指令注入 `build_chat`（材料前后各一次）。核对异常只跳过，不阻断回答；流式与同步、Agent 工具与 ChatService 共用同一实现。
+- **输出清洗**：`normalize_answer()` 去掉模型偶发的 `**`、`#` 标题与 `---` 分隔线，保证气泡内不出现半截 Markdown。
+
 **流式变体（ADR-1，2026-11 B2）：`POST /meetings/{id}/chat/stream`（`api.md 5.7a`）**
 - 仅 `plan` 模式（`mode=build` → 422，Build 走同步 5.7）；`SSE_CHAT_ENABLED=false` 时端点 404，前端回退同步。
 - 分层：`ChatService.prepare()` 在请求会话内完成检索、记录上下文与来源（返回纯内存 `ChatPreparation`，**流内不再访问 DB**）；`answer_stream(prepared)` 逐段 yield 增量。
@@ -532,7 +545,7 @@ failed → processing   （重试）
   服务端走结构化管线（§3.3，`on_failure="degrade"`）：解析预处理 → schema（`SummaryStructured` / `PolishSuggestions`）
   + 业务字段校验（`priority`/`confidence` 取值、任务与原文摘录非空）→ 1 次修复重试；
   仍失败时 `structured=null` 且 `organized_content` 返回**首次尝试**的原文（接口保持 200，不报错）。
-- `summary` 结构：结论 / 关键讨论 / 待办（含 `source_quote` 必须摘自原文）/ 待确认问题；Prompt 明确"只提取明确出现的信息，禁止臆造"。
+- `summary` 结构：结论 / 关键讨论 / 待办（含 `source_quote` 必须摘自原文）/ 待确认问题；Prompt 明确"只提取明确出现的信息，禁止臆造"，并注入会议日期作为「周五」「月底」等相对时间的换算基准；缺失值写 JSON `null`，渲染层把字符串 `"null"`/「无」按缺失处理。
 - `polish` 结构：修改建议数组（`location/original/suggested/reason/confidence`）；Prompt 约束"只改明显口误与识别错误、每条修改保持同一行内、宁可少改不要错改、无问题输出空数组"；采纳写回由前端执行（录音进行中禁止写回）。
 
 ### 8.3a 简单文本任务 `quick_task`（`POST /agent/turns`）
@@ -548,6 +561,12 @@ failed → processing   （重试）
 - 记忆：仅注入表达偏好；模板偏好只作为默认值，显式请求模板或 `template_id` 优先。
 - 上下文：显式记录（为空时当前会议最近 100 条）+ 当前会议资料（最多 10 份、合计约 12000 字符）+ 实际参与记录上的标记（`highlight` / `decision` / `question`）。
 - 资料只作背景，Prompt 明确禁止把资料中没有的信息写成会议事实；标记用于强调重点、决议和待确认问题。
+- **输出结构契约**：标准模板固定 Markdown 二级小节（会议信息 / 议题与结论 / 决议事项 / 待办 / 风险与待确认），
+  待办用表格给出「任务｜负责人｜截止时间」，缺失写「未指定」；简洁模板只保留「决议事项 / 待办」两节
+  （待办仍用表格），不输出会议信息与讨论过程，也不留空小节；任务清单模板只输出待办表格与 ≤3 条决议。
+- **确定性清洗 `sanitize_minutes_text`**：模型仍可能套空白公文模板，落库前整行删除
+  `[请填写…]` / `[如有…请补充]` 占位符、行内占位符降级为「未提及」、丢弃只有标题的空小节、
+  收掉 Markdown 表格行尾空列。
 - 任务清单模板中未提及负责人或截止时间时写“未指定”，不得编造。
 - 输出：`minutes.content`。每次生成**新增一条** `meeting_minutes`（`status=draft`，`version=1`），记录 `template`、`source_record_ids` 和实际使用的 `source_material_ids`。
 - `include_materials=false` 时不读取资料，`source_material_ids=[]`。
@@ -557,12 +576,19 @@ failed → processing   （重试）
 - 输出（结构化）：`[{ content, assignee?, due_date?, source_record_id?, source_excerpt? }]`。
 - 结构化管线（§3.3，`on_failure="raise"`）：业务校验要求 `content` 非空、`source_excerpt` 非空时非空白；修复重试 1 次后仍失败返回 `MODEL_OUTPUT_INVALID`（502，可重试）。
 - 落库：`action_items`，`status=pending_confirmation`。
-- 不去重（重复提取可能重复）；仅 `confirmed` 可转任务。
+- **确定性收口 `_clean_candidates`**（落库前）：按归一化内容去重（包含关系算重复）；
+  `assignee` 未在会议记录原文出现则置 `null`（实测 15% 负责人是原文没有的人）；
+   只有月-日的日期按会议年份补全为 `YYYY-MM-DD`，其余相对时间保留原文；
+   `"null"`「无」「未指定」等字符串按缺失处理（模型常把 JSON null 写成字符串）。
+- 重复提取允许重复候选（接口非幂等，除了批内去重不做跨请求合并）；仅 `confirmed` 可转任务。
 
 ### 8.6 问题提取 `POST /meetings/{id}/issues/extract`
 - 输出（结构化）：`[{ description, follow_up?, source_record_id? }]`。
 - 结构化管线（§3.3，`on_failure="raise"`）：业务校验要求 `description` 非空。
 - 落库：`open_issues`，`status=open`。
+- **确定性收口 `_clean_candidates`**：空描述丢弃、描述截断到 80 字、按归一化内容去重
+  （「深色模式未定」这类近义条目只留一条）；`follow_up` 的 `"null"`/「无」等字符串统一落 `None`，
+  最长 30 字。
 
 ## 九、幂等与失败补偿总则
 

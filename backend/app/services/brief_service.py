@@ -120,19 +120,19 @@ def render_brief_text(outcome: BriefOutcome) -> str:
     brief = outcome.brief
     if brief is None:
         return "本场会议还没有可用资料。"
-    lines: list[str] = ["## 会前速览", brief.headline]
+    lines: list[str] = [f"会前速览：{brief.headline}"]
     if brief.key_points:
         lines.append("")
         lines.extend(f"- {item}" for item in brief.key_points)
     if brief.decisions_needed:
         lines.append("")
-        lines.append("**需会上确认**")
+        lines.append("会上需要拍板：")
         lines.extend(f"- {item}" for item in brief.decisions_needed)
     if brief.risks:
         lines.append("")
-        lines.append("**风险**")
+        lines.append("已知风险：")
         lines.extend(f"- {item}" for item in brief.risks)
     if brief.next_step:
         lines.append("")
-        lines.append(f"**下一步**：{brief.next_step}")
+        lines.append(f"会前最该做：{brief.next_step}")
     return "\n".join(lines)

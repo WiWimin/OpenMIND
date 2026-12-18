@@ -24,6 +24,9 @@ _STATUS_OPEN = "open"
 _STATUS_RESOLVED = "resolved"
 _STATUS_CANCELLED = "cancelled"
 
+# 模型常把「没有下一步」写成字符串，统一按缺失处理
+_NULL_TOKENS = {"", "null", "none", "n/a", "无", "未指定", "待定", "未知", "-"}
+
 _ALLOWED_TRANSITIONS: dict[str, set[str]] = {
     _STATUS_OPEN: {_STATUS_RESOLVED, _STATUS_CANCELLED},
     _STATUS_RESOLVED: set(),
@@ -46,6 +49,42 @@ def _source_record_id(
     return None
 
 
+def _clean_candidates(candidates: list[IssueCandidate]) -> list[IssueCandidate]:
+    """抽取结果收口：去重、去空、描述收敛到一句话。
+
+    实测同一场会里「深色模式未定」会被拆成 2–3 条近似问题，前端问题列表和
+    纪要「待确认」小节都会重复，因此在落库前做一次归一化去重。
+    """
+    cleaned: list[IssueCandidate] = []
+    seen: list[str] = []
+    for candidate in candidates:
+        description = (candidate.description or "").strip(" 　。；;，,")
+        if not description:
+            continue
+        key = "".join(description.split())
+        if any(
+            key == other or (len(key) >= 6 and (key in other or other in key))
+            for other in seen
+        ):
+            continue
+        cleaned.append(
+            candidate.model_copy(
+                update={
+                    "description": description[:80],
+                    "follow_up": _clean_follow_up(candidate.follow_up),
+                }
+            )
+        )
+        seen.append(key)
+    return cleaned
+
+
+def _clean_follow_up(value: str | None) -> str | None:
+    text = (value or "").strip(" 　。；;，,")
+    if text.lower() in _NULL_TOKENS:
+        return None
+    return text[:30] or None
+
 def extract_issues(
     db: Session, *, meeting_id: str, user_id: str, record_ids: list[str]
 ) -> list[OpenIssue]:
@@ -61,6 +100,7 @@ def extract_issues(
         provider=audit.provider_host(config.llm_api_base),
     ):
         candidates = extract_candidates(transcripts, config)
+    candidates = _clean_candidates(candidates)
     issues: list[OpenIssue] = []
     for candidate in candidates:
         issues.append(

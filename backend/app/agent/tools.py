@@ -18,7 +18,14 @@ from sqlalchemy.orm import Session
 
 from app.agent.workflow import WaitForConfirmation
 from app.ai import audit
-from app.ai.prompts import build_chat, build_web_chat
+from app.ai.chat.grounding import (
+    build_premise_check,
+    missing_external_subject,
+    needs_premise_check,
+    parse_premise,
+    premise_instruction,
+)
+from app.ai.prompts import build_chat, build_web_chat, normalize_answer
 from app.ai.websearch import web_search
 from app.core.config import get_settings
 from app.core.exceptions import AppError
@@ -102,6 +109,7 @@ def retrieve(context: AgentContext, inputs: dict) -> dict:
         context_scope=context.options.context_scope,
         include_sources=context.options.include_sources,
         model=context.options.model,
+        phase=getattr(context.session, "scene", ""),
     )
     prepared = prepared_session.prepared
     return {
@@ -117,11 +125,28 @@ def answer_from_context(context: AgentContext, inputs: dict) -> dict:
     question = str(inputs.get("question") or context.question)
     contexts = list(inputs.get("contexts") or [])
     memory_context = str(inputs.get("memory_context") or "")
+    missing = missing_external_subject(question, contexts)
+    if missing:
+        # 与 ChatService 同一套校验：外部主体在证据里没有，就不让模型去编。
+        return {"answer": missing, "insufficient_evidence": True, "kind": None}
     # 与问答链路保持一致的多轮上下文；当前这轮的提问已在 question 里，剔除避免重复
     history = ai_chat_service.load_history(context.db, context.session_id)
     if history and history[-1]["role"] == "user" and history[-1]["content"] == question:
         history = history[:-1]
     client, config = _llm_client(context)
+    premise_note = ""
+    if needs_premise_check(question) and contexts:
+        try:
+            status, note = parse_premise(
+                client.chat(
+                    build_premise_check(question, contexts),
+                    scene="premise_check",
+                    max_tokens=120,
+                ).text
+            )
+            premise_note = premise_instruction(status, note) if note else ""
+        except Exception:  # noqa: BLE001 — 核对失败不阻断回答
+            premise_note = ""
     with ai_audit_service.audit_call(
         context.db,
         user_id=context.user_id,
@@ -129,17 +154,21 @@ def answer_from_context(context: AgentContext, inputs: dict) -> dict:
         model=config.llm_model,
         provider=audit.provider_host(config.llm_api_base),
     ):
-        answer = client.chat(
-            build_chat(
-                {
-                    "question": question,
-                    "contexts": contexts,
-                    "memory_context": memory_context,
-                    "history": history,
-                }
-            ),
-            scene="chat",
-        ).text
+        answer = normalize_answer(
+            client.chat(
+                build_chat(
+                    {
+                        "question": question,
+                        "contexts": contexts,
+                        "memory_context": memory_context,
+                        "history": history,
+                        "phase": getattr(context.session, "scene", ""),
+                        "premise_note": premise_note,
+                    }
+                ),
+                scene="chat",
+            ).text
+        )
     return {
         "answer": answer,
         "insufficient_evidence": False,
