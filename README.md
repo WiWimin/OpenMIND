@@ -241,6 +241,11 @@ OpenMIND/
 - [响应式与视觉走查](docs/test-reports/responsive-layout.md) · [新建会议流程 UX 走查](docs/test-reports/new-meeting-ux-review.md)
 - [AI 输出与 Prompt 评测](docs/test-reports/ai-output-prompt-optimization.md) · [AI 问答 UX 实测](docs/test-reports/ai-chat-ux-optimization.md)
 - [RAG 评测](docs/test-reports/rag-eval-report.md) · [BYOK 审计](docs/test-reports/byok-audit-report.md) · [集成验收](docs/test-reports/integration-acceptance-report.md)
+- [文档勘误清单](docs/test-reports/doc-errata-2026-12.md) — 参赛文档与代码实现的事实核对记录
+
+**交付文档**
+
+- 技术文档 [2.3](docs/OpenMIND-技术文档2.3.docx) · 作品介绍文档 [2.2](docs/OpenMIND-作品介绍文档2.2.docx) · [v1.0.0 发布说明](docs/release-notes-v1.0.0.md)
 
 ## 10. 已知边界
 

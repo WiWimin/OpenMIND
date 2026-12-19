@@ -24,7 +24,7 @@
       </div>
 
       <div class="home__hero-head">
-        <p class="home__greeting">{{ greeting }}，{{ userName }}</p>
+        <h1 class="home__greeting">{{ greeting }}，{{ userName }}</h1>
         <p class="home__summary" :aria-busy="statsLoading">
           已安排 <strong>{{ stats.scheduled }}</strong> 场会议 ·
           <strong>{{ stats.todo }}</strong> 项待办任务
