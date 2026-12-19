@@ -79,7 +79,7 @@ E2E_CHANNEL=msedge E2E_EXPECT_ASR=1 npx playwright test
 
 覆盖：注册/登录、创建会议（对话框“创建”）、上传材料、会议详情、任务页、AI 材料问答与待办提取、音频上传→转写→编辑→确认生成记录、模型配置（LLM BYOK，自定义提供商）、本地工作区降级提示。
 
-结果与证据见 `docs/techdoc-5.0/06-e2e-test-report.md`。
+结果与证据见 `docs/archive/techdoc-5.0/06-e2e-test-report.md`（5.0 期历史记录）与 `docs/test-reports/local-workspace-manual-acceptance.md`。
 
 ## Mock 模式控制
 
