@@ -70,9 +70,18 @@ tests/storage-test/
 frontend/e2e-artifacts/
 backend/.pytest-out.txt
 
-# Generated meeting test corpus (rebuild: cd tests/fixtures/meetings/build && python main.py)
-# 55 MB 的 docx/xlsx/pdf/wav 生成物，不进版本库，避免仓库长期变胖
-tests/fixtures/meetings/
+# Generated meeting test corpus (keep the generator + 可读文本，丢弃二进制产物)
+# 重建：cd tests/fixtures/meetings/build && python main.py
+tests/fixtures/meetings/*/audio/*.wav
+tests/fixtures/meetings/*/audio/*.mp3
+tests/fixtures/meetings/*/materials/*.docx
+tests/fixtures/meetings/*/materials/*.pdf
+tests/fixtures/meetings/*/materials/*.xlsx
+tests/fixtures/meetings/*/materials/*.pptx
+tests/fixtures/meetings/build/_probe.wav
+tests/fixtures/meetings/build/_parts.json
+tests/fixtures/meetings/build/_segments.json
+tests/fixtures/meetings/build/_dlg_*.txt
 
 # AI eval run outputs (dataset + 每次评测的中间产物)
 backend/scripts/eval/chat_ux/
