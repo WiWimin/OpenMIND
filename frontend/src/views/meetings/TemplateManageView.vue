@@ -1,58 +1,65 @@
 <template>
   <section class="template-manage">
-    <!-- 顶部：大搜索栏 + 三个创建入口 -->
-    <div class="template-manage__topbar">
-      <div class="template-manage__search">
-        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" aria-hidden="true">
-          <circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.6" />
-          <path
-            d="m16 16 4.5 4.5"
-            stroke="currentColor"
-            stroke-width="1.6"
-            stroke-linecap="round"
-          />
-        </svg>
-        <input
-          v-model="search"
-          class="template-manage__search-input"
-          type="search"
-          placeholder="搜索模板名称或分类"
-          aria-label="搜索模板"
-        />
+    <!-- 顶部工具行：标题 + 筛选在左，搜索与创建入口在右 -->
+    <div class="template-manage__toolbar">
+      <div class="template-manage__heading">
+        <h1 class="template-manage__title">会议模板中心</h1>
+        <div class="template-manage__filters" role="group" aria-label="模板筛选">
+          <button
+            v-for="filter in FILTERS"
+            :key="filter.value"
+            type="button"
+            class="template-manage__filter"
+            :class="{ 'template-manage__filter--active': activeFilter === filter.value }"
+            :aria-pressed="activeFilter === filter.value"
+            @click="activeFilter = filter.value"
+          >
+            {{ filter.label }}
+          </button>
+        </div>
       </div>
-      <div class="template-manage__create-actions">
-        <AppButton variant="ghost" :loading="uploading" @click="fileEl?.click()">
-          上传模板文件
-        </AppButton>
-        <AppButton variant="ghost" @click="openCreate('ai')">AI 生成模板</AppButton>
-        <AppButton @click="openCreate('manual')">
-          <svg class="template-manage__plus" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+      <div class="template-manage__actions">
+        <div class="template-manage__search">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true">
+            <circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.6" />
             <path
-              d="M8 3v10M3 8h10"
+              d="m16 16 4.5 4.5"
               stroke="currentColor"
-              stroke-width="1.8"
+              stroke-width="1.6"
               stroke-linecap="round"
             />
           </svg>
-          创建模板
-        </AppButton>
-      </div>
-    </div>
-
-    <!-- 大标题 + 筛选 -->
-    <div class="template-manage__title-row">
-      <h1 class="template-manage__title">会议模板中心</h1>
-      <div class="template-manage__filters" role="group" aria-label="模板筛选">
-        <button
-          v-for="filter in FILTERS"
-          :key="filter.value"
-          type="button"
-          class="template-manage__filter"
-          :class="{ 'template-manage__filter--active': activeFilter === filter.value }"
-          @click="activeFilter = filter.value"
-        >
-          {{ filter.label }}
-        </button>
+          <input
+            v-model="search"
+            class="template-manage__search-input"
+            type="search"
+            placeholder="搜索模板名称或分类"
+            aria-label="搜索模板"
+          />
+        </div>
+        <div class="template-manage__create-actions">
+          <AppButton variant="ghost" :loading="uploading" @click="fileEl?.click()">
+            上传模板文件
+          </AppButton>
+          <AppButton variant="ghost" @click="openCreate('ai')">AI 生成模板</AppButton>
+          <AppButton @click="openCreate('manual')">
+            <svg
+              class="template-manage__plus"
+              viewBox="0 0 16 16"
+              width="14"
+              height="14"
+              aria-hidden="true"
+            >
+              <path
+                d="M8 3v10M3 8h10"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+              />
+            </svg>
+            创建模板
+          </AppButton>
+        </div>
       </div>
     </div>
 
@@ -72,7 +79,7 @@
       <EmptyState
         v-else-if="filteredTemplates.length === 0"
         title="没有匹配的模板"
-        description="调整搜索关键词或筛选条件试试。"
+        description="换个关键词，或新建一个自定义模板。"
       />
       <div v-else class="template-grid">
         <article
@@ -107,11 +114,7 @@
               使用模板
             </button>
             <div class="template-card__tools">
-              <button
-                type="button"
-                class="template-card__action"
-                @click="openPreview(template)"
-              >
+              <button type="button" class="template-card__action" @click="openPreview(template)">
                 预览
               </button>
               <button
@@ -185,7 +188,11 @@
           <p v-else-if="previewError" class="tpl-doc__state tpl-doc__state--error">
             {{ previewError }}
           </p>
-          <MarkdownView v-else-if="previewContent" class="tpl-doc__body" :content="previewContent" />
+          <MarkdownView
+            v-else-if="previewContent"
+            class="tpl-doc__body"
+            :content="previewContent"
+          />
           <p v-else class="tpl-doc__state">模板内容为空。</p>
         </div>
       </div>
@@ -482,29 +489,53 @@ onBeforeUnmount(() => {
   gap: var(--space-4);
 }
 
-/* ===== 顶部：大搜索栏 + 创建入口 ===== */
-.template-manage__topbar {
+/* ===== 顶部工具行：标题 + 筛选 / 搜索 + 创建入口 ===== */
+.template-manage__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-bottom: 0.7rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.template-manage__heading {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
+  min-width: 0;
+}
+
+.template-manage__actions {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
 }
 
 .template-manage__search {
   display: flex;
-  flex: 1 1 20rem;
+  flex: 1 1 12rem;
   align-items: center;
   gap: 8px;
-  min-height: 2.75rem;
-  padding: 0 var(--space-4);
+  min-width: 9rem;
+  max-width: 20rem;
+  min-height: 2.5rem;
+  padding: 0 var(--space-3);
   color: var(--color-muted-foreground);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
+  background: var(--color-surface-muted);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  transition:
+    background var(--transition-fast),
+    border-color var(--transition-fast);
 }
 
 .template-manage__search:focus-within {
+  background: var(--color-surface);
   border-color: var(--color-primary);
   box-shadow: var(--focus-ring);
 }
@@ -514,7 +545,7 @@ onBeforeUnmount(() => {
   min-width: 0;
   color: var(--color-foreground);
   font: inherit;
-  font-size: 0.9375rem;
+  font-size: 0.8125rem;
   background: transparent;
   border: 0;
 }
@@ -525,7 +556,6 @@ onBeforeUnmount(() => {
 
 .template-manage__create-actions {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
 }
@@ -534,54 +564,69 @@ onBeforeUnmount(() => {
   margin-right: 2px;
 }
 
-/* ===== 大标题 + 筛选 ===== */
-.template-manage__title-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
 .template-manage__title {
   margin: 0;
   color: var(--color-foreground);
-  font-size: 1.75rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-size: 1.0625rem;
+  font-weight: 620;
+  letter-spacing: -0.015em;
+  white-space: nowrap;
 }
 
 .template-manage__filters {
   display: inline-flex;
-  gap: 4px;
+  gap: 2px;
   padding: 3px;
   background: var(--color-surface-muted);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-pill);
 }
 
 .template-manage__filter {
-  padding: 5px 14px;
+  padding: 4px 12px;
   color: var(--color-muted-foreground);
   font: inherit;
-  font-size: 0.8125rem;
+  font-size: var(--text-xs);
   font-weight: 600;
   background: transparent;
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-pill);
   cursor: pointer;
   transition:
     color var(--transition-fast),
     background var(--transition-fast);
 }
 
+.template-manage__filter:hover {
+  color: var(--color-foreground);
+}
+
 .template-manage__filter--active {
   color: var(--color-primary-strong);
   background: var(--color-surface);
-  box-shadow: var(--shadow-sm);
+  box-shadow: 0 1px 2px rgba(15, 35, 70, 0.06);
 }
 
 .template-grid-wrap {
   min-width: 0;
+}
+
+/* 窄屏：搜索与创建入口整体换到第二行，避免挤成两行按钮 */
+@media (max-width: 1200px) {
+  .template-manage__actions {
+    flex: 1 1 100%;
+    margin-left: 0;
+  }
+
+  .template-manage__search {
+    max-width: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .template-manage__actions,
+  .template-manage__create-actions {
+    flex-wrap: wrap;
+  }
 }
 
 .template-grid__state {
@@ -602,37 +647,38 @@ onBeforeUnmount(() => {
   overflow: hidden;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-sm);
-  transition:
-    border-color var(--transition-fast),
-    box-shadow var(--transition-fast),
-    transform var(--transition-fast);
+  border-radius: var(--radius-lg);
+  box-shadow: none;
+  transition: border-color var(--transition-fast);
 }
 
 .template-card:hover {
-  border-color: rgba(21, 94, 239, 0.35);
-  box-shadow: var(--shadow-md);
-  transform: translateY(-2px);
+  border-color: var(--color-border-strong);
 }
 
-/* 蓝色渐变头图：分类小标签 + 大标题 + 描述行 */
+.template-card:focus-within {
+  border-color: var(--color-primary-border);
+  box-shadow: var(--focus-ring);
+}
+
+/* 蓝色浅底头图：分类小标签 + 标题 + 预览行（纯色，不用渐变） */
 .template-card__hero {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  padding: var(--space-4) var(--space-4) var(--space-3);
-  background: linear-gradient(180deg, var(--color-primary-soft) 0%, var(--color-surface) 100%);
+  padding: var(--space-4);
+  background: var(--color-surface-strong);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .template-card__category {
   align-self: flex-start;
   padding: 1px 9px;
   color: var(--color-primary-strong);
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   font-weight: 650;
-  background: rgba(255, 255, 255, 0.75);
-  border: 1px solid rgba(21, 94, 239, 0.16);
+  background: var(--color-primary-soft);
+  border: 1px solid var(--color-primary-border);
   border-radius: var(--radius-pill);
 }
 
@@ -640,8 +686,9 @@ onBeforeUnmount(() => {
   margin: 0;
   overflow: hidden;
   color: var(--color-foreground);
-  font-size: 1.0625rem;
-  font-weight: 700;
+  font-size: 1rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
   line-height: 1.35;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -662,14 +709,15 @@ onBeforeUnmount(() => {
 .template-card__tag {
   flex: 0 0 auto;
   padding: 1px 7px;
-  font-size: 0.625rem;
+  font-size: var(--text-xs);
   font-weight: 650;
   border-radius: var(--radius-pill);
 }
 
 .template-card__tag--success {
-  color: var(--color-up);
-  background: var(--color-up-soft, rgba(22, 163, 74, 0.12));
+  color: var(--color-ok);
+  background: var(--color-ok-soft);
+  border: 1px solid var(--color-ok-border);
 }
 
 /* 元信息行：来源 + 默认徽标 */
@@ -682,7 +730,7 @@ onBeforeUnmount(() => {
 
 .template-card__source {
   color: var(--color-subtle-foreground);
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   font-weight: 600;
 }
 
@@ -761,7 +809,7 @@ onBeforeUnmount(() => {
   padding: 3px 8px;
   color: var(--color-primary-strong);
   font: inherit;
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   font-weight: 600;
   background: transparent;
   border: 0;
@@ -784,7 +832,7 @@ onBeforeUnmount(() => {
 }
 
 .template-card__action--danger:hover:not(:disabled) {
-  background: rgba(220, 38, 38, 0.08);
+  background: var(--color-down-soft);
 }
 
 /* ===== 模板文档预览 ===== */
@@ -804,7 +852,7 @@ onBeforeUnmount(() => {
 .tpl-doc__chip {
   padding: 1px 9px;
   color: var(--color-primary-strong);
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   font-weight: 650;
   background: var(--color-primary-soft);
   border-radius: var(--radius-pill);
@@ -818,17 +866,16 @@ onBeforeUnmount(() => {
 .tpl-doc__file {
   color: var(--color-subtle-foreground);
   font-family: var(--font-mono);
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
 }
 
 /* 纸张感正文区：像打开一份文档 */
 .tpl-doc__paper {
   min-height: 16rem;
   padding: var(--space-5) var(--space-6);
-  background: #ffffff;
+  background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow-sm);
 }
 
 .tpl-doc__body {

@@ -411,7 +411,7 @@ watch(
 .hit-item__score-value {
   color: var(--color-accent-strong);
   font-family: var(--font-mono);
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -514,7 +514,7 @@ watch(
 
 .doc-item__meta {
   color: var(--color-muted-foreground);
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
 }
 
 .doc-item__delete {
@@ -522,7 +522,7 @@ watch(
   padding: 3px 8px;
   color: var(--color-muted-foreground);
   font: inherit;
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   background: transparent;
   border: 0;
   border-radius: var(--radius-sm);

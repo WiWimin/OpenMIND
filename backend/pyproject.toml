@@ -12,6 +12,10 @@ src = ["app", "tests"]
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
 
+[tool.ruff.lint.per-file-ignores]
+# 评测脚本里有大量中文提示与样例字符串，拆行反而更难读
+"scripts/eval/*.py" = ["E501"]
+
 [tool.ruff.lint.isort]
 known-first-party = ["app", "tests"]
 

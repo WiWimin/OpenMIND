@@ -7,8 +7,15 @@ from typing import Any, Protocol
 
 from pydantic import BaseModel, Field
 
+from app.ai.chat.grounding import (
+    build_premise_check,
+    missing_external_subject,
+    needs_premise_check,
+    parse_premise,
+    premise_instruction,
+)
 from app.ai.llm import LLMClient, LLMDelta
-from app.ai.prompts import build_chat, build_deliverable, build_web_chat
+from app.ai.prompts import build_chat, build_deliverable, build_web_chat, normalize_answer
 from app.ai.structured import run_structured
 from app.ai.websearch import WebResult, web_search
 from app.core.exceptions import AppError
@@ -85,6 +92,20 @@ class ChatPreparation:
     has_evidence: bool
     # 多轮上下文：按角色组织的历史消息（{"role","content"}），供 build_chat 注入
     history: list[dict[str, str]] = field(default_factory=list)
+    # 阶段（preprocess / minutes / asr）：影响提示词对「计划 vs 已发生」的判断
+    phase: str = ""
+
+
+# 来源卡里的摘录只用于让用户扫一眼定位，不用于模型推理（模型拿完整上下文）
+_SOURCE_EXCERPT_LIMIT = 240
+
+
+def _clip_excerpt(text: str, limit: int = _SOURCE_EXCERPT_LIMIT) -> str:
+    cleaned = " ".join(text.split())
+    if len(cleaned) <= limit:
+        return cleaned
+    return f"{cleaned[:limit]}…"
+
 
 
 class Retriever(Protocol):
@@ -117,6 +138,7 @@ class ChatService:
         history: list[dict[str, str]] | None = None,
         mode: str = "plan",
         allow_web: bool = True,
+        phase: str = "",
     ) -> ChatAnswer:
         prepared = self.prepare(
             question,
@@ -126,6 +148,7 @@ class ChatService:
             records=records,
             memory_context=memory_context,
             history=history,
+            phase=phase,
         )
         if not prepared.has_evidence:
             if not allow_web:
@@ -161,15 +184,25 @@ class ChatService:
                 content_md=deliverable.content_md,
             )
         else:
+            missing = missing_external_subject(question, contexts)
+            if missing:
+                # 竞争对手/行业这类外部主体在证据里没出现，模型再问也是编，直接说没有。
+                return ChatAnswer(
+                    answer=missing,
+                    sources=prepared.sources,
+                    insufficient_evidence=True,
+                )
             messages = build_chat(
                 {
                     "question": question,
                     "contexts": contexts,
                     "memory_context": memory_context,
                     "history": prepared.history,
+                    "phase": phase,
+                    "premise_note": self._premise_note(question, contexts),
                 }
             )
-            answer = self.llm.chat(messages, scene="chat").text
+            answer = normalize_answer(self.llm.chat(messages, scene="chat").text)
         return ChatAnswer(
             answer=answer,
             sources=prepared.sources,
@@ -187,6 +220,7 @@ class ChatService:
         records: list[RecordContext] | None = None,
         memory_context: str = "",
         history: list[dict[str, str]] | None = None,
+        phase: str = "",
     ) -> ChatPreparation:
         """同步完成检索与上下文收集（不含 LLM 调用），供流式回答复用。"""
         chunks = self.retriever.retrieve(
@@ -196,16 +230,22 @@ class ChatService:
             current_meeting_id=current_meeting_id,
         )
         record_context = [] if scope == "knowledge_base" else (records or [])
-        contexts = [chunk.excerpt for chunk in chunks]
-        contexts.extend(
-            f"[记录 {record.record_id}] {record.content}" for record in record_context
-        )
+        # 上下文带来源标签：模型才能说清「谁说的 / 出自哪份资料」，
+        # 编号顺序与 sources 保持一致，供回答里引用【资料1】【记录1】。
+        kind = "知识库" if scope == "knowledge_base" else "资料"
+        contexts: list[str] = []
+        for index, chunk in enumerate(chunks, start=1):
+            name = getattr(chunk, "document_name", None)
+            label = f"【{kind}{index}：{name}】" if name else f"【{kind}{index}】"
+            contexts.append(f"{label}\n{chunk.excerpt}")
+        for index, record in enumerate(record_context, start=1):
+            contexts.append(f"【记录{index}】\n{record.content}")
         sources = [
             Source(
                 meeting_id=chunk.meeting_id,
                 material_id=chunk.material_id,
                 record_id=chunk.record_id,
-                excerpt=chunk.excerpt,
+                excerpt=_clip_excerpt(chunk.excerpt),
                 document_id=getattr(chunk, "document_id", None),
                 document_name=getattr(chunk, "document_name", None),
             )
@@ -216,7 +256,7 @@ class ChatService:
                 meeting_id=record.meeting_id,
                 material_id=None,
                 record_id=record.record_id,
-                excerpt=record.content[:500],
+                excerpt=_clip_excerpt(record.content),
             )
             for record in record_context
         )
@@ -227,6 +267,7 @@ class ChatService:
             sources=sources,
             has_evidence=bool(chunks or record_context),
             history=list(history or []),
+            phase=phase,
         )
 
     async def answer_stream(
@@ -244,12 +285,20 @@ class ChatService:
         `thinking` 透传给 LLM：关闭时按模型能力不请求思考模式。
         """
         if prepared.has_evidence:
+            missing = missing_external_subject(prepared.question, prepared.contexts)
+            if missing:
+                yield LLMDelta(missing, "content")
+                return
             messages = build_chat(
                 {
                     "question": prepared.question,
                     "contexts": prepared.contexts,
                     "memory_context": prepared.memory_context,
                     "history": prepared.history,
+                    "phase": prepared.phase,
+                    "premise_note": self._premise_note(
+                        prepared.question, prepared.contexts
+                    ),
                 }
             )
             async for chunk in self.llm.astream_chat_events(
@@ -297,6 +346,28 @@ class ChatService:
             return
         if not notice_sent:
             yield LLMDelta(refusal, "content")
+
+    def _premise_note(self, question: str, contexts: list[str]) -> str:
+        """带断言的问题（「既然…」）先做一次一句话核对，失败就不注入。
+
+        核对是尽力而为：模型或网络异常时返回空串，正式回答按原提示词进行，
+        不因为这一步失败而挡住回答。
+        """
+        if not contexts or not needs_premise_check(question):
+            return ""
+        try:
+            text = self.llm.chat(
+                build_premise_check(question, contexts),
+                scene="premise_check",
+                max_tokens=120,
+            ).text
+        except Exception as exc:  # noqa: BLE001 — 核对失败不阻塞回答
+            logger.warning("前提核对失败，跳过：%s", type(exc).__name__)
+            return ""
+        status, note = parse_premise(text)
+        if not note:
+            return ""
+        return premise_instruction(status, note)
 
     def _answer_with_web(self, question: str) -> ChatAnswer:
         """资料无证据 → 两段式联网补救（答案层，不进入检索层）。

@@ -60,8 +60,9 @@ async function createMeeting(payload: MeetingFormPayload): Promise<void> {
     void ws.createMeetingLocal(created.meeting_id, created.title, categoryId)
     open.value = false
     toast.success('会议已创建')
+    // 创建后直达资料预处理（跳过已移除的 3 卡片中间页）
     await router.push({
-      name: ROUTE_NAMES.newMeeting,
+      name: ROUTE_NAMES.preprocess,
       query: { meetingId: created.meeting_id },
     })
   } catch (caught) {

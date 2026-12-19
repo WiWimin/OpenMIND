@@ -37,8 +37,8 @@ withDefaults(
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  min-height: 2.4rem;
-  padding: var(--space-2) var(--space-4);
+  min-height: 2.25rem;
+  padding: 0.5rem var(--space-4);
   border: 1px solid transparent;
   border-radius: var(--radius-md);
   font: inherit;
@@ -53,10 +53,6 @@ withDefaults(
     transform var(--transition-fast);
 }
 
-.app-button:not(:disabled):hover {
-  transform: translateY(-1px);
-}
-
 .app-button:not(:disabled):active {
   transform: translateY(0);
 }
@@ -66,7 +62,7 @@ withDefaults(
 }
 
 .app-button--sm {
-  min-height: 1.9rem;
+  min-height: 2rem;
   padding: 0 var(--space-3);
   font-size: 0.75rem;
   border-radius: var(--radius-sm);
@@ -80,7 +76,7 @@ withDefaults(
 
 .app-button--primary:hover:not(:disabled) {
   background: var(--color-primary-strong);
-  box-shadow: 0 6px 16px rgba(21, 94, 239, 0.24);
+  box-shadow: 0 2px 8px rgba(21, 94, 239, 0.18);
 }
 
 .app-button--ghost {
@@ -97,13 +93,13 @@ withDefaults(
 
 .app-button--danger {
   color: #ffffff;
-  background: #dc2626;
+  background: var(--color-down);
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
 }
 
 .app-button--danger:hover:not(:disabled) {
   background: #b91c1c;
-  box-shadow: 0 6px 16px rgba(220, 38, 38, 0.24);
+  box-shadow: 0 2px 8px rgba(220, 38, 38, 0.18);
 }
 
 .app-button:disabled {
@@ -127,7 +123,7 @@ withDefaults(
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 600px) {
   .app-button {
     min-height: 2.75rem;
   }

@@ -8,7 +8,7 @@
 [![Vue](https://img.shields.io/badge/Vue-3-4FC08D?logo=vuedotjs&logoColor=white)](frontend/package.json)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16%20%2B%20pgvector-4169E1?logo=postgresql&logoColor=white)](docs/database.md)
 
-![OpenMIND 首页](docs/assets/sidebar-home.png)
+![OpenMIND 首页](docs/assets/home-dashboard.png)
 
 ---
 
@@ -39,6 +39,10 @@ OpenMIND 是面向**个人参会者**的 AI 会议助理。它不替代会议软
 | | 本地工作区 | File System Access API 双向同步：三方对账、`client_op_id` 幂等、`expected_version` 乐观锁 |
 | | 个人知识库 / 记忆中心 | 知识库独立检索（不与会议内容混检）；个人画像注入 Prompt 且截断 ≤500 字 |
 | | 可靠性 | 统一错误体、限流、AI 调用审计与成本估算、异步任务队列 + 独立 worker |
+| | 界面与流程 | 统一底纸 + 发丝线卡片的极简视觉基线；三步流程（预处理 → 转写 → 会后）共享外壳，可前进、可逐步返回，步骤条随时点回 |
+
+![三阶段流程 · 资料预处理](docs/assets/flow-preprocess.png)
+
 
 ## 3. 核心设计
 
@@ -154,10 +158,10 @@ cd frontend && npm install && npm run dev
 | 目标 | 命令 |
 | --- | --- |
 | 后端 Lint | `cd backend && ruff check .` |
-| 后端测试 | `cd backend && pytest`（745 passed / 5 skipped） |
+| 后端测试 | `cd backend && pytest`（736 用例） |
 | 前端类型检查 | `cd frontend && npm run typecheck` |
 | 前端 Lint | `cd frontend && npm run lint` |
-| 前端单测 | `cd frontend && npm run test`（91 文件 / 508 用例） |
+| 前端单测 | `cd frontend && npm run test`（93 文件 / 531 用例） |
 | 浏览器 E2E | `cd frontend && npm run test:e2e`（需模型与 ASR 配置） |
 | 前端构建 | `cd frontend && npm run build` |
 | 一键全量 | `scripts/test.ps1`（Windows）/ `scripts/test.sh` |
@@ -165,6 +169,8 @@ cd frontend && npm install && npm run dev
 | 数据库迁移 | `alembic upgrade head`；新增结构必须附带迁移文件 |
 | 本地 FunASR | `scripts/asr.ps1 up` / `scripts/asr.sh up` |
 | AI / RAG 自检 | `cd backend && python scripts/check_ai.py` · `check_rag.py` · `eval_rag.py` |
+| AI 问答实测 | `cd backend && python scripts/eval/eval_chat_ux.py`（10 场会议 × 20 问，需后端与 worker 运行） |
+| 会议语料生成 | `cd tests/fixtures/meetings/build && python main.py`（依赖 python-docx / openpyxl / python-pptx / reportlab / pymupdf） |
 
 CI（[`.github/workflows/ci.yml`](.github/workflows/ci.yml)）在每次 push / PR 上跑「后端 ruff + pytest」与「前端 typecheck + lint + test + build」，只做检查，不包含自动部署。
 
@@ -175,15 +181,18 @@ CI（[`.github/workflows/ci.yml`](.github/workflows/ci.yml)）在每次 push / P
 ```text
 OpenMIND/
 ├── frontend/                     # Vue 3 + TypeScript + Vite
-│   └── src/
-│       ├── api/                  # 接口封装与 SSE 客户端
-│       ├── components/           # 通用组件 + Agent 卡片（确认门 / 速览 / 推理链）
-│       ├── composables/          # 列表、提示、本地工作区等组合式函数
-│       ├── config/               # 快捷动作注册表、特性开关
-│       ├── services/localSync/   # 本地同步：manifest / reconcile / runSync
-│       ├── layouts/ router/ stores/ types/ utils/ views/
-│       ├── tests/ e2e/           # Vitest 单测与 Playwright E2E
-│       └── package.json
+│   ├── src/
+│   │   ├── api/                  # 接口封装与 SSE 客户端
+│   │   ├── assets/               # 主题令牌、图标与底纸（backdrops/）
+│   │   ├── components/           # 通用组件、统一底纸 AppBackdrop、Agent 卡片（确认门 / 速览 / 推理链）
+│   │   ├── composables/          # 列表、提示、本地工作区等组合式函数
+│   │   ├── config/               # 快捷动作注册表、特性开关
+│   │   ├── services/localSync/   # 本地同步：manifest / reconcile / runSync
+│   │   ├── layouts/ router/ stores/ types/ utils/ views/
+│   │   └── main.ts
+│   ├── tests/                    # Vitest 单测
+│   ├── e2e/                      # Playwright 端到端
+│   └── package.json
 ├── backend/                      # FastAPI
 │   ├── app/
 │   │   ├── main.py               # 应用工厂：CORS、异常处理、路由挂载
@@ -197,10 +206,13 @@ OpenMIND/
 │   │   └── ai/                   # LLM、Embedding、RAG、Prompt、解析、ASR
 │   ├── alembic/versions/         # 迁移 0001–0033
 │   ├── scripts/                  # check_ai / check_rag / eval_rag / reindex_all
+│   │   └── eval/                 # AI 问答与补丁对比评测（结果落在本地，不入库）
 │   └── tests/                    # pytest（API / 单元 / 集成）
+├── tests/fixtures/meetings/      # 会议测试语料：build/ 生成器与文本真值入库，音视频/文档产物本地生成
 ├── docker/                       # compose.dev.yml 与 .env.example
 ├── docs/                         # 设计契约、决策日志与素材
-│   └── assets/                   # README 截图与设计稿
+│   ├── assets/                   # README 截图与架构图
+│   └── test-reports/             # 走查、验收与评测报告
 ├── scripts/                      # 开发 / 测试 / 数据库校验 / ASR 脚本
 └── storage/                      # 运行时文件（不提交真实会议资料）
 ```
@@ -222,7 +234,13 @@ OpenMIND/
 **过程**
 
 - [需求说明](docs/requirements.md) · [模块规划](docs/module-task-plan.md) · [开发规范](docs/module-development-spec.md)
-- [开发指南](docs/development.md) · [测试策略](docs/testing.md) · [贡献指南](CONTRIBUTING.md)
+- [开发指南](docs/development.md) · [测试策略](docs/testing.md) · [测试语料方案](docs/test-corpus-plan.md) · [贡献指南](CONTRIBUTING.md)
+
+**走查与评测报告**（`docs/test-reports/`）
+
+- [响应式与视觉走查](docs/test-reports/responsive-layout.md) · [新建会议流程 UX 走查](docs/test-reports/new-meeting-ux-review.md)
+- [AI 输出与 Prompt 评测](docs/test-reports/ai-output-prompt-optimization.md) · [AI 问答 UX 实测](docs/test-reports/ai-chat-ux-optimization.md)
+- [RAG 评测](docs/test-reports/rag-eval-report.md) · [BYOK 审计](docs/test-reports/byok-audit-report.md) · [集成验收](docs/test-reports/integration-acceptance-report.md)
 
 ## 10. 已知边界
 

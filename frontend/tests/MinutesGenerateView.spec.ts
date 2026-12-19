@@ -73,4 +73,12 @@ describe('MinutesGenerateView 页面结构', () => {
     expect(wrapper.findComponent({ name: 'AgentChat' }).exists()).toBe(true)
     expect(wrapper.findComponent({ name: 'AgentDocDrawer' }).exists()).toBe(true)
   })
+
+  it('主栏不再展示产出概览摘要卡（纪要/行动项/待解问题计数）', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+
+    expect(wrapper.find('.overview').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('待解问题')
+  })
 })

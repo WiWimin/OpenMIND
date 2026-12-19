@@ -106,6 +106,29 @@ _RECORD_KEEP = 5
 _RECORD_CHAR_LIMIT = 4000
 
 
+def _record_query(question: str, history: list[dict[str, str]] | None) -> str:
+    """指代型追问：把上一轮用户问题并入记录词面预筛。
+
+    「那甲呢」「那质保呢」这类问句自身几乎没有信息量，单看它一定会被判无关；
+    并入上一轮问题后才能命中对应记录，回答也不必再反问用户。
+    """
+    stripped = (question or "").strip()
+    if not history:
+        return stripped
+    follows = stripped.startswith(("那", "这", "它", "他", "她")) or len(stripped) <= 14
+    if not follows:
+        return stripped
+    previous = next(
+        (
+            item.get("content") or ""
+            for item in reversed(history)
+            if item.get("role") == "user" and (item.get("content") or "").strip()
+        ),
+        "",
+    )
+    return f"{previous} {stripped}".strip() if previous else stripped
+
+
 def _relevant_record_context(
     db: Session,
     meeting_id: str,
@@ -122,13 +145,21 @@ def _relevant_record_context(
     误判为「无证据」而误触联网确认门。
     """
     records = record_repository.list_recent_by_meeting(db, meeting_id, limit=limit)
+    scores = {record.record_id: char_overlap(question, record.content) for record in records}
     relevant = [
         record
         for record in records
-        if char_overlap(question, record.content) >= RECORD_MIN_SCORE
+        if scores[record.record_id] >= RECORD_MIN_SCORE
     ]
     if not relevant:
-        return []
+        # 记录较少时，只要有任一条与问题有词面交集就整体纳入：词面门对
+        # 「和乙的谈判什么时候完成」这类短问句天然低分（实测 0.14–0.22），
+        # 少量记录全给模型、由回答契约约束「没有就说没有」，比无辜拒答更可接受。
+        # 但完全零交集（问年度预算、记录却在讲排期）仍返回空，证据门必须真生效，
+        # 否则「有记录 = 永远有证据」，联网确认门与拒答路径都会失效。
+        if len(records) > 6 or not any(score > 0 for score in scores.values()):
+            return []
+        relevant = list(records)
     # 最新在前取 top-k，再恢复为时间顺序（与 _recent_record_context 一致）
     relevant.sort(
         key=lambda record: (record.created_at, record.record_id), reverse=True
@@ -245,6 +276,7 @@ def chat(
     mode: str = "plan",
     allow_web: bool = True,
     history: list[dict[str, str]] | None = None,
+    phase: str = "",
 ) -> ChatAnswer:
     meeting_service.get_mutable_meeting(db, meeting_id, user_id)
     service = _chat_service(db, user_id, model)
@@ -265,12 +297,17 @@ def chat(
             records=(
                 []
                 if context_scope == "knowledge_base"
-                else _relevant_record_context(db, meeting_id, question=question)
+                else _relevant_record_context(
+                    db,
+                    meeting_id,
+                    question=_record_query(question, history),
+                )
             ),
             memory_context=memory_service.memory_context_for(db, user_id, "chat"),
             history=history,
             mode=mode,
             allow_web=allow_web,
+            phase=phase,
         )
 
 
@@ -294,6 +331,7 @@ def prepare_chat(
     include_sources: bool,
     model: str | None = None,
     history: list[dict[str, str]] | None = None,
+    phase: str = "",
 ) -> ChatStreamSession:
     """同步校验与上下文收集：404 归属、400 模型未配置在流开始前返回。"""
     meeting_service.get_mutable_meeting(db, meeting_id, user_id)
@@ -306,10 +344,15 @@ def prepare_chat(
         records=(
             []
             if context_scope == "knowledge_base"
-            else _relevant_record_context(db, meeting_id, question=question)
+            else _relevant_record_context(
+                db,
+                meeting_id,
+                question=_record_query(question, history),
+            )
         ),
         memory_context=memory_service.memory_context_for(db, user_id, "chat"),
         history=history,
+        phase=phase,
     )
     return ChatStreamSession(
         service=service,
@@ -332,7 +375,7 @@ def organize(
     audio_id: str | None = None,
     model: str | None = None,
 ) -> OrganizeOutcome:
-    meeting_service.get_mutable_meeting(db, meeting_id, user_id)
+    meeting = meeting_service.get_mutable_meeting(db, meeting_id, user_id)
     transcripts, source_ids = _resolve_organize_transcripts(
         db,
         meeting_id=meeting_id,
@@ -344,12 +387,16 @@ def organize(
     config = resolve_model_config(
         db, user_id, purpose=ModelPurpose.chat, model_override=model
     )
+    meeting_time = getattr(meeting, "meeting_time", None) or getattr(
+        meeting, "created_at", None
+    )
     messages = build_organize(
         {
             "record_transcripts": transcripts,
             "style": style,
             "task": task.value,
             "instruction": instruction,
+            "meeting_date": meeting_time.date().isoformat() if meeting_time else "",
         }
     )
     with ai_audit_service.audit_call(

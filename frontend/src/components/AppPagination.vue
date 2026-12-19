@@ -51,7 +51,7 @@ function go(next: number): void {
   font-size: 0.875rem;
 }
 
-@media (max-width: 560px) {
+@media (max-width: 600px) {
   .pagination__info {
     font-size: 0.8125rem;
   }

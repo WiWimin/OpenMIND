@@ -1,85 +1,80 @@
 <template>
   <section class="stage-shell">
-    <div class="stage-shell__card">
-      <div class="stage-shell__head">
-        <div class="stage-shell__intro">
-          <h1 class="stage-shell__title">{{ title }}</h1>
-          <p v-if="description" class="stage-shell__description">{{ description }}</p>
-        </div>
-
-        <div class="stage-shell__meeting">
-          <label class="stage-bar__select">
-            <span class="stage-bar__sr">选择会议</span>
-            <select
-              :value="meetingId"
-              :disabled="meetingsLoading || meetings.length === 0"
-              @change="onSelect"
-            >
-              <option v-if="meetings.length === 0" value="">暂无会议</option>
-              <option v-for="item in meetings" :key="item.meeting_id" :value="item.meeting_id">
-                {{ item.title }}（{{ statusLabel(item.status) }}）
-              </option>
-            </select>
-          </label>
-          <button type="button" class="stage-bar__create" @click="openCreate">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" aria-hidden="true">
-              <path
-                d="M12 5.5v13M5.5 12h13"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-              />
-            </svg>
-            新建会议
-          </button>
-          <slot name="actions" />
-        </div>
+    <!-- 当前会议：始终显示在页面最上方，避免进入流程后不知道在操作哪场会议 -->
+    <div v-if="meeting" class="stage-shell__context">
+      <!-- 返回：左侧一枚箭头 + 「返回」，随当前步自动指向上一环节 -->
+      <button
+        v-if="prevTarget"
+        type="button"
+        class="stage-shell__back"
+        :aria-label="`返回：${prevLabel}`"
+        @click="goPrev"
+      >
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" aria-hidden="true">
+          <path
+            d="M20 12H5m0 0 5.5-5.5M5 12l5.5 5.5"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+        <span>返回</span>
+      </button>
+      <span v-if="prevTarget" class="stage-shell__context-divider" aria-hidden="true" />
+      <div class="stage-shell__context-main">
+        <span class="stage-shell__context-label">当前会议</span>
+        <select
+          class="stage-shell__select"
+          aria-label="切换会议"
+          :value="meetingId"
+          @change="onPickMeeting"
+        >
+          <option v-for="item in meetings" :key="item.meeting_id" :value="item.meeting_id">
+            {{ item.title }}
+          </option>
+        </select>
+        <StatusBadge
+          class="stage-shell__context-badge"
+          :label="meetingStatusMeta[meeting.status].label"
+          :tone="meetingStatusMeta[meeting.status].tone"
+        />
+        <span v-if="meeting.status === 'archived'" class="stage-shell__context-hint">
+          已归档会议为只读，不能导入资料或编辑
+        </span>
       </div>
 
-      <nav class="stage-steps" aria-label="会议流程">
-        <RouterLink
-          v-for="(step, index) in steps"
-          :key="step.key"
-          class="stage-step"
-          :class="{
-            'stage-step--active': step.key === stage,
-            'stage-step--done': index < activeIndex,
-          }"
-          :to="step.to"
-        >
-          <span class="stage-step__index">{{ index + 1 }}</span>
-          <span class="stage-step__label">{{ step.label }}</span>
-          <svg
-            v-if="index < steps.length - 1"
-            class="stage-step__divider"
-            viewBox="0 0 24 24"
-            width="12"
-            height="12"
-            fill="none"
-            aria-hidden="true"
+      <!-- 三步流程进度条：当前步高亮，已走过的步骤可点回，避免靠侧栏猜顺序 -->
+      <nav class="stage-shell__steps" aria-label="流程步骤">
+        <template v-for="(step, index) in STEPS" :key="step.key">
+          <RouterLink
+            class="stage-step"
+            :class="{
+              'stage-step--active': index === currentIndex,
+              'stage-step--done': index < currentIndex,
+            }"
+            :to="stepTarget(step)"
+            :title="step.label"
           >
-            <path
-              d="M9 5.5 15.5 12 9 18.5"
-              stroke="currentColor"
-              stroke-width="1.8"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
-        </RouterLink>
+            <span class="stage-step__index">{{ index + 1 }}</span>
+            <span class="stage-step__label">{{ step.label }}</span>
+          </RouterLink>
+          <span v-if="index < STEPS.length - 1" class="stage-step__sep" aria-hidden="true" />
+        </template>
       </nav>
+    </div>
+
+    <!-- 流程返回 + 页面级操作：左侧一枚「返回」，右侧留给页面自己的动作 -->
+    <div v-if="$slots.actions" class="stage-shell__actions">
+      <slot name="actions" />
     </div>
 
     <ErrorMessage v-if="error" :error="error" retryable @retry="loadMeeting" />
 
-    <div class="stage-shell__body">
+    <div class="stage-shell__body" :aria-busy="loading">
       <LoadingSpinner v-if="loading" class="stage-shell__state" />
 
-      <EmptyState
-        v-else-if="!meeting"
-        title="先选择一场会议"
-        description="选择已有会议或新建一场会议，Agent 会基于该会议的上下文继续处理。"
-      >
+      <EmptyState v-else-if="!meeting" title="先选择一场会议">
         <AppButton @click="openCreate">新建会议</AppButton>
       </EmptyState>
 
@@ -95,7 +90,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 
 import * as meetingsApi from '@/api/meetings'
 import AppButton from '@/components/AppButton.vue'
@@ -103,8 +98,9 @@ import CreateMeetingDialog from '@/components/CreateMeetingDialog.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import ErrorMessage from '@/components/ErrorMessage.vue'
 import LoadingSpinner from '@/components/LoadingSpinner.vue'
+import StatusBadge from '@/components/StatusBadge.vue'
 import { ROUTE_NAMES } from '@/constants/routeNames'
-import type { Meeting, MeetingStatus } from '@/types/meeting'
+import type { Meeting } from '@/types/meeting'
 import { meetingStatusMeta } from '@/utils/statusLabels'
 
 type StageKey = 'preprocess' | 'asr' | 'minutes'
@@ -114,6 +110,15 @@ const props = defineProps<{
   title: string
   description?: string
 }>()
+
+/** 流程步骤顺序：资料预处理 → 录音转写 → 会后处理 */
+const STEPS: { key: StageKey; label: string; route: string }[] = [
+  { key: 'preprocess', label: '资料预处理', route: ROUTE_NAMES.preprocess },
+  { key: 'asr', label: '录音转写', route: ROUTE_NAMES.asr },
+  { key: 'minutes', label: '会后处理', route: ROUTE_NAMES.minutesGenerate },
+]
+
+const currentIndex = computed(() => STEPS.findIndex((step) => step.key === props.stage))
 
 const route = useRoute()
 const router = useRouter()
@@ -125,29 +130,6 @@ const meeting = ref<Meeting | null>(null)
 const loading = ref(false)
 const error = ref<unknown>(null)
 const createDialog = ref<InstanceType<typeof CreateMeetingDialog> | null>(null)
-
-const steps = computed(() => {
-  const query = meetingId.value ? { meetingId: meetingId.value } : {}
-  return [
-    {
-      key: 'preprocess' as const,
-      label: '资料预处理',
-      to: { name: ROUTE_NAMES.preprocess, query },
-    },
-    { key: 'asr' as const, label: '实时录音转写', to: { name: ROUTE_NAMES.asr, query } },
-    {
-      key: 'minutes' as const,
-      label: '会后智能处理',
-      to: { name: ROUTE_NAMES.minutesGenerate, query },
-    },
-  ]
-})
-
-const activeIndex = computed(() => steps.value.findIndex((step) => step.key === props.stage))
-
-function statusLabel(status: MeetingStatus): string {
-  return meetingStatusMeta[status]?.label ?? status
-}
 
 function syncQuery(): void {
   const current = String(route.query.meetingId ?? '')
@@ -202,11 +184,46 @@ function select(id: string): void {
   void loadMeeting()
 }
 
-function onSelect(event: Event): void {
-  const target = event.target as HTMLSelectElement
-  if (target.value) {
-    select(target.value)
+/** 顶部会议下拉切换：选择后保持在当前流程步骤 */
+function onPickMeeting(event: Event): void {
+  const id = (event.target as HTMLSelectElement).value
+  if (id && id !== meetingId.value) {
+    select(id)
   }
+}
+
+/** 步骤跳转：始终带上当前会议，避免换步骤时被换成另一场会议 */
+function stepTarget(step: { route: string }): RouteLocationRaw {
+  return { name: step.route, query: meetingId.value ? { meetingId: meetingId.value } : {} }
+}
+
+/**
+ * 返回的目标：第一步之前是「会议管理」，之后各步回退到上一环节。
+ * 会议管理不隐藏侧栏之外的上下文，直接带列表页，不带 meetingId。
+ */
+const prevTarget = computed<{ name: string; label: string; query?: Record<string, string> } | null>(() => {
+  if (currentIndex.value < 0) {
+    return null
+  }
+  if (currentIndex.value === 0) {
+    return { name: ROUTE_NAMES.meetings, label: '会议管理' }
+  }
+  const step = STEPS[currentIndex.value - 1]
+  return {
+    name: step.route,
+    label: step.label,
+    ...(meetingId.value ? { query: { meetingId: meetingId.value } } : {}),
+  }
+})
+
+const prevLabel = computed(() => prevTarget.value?.label ?? '')
+
+function goPrev(): void {
+  const target = prevTarget.value
+  if (!target) {
+    return
+  }
+  void router.push({ name: target.name, ...(target.query ? { query: target.query } : {}) })
 }
 
 function openCreate(): void {
@@ -241,17 +258,186 @@ onMounted(() => {
   height: 100%;
 }
 
-/* 页头卡片：左侧标题与会议选择，右侧三步流程 */
-.stage-shell__card {
+/* 当前会议行：一条轻描淡写的上下文字，不做卡片 */
+.stage-shell__context {
   flex: 0 0 auto;
   display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-4) var(--space-5);
-  background: var(--color-surface);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.stage-shell__context-label {
+  color: var(--color-subtle-foreground);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.stage-shell__context-main {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.stage-shell__select {
+  max-width: 22rem;
+  min-height: 2.1rem;
+  padding: 0 var(--space-2);
+  color: var(--color-foreground);
+  font: inherit;
+  font-size: var(--text-base);
+  font-weight: 620;
+  background: var(--color-surface-strong);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
+  border-radius: var(--radius-md);
+}
+
+.stage-shell__select:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: var(--focus-ring);
+}
+
+.stage-shell__context-badge {
+  flex-shrink: 0;
+}
+
+.stage-shell__context-hint {
+  color: var(--color-subtle-foreground);
+  font-size: var(--text-xs);
+}
+
+/* 流程步骤进度条：靠右排列 */
+.stage-shell__steps {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: auto;
+}
+
+.stage-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0.25rem 0.5rem;
+  color: var(--color-muted-foreground);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+  transition:
+    color var(--transition-fast),
+    background var(--transition-fast);
+}
+
+.stage-step:hover {
+  color: var(--color-primary-strong);
+  background: var(--color-primary-soft);
+}
+
+.stage-step__index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 50%;
+  font-size: var(--text-xs);
+  font-weight: 650;
+}
+
+.stage-step--active {
+  color: var(--color-primary-strong);
+  background: var(--color-primary-soft);
+}
+
+.stage-step--active .stage-step__index {
+  color: var(--color-primary-contrast);
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.stage-step--done .stage-step__index {
+  color: var(--color-accent-strong);
+  border-color: var(--color-accent-border);
+  background: var(--color-accent-soft);
+}
+
+.stage-step__sep {
+  width: 1rem;
+  height: 1px;
+  background: var(--color-border-strong);
+}
+
+/* 页面级操作行：左侧「返回」，右侧页面动作，无卡片、无边框 */
+.stage-shell__actions {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.stage-shell__actions-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+/* 返回与「当前会议」之间的发丝分隔：只到文字高度，不画满整行 */
+.stage-shell__context-divider {
+  width: 1px;
+  height: 1rem;
+  margin: 0 0.15rem 0 0.35rem;
+  background: var(--color-border);
+}
+
+/* 返回：只有一根箭头和两个字，不做按钮底色 */
+.stage-shell__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  height: 1.9rem;
+  padding: 0 0.5rem 0 0.35rem;
+  color: var(--color-muted-foreground);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition:
+    color var(--transition-fast),
+    border-color var(--transition-fast),
+    background var(--transition-fast);
+}
+
+.stage-shell__back svg {
+  transition: transform var(--transition-fast);
+}
+
+.stage-shell__back:hover {
+  color: var(--color-primary-strong);
+  background: var(--color-surface);
+  border-color: var(--color-border);
+}
+
+.stage-shell__back:hover svg {
+  transform: translateX(-2px);
+}
+
+.stage-shell__back:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 /* 内容区：撑满剩余高度，内部滚动交给各页面 */
@@ -270,180 +456,9 @@ onMounted(() => {
   flex: 1;
 }
 
-.stage-shell__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.stage-shell__intro {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.stage-shell__title {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 1.25rem;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-}
-
-.stage-shell__description {
-  margin: 0;
-  color: var(--color-muted-foreground);
-  font-size: 0.8125rem;
-  line-height: 1.6;
-}
-
-.stage-shell__meeting {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.stage-bar__select {
-  position: relative;
-  display: inline-flex;
-}
-
-.stage-bar__sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}
-
-.stage-bar__select select {
-  max-width: 15rem;
-  min-height: 2rem;
-  padding: 0 1.75rem 0 var(--space-2);
-  color: var(--color-foreground);
-  font: inherit;
-  font-size: 0.8125rem;
-  font-weight: 550;
-  background: var(--color-surface-strong);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-}
-
-.stage-bar__select select:focus {
-  outline: none;
-  border-color: var(--color-primary);
-  box-shadow: var(--focus-ring);
-}
-
-.stage-bar__create {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 2rem;
-  padding: 0 var(--space-2);
-  color: var(--color-primary-strong);
-  font: inherit;
-  font-size: 0.75rem;
-  font-weight: 600;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition: background var(--transition-fast);
-}
-
-.stage-bar__create:hover {
-  background: var(--color-primary-soft);
-}
-
-.stage-steps {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px;
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--color-border);
-}
-
-.stage-step {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0.35rem 0.65rem;
-  color: var(--color-muted-foreground);
-  font-size: 0.75rem;
-  font-weight: 550;
-  text-decoration: none;
-  border-radius: var(--radius-md);
-  transition:
-    color var(--transition-fast),
-    background var(--transition-fast);
-}
-
-.stage-step:hover {
-  color: var(--color-foreground);
-  background: var(--color-surface-muted);
-}
-
-.stage-step__index {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.1rem;
-  height: 1.1rem;
-  font-size: 0.6875rem;
-  font-variant-numeric: tabular-nums;
-  background: var(--color-surface-muted);
-  border: 1px solid var(--color-border);
-  border-radius: 50%;
-}
-
-.stage-step--active {
-  color: var(--color-primary-strong);
-  background: var(--color-primary-soft);
-}
-
-.stage-step--active .stage-step__index {
-  color: #ffffff;
-  background: var(--color-primary);
-  border-color: var(--color-primary);
-}
-
-.stage-step--done .stage-step__index {
-  color: var(--color-accent-strong);
-  background: var(--color-accent-soft);
-  border-color: rgba(13, 148, 136, 0.2);
-}
-
-.stage-step__divider {
-  flex: 0 0 auto;
-  margin-left: 2px;
-  color: var(--color-border-strong);
-}
-
 .stage-shell__state {
   display: flex;
   justify-content: center;
   padding: var(--space-6);
-}
-
-@media (max-width: 900px) {
-  .stage-shell__card {
-    padding: var(--space-3) var(--space-3);
-  }
-
-  .stage-step {
-    padding: 0.3rem 0.5rem;
-  }
-
-  .stage-step__label {
-    font-size: 0.6875rem;
-  }
 }
 </style>

@@ -1,12 +1,14 @@
 <template>
-  <StageShell stage="preprocess" title="资料预处理">
-
+  <StageShell stage="preprocess" title="资料预处理" v-slot="{ meeting }">
     <div class="preprocess">
       <aside class="preprocess__aside">
         <section class="aside-section">
           <h2 class="aside-section__title">上传资料</h2>
           <template v-if="meetingId">
-            <MaterialUploader :uploading="uploading" :error="uploadError" @upload="upload" />
+            <p v-if="meeting.status === 'archived'" class="aside-section__hint">
+              会议已归档，不再接收新资料
+            </p>
+            <MaterialUploader v-else :uploading="uploading" :error="uploadError" @upload="upload" />
           </template>
         </section>
 
@@ -20,6 +22,10 @@
           />
         </section>
 
+        <LoadingSpinner v-if="prepLoading" class="aside-section__state" />
+
+        <ErrorMessage v-else-if="prepError" :error="prepError" retryable @retry="loadPreparation" />
+
         <section v-if="lastPreparation" class="aside-section aside-section--accent">
           <div class="aside-section__head">
             <div>
@@ -27,34 +33,71 @@
               <h2 class="aside-section__title">会前准备稿</h2>
             </div>
             <StatusBadge
-              :label="preparationStatusMeta[lastPreparation.status]?.label ?? lastPreparation.status"
+              :label="
+                preparationStatusMeta[lastPreparation.status]?.label ?? lastPreparation.status
+              "
               :tone="preparationStatusMeta[lastPreparation.status]?.tone ?? 'neutral'"
             />
           </div>
 
           <div class="prep-summary">
-            <p class="prep-summary__text">{{ excerpt(lastPreparation.summary) }}</p>
+            <p class="prep-summary__text">
+              {{ prepExpanded ? lastPreparation.summary.trim() : excerpt(lastPreparation.summary) }}
+            </p>
             <p class="prep-summary__meta">
               准备清单 {{ lastPreparation.checklist.length }} 项 · v{{ lastPreparation.version }}
             </p>
             <ul v-if="lastPreparation.checklist.length" class="prep-list">
-              <li v-for="item in lastPreparation.checklist.slice(0, 4)" :key="item">
+              <li
+                v-for="item in prepExpanded ? lastPreparation.checklist : lastPreparation.checklist.slice(0, 4)"
+                :key="item"
+              >
                 {{ item }}
               </li>
             </ul>
+            <button
+              v-if="canExpand"
+              type="button"
+              class="prep-summary__toggle"
+              @click="prepExpanded = !prepExpanded"
+            >
+              {{ prepExpanded ? '收起' : '展开全部' }}
+            </button>
           </div>
 
           <ErrorMessage v-if="actionError" :error="actionError" />
 
           <div class="aside-section__actions">
             <AppButton
-              v-if="lastPreparation.status !== 'confirmed'"
+              v-if="lastPreparation.status !== 'confirmed' && meeting.status !== 'archived'"
               :loading="confirming"
               @click="savePreparation"
             >
               确认准备稿
             </AppButton>
+            <AppButton
+              v-if="meeting.status !== 'archived'"
+              variant="ghost"
+              @click="regeneratePreparation"
+            >
+              重新生成
+            </AppButton>
           </div>
+        </section>
+
+        <section v-if="meetingId && meeting.status !== 'archived'" class="aside-section aside-section--next">
+          <AppButton :disabled="!meetingId" block @click="goAsr">
+            下一步：开始录音转写
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" aria-hidden="true">
+              <path
+                d="M4 12h15m0 0-5.5-5.5M19 12l-5.5 5.5"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </AppButton>
         </section>
       </aside>
 
@@ -115,8 +158,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
 import * as chatApi from '@/api/chat'
 import * as materialsApi from '@/api/materials'
@@ -124,6 +167,8 @@ import * as preparationsApi from '@/api/preparations'
 import AgentChat from '@/components/AgentChat.vue'
 import AppButton from '@/components/AppButton.vue'
 import ErrorMessage from '@/components/ErrorMessage.vue'
+import LoadingSpinner from '@/components/LoadingSpinner.vue'
+import { ROUTE_NAMES } from '@/constants/routeNames'
 import MaterialSection from '@/components/MaterialSection.vue'
 import MaterialUploader from '@/components/MaterialUploader.vue'
 import ModePicker from '@/components/ModePicker.vue'
@@ -136,7 +181,13 @@ import { useSettingsPanels } from '@/composables/useSettingsPanels'
 import { useToast } from '@/composables/useToast'
 import { agentEnabled } from '@/config/flags'
 import { PREPROCESS_QUICK_ACTIONS, type QuickActionSpec } from '@/config/quickActions'
-import type { AgentReply, AgentResultEvent, AgentSource, AgentStreamHandlers, AgentTurnOptions } from '@/types/agent'
+import type {
+  AgentReply,
+  AgentResultEvent,
+  AgentSource,
+  AgentStreamHandlers,
+  AgentTurnOptions,
+} from '@/types/agent'
 import type { ChatMode, ChatPayload, ChatResult, ChatSource } from '@/types/chat'
 import type { MaterialUploadError, MaterialUploadPayload } from '@/types/material'
 import type { Preparation } from '@/types/preparation'
@@ -144,6 +195,7 @@ import { preparationStatusMeta } from '@/utils/statusLabels'
 import { resolveErrorMessage, resolveUploadError } from '@/utils/errors'
 
 const route = useRoute()
+const router = useRouter()
 const toast = useToast()
 const { openPanel } = useSettingsPanels()
 const { mirrorMeetingFile } = useLocalWorkspace()
@@ -152,6 +204,9 @@ const meetingId = computed(() => String(route.query.meetingId ?? ''))
 const lastPreparation = ref<Preparation | null>(null)
 const confirming = ref(false)
 const actionError = ref<unknown>(null)
+/** 进入页面/切换会议后回显历史准备稿的加载态 */
+const prepLoading = ref(false)
+const prepError = ref<unknown>(null)
 
 const chatRef = ref<InstanceType<typeof AgentChat> | null>(null)
 const selectedModel = ref('')
@@ -181,14 +236,59 @@ const agentOptions = computed<AgentTurnOptions>(() => ({
 const uploading = ref(false)
 const uploadError = ref<MaterialUploadError | null>(null)
 const materialsKey = ref(0)
+/** 准备稿卡片是否展开完整摘要与清单 */
+const prepExpanded = ref(false)
+
+const canExpand = computed<boolean>(() => {
+  if (!lastPreparation.value) {
+    return false
+  }
+  const summaryLen = lastPreparation.value.summary.replace(/\s+/g, ' ').trim().length
+  return summaryLen > 220 || lastPreparation.value.checklist.length > 4
+})
 
 const quickBubbles: QuickActionSpec[] = PREPROCESS_QUICK_ACTIONS
 
 watch(meetingId, () => {
   lastPreparation.value = null
+  prepExpanded.value = false
   actionError.value = null
   uploadError.value = null
+  prepError.value = null
+  void loadPreparation()
 })
+
+/** 回显本场会议最新一版会前准备稿；无历史稿时保持空态，不阻塞对话 */
+async function loadPreparation(): Promise<void> {
+  if (!meetingId.value) {
+    return
+  }
+  prepLoading.value = true
+  prepError.value = null
+  try {
+    const data = await preparationsApi.listPreparations(meetingId.value, {
+      page: 1,
+      page_size: 1,
+    })
+    lastPreparation.value = data.items[0] ?? null
+  } catch (caught) {
+    prepError.value = caught
+  } finally {
+    prepLoading.value = false
+  }
+}
+
+onMounted(() => {
+  void loadPreparation()
+})
+
+/** 进入下一步：跳转实时录音转写页 */
+function goAsr(): void {
+  if (!meetingId.value) {
+    return
+  }
+  void router.push({ name: ROUTE_NAMES.asr, query: { meetingId: meetingId.value } })
+}
 
 function sourceLabel(source: ChatSource): string {
   if (source.origin === 'web') {
@@ -224,6 +324,14 @@ function applyBubble(bubble: QuickActionSpec): void {
     task: bubble.task,
     quickTask: bubble.quickTask,
   })
+}
+
+/** 重新生成：复用「准备清单」快捷动作走现有 prepare 流程 */
+function regeneratePreparation(): void {
+  const checklist = quickBubbles.find((b) => b.key === 'preprocess.checklist')
+  if (checklist) {
+    applyBubble(checklist)
+  }
 }
 
 function onSelectModel(model: string): void {
@@ -319,6 +427,7 @@ function onAgentResult(event: AgentResultEvent): void {
   if (event.intent.intent !== 'prepare' || !event.result) {
     return
   }
+  prepExpanded.value = false
   lastPreparation.value = event.result as Preparation
 }
 
@@ -404,20 +513,35 @@ async function savePreparation(): Promise<void> {
   font-weight: 650;
 }
 
+.aside-section__hint {
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+  color: var(--color-muted-foreground);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+
 .aside-section__eyebrow {
   margin: 0;
   color: var(--color-accent-strong);
-  font-size: 0.625rem;
+  font-size: var(--text-xs);
   font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  letter-spacing: 0.08em;
 }
 
 .aside-section--accent {
   padding: var(--space-3);
-  background: linear-gradient(180deg, rgba(230, 247, 244, 0.65), #ffffff 55%);
-  border: 1px solid rgba(13, 148, 136, 0.22);
+  background: var(--color-accent-soft);
+  border: 1px solid var(--color-accent-border);
   border-radius: var(--radius-md);
+}
+
+.aside-section__state {
+  justify-content: center;
+  padding: var(--space-3);
 }
 
 .aside-section--accent + .aside-section {
@@ -429,6 +553,11 @@ async function savePreparation(): Promise<void> {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+
+.aside-section--next {
+  margin-top: auto;
+  padding-top: var(--space-3);
 }
 
 .prep-summary {
@@ -462,6 +591,19 @@ async function savePreparation(): Promise<void> {
 
 .prep-list li::marker {
   color: var(--color-accent);
+}
+
+.prep-summary__toggle {
+  align-self: flex-start;
+  padding: 0;
+  font: inherit;
+  font-size: 0.75rem;
+  color: var(--color-primary-strong);
+  cursor: pointer;
+}
+
+.prep-summary__toggle:hover {
+  text-decoration: underline;
 }
 
 /* 输入框下方的气泡快捷按钮 */
@@ -506,7 +648,7 @@ async function savePreparation(): Promise<void> {
   color: var(--color-primary);
 }
 
-@media (max-width: 1180px) {
+@media (max-width: 1200px) {
   .preprocess {
     grid-template-columns: minmax(0, 1fr);
     height: auto;

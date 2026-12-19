@@ -1,5 +1,5 @@
 <template>
-  <AppModal :open="open" title="记忆中心" overflow-visible @close="emit('close')">
+  <AppModal :open="open" title="记忆中心" overflow-visible @close="onClose">
     <template #top>
       <img
         :src="memoryParrotUrl"
@@ -42,7 +42,7 @@
             清除记忆
           </AppButton>
           <AppButton type="submit" :loading="saving">保存记忆</AppButton>
-          <AppButton v-if="stepper" type="button" :disabled="saving" @click="emit('next')">
+          <AppButton v-if="stepper" type="button" :disabled="saving" @click="advance">
             下一步
           </AppButton>
         </div>
@@ -65,7 +65,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 import * as memoryApi from '@/api/memory'
 import AppButton from '@/components/AppButton.vue'
@@ -97,6 +97,11 @@ const role = ref('')
 const workScenarios = ref('')
 const communicationStyle = ref('')
 const updatedAt = ref('')
+
+/** 是否填了尚未保存的内容：引导流程离开前先落库，避免静默丢弃 */
+const hasDraft = computed(() =>
+  [role.value, workScenarios.value, communicationStyle.value].some((v) => v.trim()),
+)
 
 function applyMemory(memory: UserMemory): void {
   role.value = memory.role
@@ -134,6 +139,22 @@ async function save(): Promise<void> {
   } finally {
     saving.value = false
   }
+}
+
+/** 引导下一步：有填写内容先保存，再进入下一环节 */
+async function advance(): Promise<void> {
+  if (hasDraft.value) {
+    await save()
+  }
+  emit('next')
+}
+
+/** 引导关闭：同样先保留草稿，再关闭进入下一环节 */
+async function onClose(): Promise<void> {
+  if (hasDraft.value) {
+    await save()
+  }
+  emit('close')
 }
 
 async function clear(): Promise<void> {
@@ -208,7 +229,7 @@ watch(
 .memory-form__updated {
   margin: 0;
   color: var(--color-muted-foreground);
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   text-align: right;
 }
 </style>

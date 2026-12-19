@@ -25,10 +25,10 @@ const workspaceChildren: RouteRecordRaw[] = [
     meta: { label: '仪表盘', module: 'home' },
   },
   {
+    // 3 卡片中间页已移除：/new-meeting 直接重定向到资料预处理
     path: ROUTE_PATHS.newMeeting.slice(1),
     name: ROUTE_NAMES.newMeeting,
-    component: () => import('@/views/newMeeting/NewMeetingView.vue'),
-    meta: { label: '会议总入口', module: 'new-meeting' },
+    redirect: { name: ROUTE_NAMES.preprocess },
   },
   {
     path: ROUTE_PATHS.preprocess.slice(1),
@@ -136,6 +136,16 @@ export function createAppRouter(): Router {
   const router = createRouter({
     history: createWebHistory(import.meta.env.BASE_URL),
     routes,
+    // 返回上一页恢复原位置，其余情况回到顶部；带锚点时滚到锚点
+    scrollBehavior(to, _from, savedPosition) {
+      if (savedPosition) {
+        return savedPosition
+      }
+      if (to.hash) {
+        return { el: to.hash, behavior: 'smooth', top: 72 }
+      }
+      return { left: 0, top: 0 }
+    },
   })
 
   router.beforeEach(async (to) => {
@@ -159,6 +169,12 @@ export function createAppRouter(): Router {
     }
 
     return true
+  })
+
+  // 浏览器标签页标题跟着页面走，多标签时能分清是哪一个
+  router.afterEach((to) => {
+    const label = typeof to.meta.label === 'string' ? to.meta.label : ''
+    document.title = label ? `${label} · OpenMIND` : 'OpenMIND'
   })
 
   return router

@@ -15,6 +15,7 @@
             autocomplete="username"
             required
             :error="errors.name"
+            @blur="validateName"
           />
           <FormField
             id="login-password"
@@ -23,7 +24,9 @@
             type="password"
             autocomplete="current-password"
             required
+            revealable
             :error="errors.password"
+            @blur="validatePassword"
           />
 
           <p v-if="formError" class="auth__error" role="alert">{{ formError }}</p>
@@ -59,10 +62,20 @@ const errors = reactive({ name: '', password: '' })
 const formError = ref('')
 const isSubmitting = ref(false)
 
-function validate(): boolean {
+function validateName(): boolean {
   errors.name = form.name.trim() ? '' : '请输入用户名'
+  return !errors.name
+}
+
+function validatePassword(): boolean {
   errors.password = form.password ? '' : '请输入密码'
-  return !errors.name && !errors.password
+  return !errors.password
+}
+
+function validate(): boolean {
+  const okName = validateName()
+  const okPassword = validatePassword()
+  return okName && okPassword
 }
 
 async function submit(): Promise<void> {

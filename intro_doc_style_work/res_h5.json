@@ -1,0 +1,26 @@
+{
+  "ok": true,
+  "identity": "user",
+  "data": {
+    "command_result": {
+      "new_revision_id": 1,
+      "revision_changes": {
+        "status": "not_applicable"
+      }
+    },
+    "document": {
+      "document_id": "tDdYOLdzDF3jWgLK3jR0AL3sXzW",
+      "new_blocks": []
+    },
+    "result": "success",
+    "updated_blocks_count": 1,
+    "warnings": []
+  }
+}
+
+[STDERR]
+info: word_local_route {"operation":"update","route":"openapi","reason":"experiment_disabled"}
+info: word_local_request {"operation":"update","route":"openapi","outcome":"success","duration_ms":1313}
+
+[EXIT]
+0

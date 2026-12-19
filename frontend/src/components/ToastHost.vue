@@ -9,7 +9,13 @@
         role="status"
       >
         <span class="toast__icon" aria-hidden="true">
-          <svg v-if="toast.tone === 'success'" viewBox="0 0 24 24" width="14" height="14" fill="none">
+          <svg
+            v-if="toast.tone === 'success'"
+            viewBox="0 0 24 24"
+            width="14"
+            height="14"
+            fill="none"
+          >
             <path
               d="m6.5 12.5 3.5 3.4 7-7.3"
               stroke="currentColor"
@@ -24,15 +30,24 @@
           </svg>
         </span>
         <span class="toast__text">{{ toast.message }}</span>
+        <button v-if="toast.action" type="button" class="toast__action" @click="runAction(toast)">
+          {{ toast.action.label }}
+        </button>
       </p>
     </TransitionGroup>
   </div>
 </template>
 
 <script setup lang="ts">
-import { useToast } from '@/composables/useToast'
+import { useToast, type Toast } from '@/composables/useToast'
 
-const { toasts } = useToast()
+const { toasts, dismiss } = useToast()
+
+function runAction(toast: Toast): void {
+  const action = toast.action
+  dismiss(toast.id)
+  action?.run()
+}
 </script>
 
 <style scoped>
@@ -60,10 +75,26 @@ const { toasts } = useToast()
   padding: var(--space-2) var(--space-3);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
-  box-shadow: var(--shadow-md);
-  font-size: 0.875rem;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  font-size: var(--text-base);
   font-weight: 500;
+  pointer-events: auto;
+}
+
+.toast__action {
+  flex: 0 0 auto;
+  margin-left: var(--space-1);
+  padding: 0.1rem 0.45rem;
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-sm);
+  color: var(--color-primary-strong);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 1.5;
+  cursor: pointer;
 }
 
 .toast__icon {
@@ -73,32 +104,32 @@ const { toasts } = useToast()
   width: 1.25rem;
   height: 1.25rem;
   border-radius: 50%;
-  color: #ffffff;
+  color: var(--color-primary-contrast);
   flex: 0 0 auto;
 }
 
 .toast--success {
-  border-color: rgba(5, 150, 105, 0.28);
+  border-color: var(--color-ok-border);
 }
 
 .toast--success .toast__icon {
-  background: linear-gradient(135deg, #059669, #34d399);
+  background: var(--color-ok);
 }
 
 .toast--success .toast__text {
-  color: #065f46;
+  color: var(--color-ok);
 }
 
 .toast--error {
-  border-color: rgba(225, 29, 72, 0.28);
+  border-color: var(--color-down-border);
 }
 
 .toast--error .toast__icon {
-  background: linear-gradient(135deg, #e11d48, #fb7185);
+  background: var(--color-down);
 }
 
 .toast--error .toast__text {
-  color: #9f1239;
+  color: var(--color-down);
 }
 
 .toast-enter-active,

@@ -46,7 +46,7 @@ describe('TasksView', () => {
     vi.resetAllMocks()
   })
 
-  it('renders the task list with status filter pills', async () => {
+  it('renders the task list without the middle status pill bar', async () => {
     vi.mocked(tasksApi.listTasks).mockResolvedValue(listOf([task]))
     const wrapper = mountView()
     await flushPromises()
@@ -55,28 +55,22 @@ describe('TasksView', () => {
     expect(wrapper.text()).toContain('整理周会议程')
     expect(wrapper.find('.task-section').exists()).toBe(true)
 
-    // 状态筛选胶囊替代原统计卡片
-    const pills = wrapper.findAll('.status-pill').map((node) => node.text())
-    expect(pills).toEqual(['全部', '待处理', '进行中', '已完成'])
+    // 中部状态胶囊已移除，状态筛选只保留在左侧导航
+    expect(wrapper.findAll('.status-pill').length).toBe(0)
     expect(wrapper.findAll('.task-stat').length).toBe(0)
     expect(wrapper.find('.task-suggestion').exists()).toBe(false)
   })
 
-  it('filters tasks by status pill', async () => {
+  it('loads the default task list without a fixed status filter', async () => {
     vi.mocked(tasksApi.listTasks).mockResolvedValue(listOf([]))
     const wrapper = mountView()
-    await flushPromises()
-
-    const completedPill = wrapper.findAll('.status-pill').find((node) => node.text() === '已完成')
-    await completedPill?.trigger('click')
     await flushPromises()
 
     expect(tasksApi.listTasks).toHaveBeenLastCalledWith({
       page: 1,
       page_size: 20,
-      status: 'completed',
     })
-    expect(wrapper.find('.status-pill--active').text()).toBe('已完成')
+    expect(wrapper.text()).toContain('还没有任务')
   })
 
   it('does not render the dashboard hero or meeting list', async () => {

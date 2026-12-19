@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from datetime import date
+import re
+from datetime import date, datetime
 
 from sqlalchemy.orm import Session
 
@@ -34,13 +35,93 @@ def extract_candidates(
     return ActionItemExtractor(build_llm_client(config)).extract(transcripts)
 
 
-def _parse_date(value: str | None) -> date | None:
+_MONTH_DAY = re.compile(r"^(\d{1,2})\s*[-/.月]\s*(\d{1,2})\s*日?$")
+_CN_DATE = re.compile(r"^(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日?$")
+_PUNCT = re.compile(r"[\s，。；、,.!?！？：:（）()【】\[\]\"'“”‘’—\-]")
+# 小模型习惯把「没有」写成字符串，这些值一律按缺失处理
+_NULL_TOKENS = {"", "null", "none", "n/a", "na", "无", "未指定", "待定", "未知", "-"}
+
+
+def _parse_date(value: str | None, *, default_year: int | None = None) -> date | None:
+    """解析模型给出的日期：YYYY-MM-DD、YYYY/MM/DD、中文日期，或只给月-日。
+
+    只给月-日时用会议年份补全（跨年场景交给用户在下游编辑，不臆造年份）。
+    """
     if not value:
         return None
+    text = str(value).strip()
     try:
-        return date.fromisoformat(value)
+        return date.fromisoformat(text.replace("/", "-"))
     except ValueError:
-        return None
+        pass
+    cn = _CN_DATE.match(text)
+    if cn:
+        try:
+            return date(int(cn.group(1)), int(cn.group(2)), int(cn.group(3)))
+        except ValueError:
+            return None
+    md = _MONTH_DAY.match(text)
+    if md and default_year:
+        try:
+            return date(default_year, int(md.group(1)), int(md.group(2)))
+        except ValueError:
+            return None
+    return None
+
+
+def _normalize(text: str) -> str:
+    return _PUNCT.sub("", text or "")
+
+
+def _clean_candidates(
+    candidates: list[ActionItemCandidate],
+    *,
+    transcripts: list[str],
+    meeting_time: datetime | None,
+) -> list[ActionItemCandidate]:
+    """抽取结果的确定性收口：去重、负责人回查原文、日期补年份、空内容丢弃。
+
+    提示词只能「劝」模型别编人名；小模型实测仍有 15% 的负责人是原文没出现过的人，
+    这里按「原文没有就不写负责人」统一兜底，避免把一个不存在的人推进任务列表。
+    """
+    corpus = "\n".join(transcripts)
+    year = meeting_time.year if meeting_time else None
+    cleaned: list[ActionItemCandidate] = []
+    seen: list[str] = []
+    for candidate in candidates:
+        content = (candidate.content or "").strip(" 　。；;，,")
+        if not content:
+            continue
+        key = _normalize(content)
+        if any(
+            key == other or (len(key) >= 8 and (key in other or other in key))
+            for other in seen
+        ):
+            continue
+        assignee = (candidate.assignee or "").strip(" 　：:，,。()（）")
+        if assignee in _NULL_TOKENS:
+            assignee = ""
+        if assignee and assignee not in corpus:
+            assignee = ""
+        raw_due = (candidate.due_date or "").strip()
+        if raw_due in _NULL_TOKENS:
+            raw_due = ""
+        normalized_due = _parse_date(raw_due, default_year=year)
+        cleaned.append(
+            candidate.model_copy(
+                update={
+                    "content": content,
+                    "assignee": assignee or None,
+                    "due_date": (
+                        normalized_due.isoformat()
+                        if normalized_due is not None
+                        else (raw_due or None)
+                    ),
+                }
+            )
+        )
+        seen.append(key)
+    return cleaned
 
 
 def _source_record(
@@ -64,7 +145,7 @@ def _source_record(
 def extract_action_items(
     db: Session, *, meeting_id: str, user_id: str, record_ids: list[str]
 ) -> list[ActionItem]:
-    meeting_service.get_mutable_meeting(db, meeting_id, user_id)
+    meeting = meeting_service.get_mutable_meeting(db, meeting_id, user_id)
     records = gather_records(db, meeting_id, record_ids)
     transcripts = build_transcripts(records)
     config = resolve_model_config(db, user_id, purpose=ModelPurpose.extraction)
@@ -76,6 +157,9 @@ def extract_action_items(
         provider=audit.provider_host(config.llm_api_base),
     ):
         candidates = extract_candidates(transcripts, config)
+    candidates = _clean_candidates(
+        candidates, transcripts=transcripts, meeting_time=meeting.meeting_time
+    )
     items: list[ActionItem] = []
     for candidate in candidates:
         source_record_id, source_excerpt = _source_record(records, candidate)

@@ -14,7 +14,7 @@
     <EmptyState
       v-else-if="items.length === 0"
       title="还没有行动项"
-      description="从会议记录中提取候选行动项，确认后可转为个人任务。"
+      description="确认纪要中提取的行动项后，会汇总在这里。"
     />
 
     <template v-else>

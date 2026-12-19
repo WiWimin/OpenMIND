@@ -97,7 +97,7 @@ const errorId = computed(() => `${props.id}-error`)
   color: var(--color-down);
 }
 
-@media (max-width: 640px) {
+@media (max-width: 600px) {
   .form-field__control {
     min-height: 2.75rem;
   }

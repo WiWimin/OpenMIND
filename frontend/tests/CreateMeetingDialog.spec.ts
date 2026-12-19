@@ -75,9 +75,9 @@ describe('CreateMeetingDialog', () => {
     expect(readCategories()).toEqual([])
     expect(readMap().mtg_new).toBeUndefined()
 
-    // 创建成功 → 进入三个功能卡片页
+    // 创建成功 → 直达资料预处理（跳过已移除的 3 卡片中间页）
     expect(pushMock).toHaveBeenCalledWith({
-      name: 'new-meeting',
+      name: 'new-meeting-preprocess',
       query: { meetingId: 'mtg_new' },
     })
   })
@@ -114,7 +114,7 @@ describe('CreateMeetingDialog', () => {
     expect(readCategories().map((item) => item.name)).toEqual(['周会'])
     expect(readMap().mtg_new).toBe('cat_weekly')
     expect(pushMock).toHaveBeenCalledWith({
-      name: 'new-meeting',
+      name: 'new-meeting-preprocess',
       query: { meetingId: 'mtg_new' },
     })
   })

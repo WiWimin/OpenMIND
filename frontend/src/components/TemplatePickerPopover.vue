@@ -47,7 +47,9 @@ const router = useRouter()
 const selectedTemplateId = computed(() => props.selected)
 
 const triggerTitle = computed(() =>
-  selectedTemplateId.value ? '已选择输出模板，点击管理模板' : '选择输出模板',
+  selectedTemplateId.value
+    ? '已选择输出模板（控制纪要/准备稿排版结构），点击管理模板'
+    : '选择输出模板（控制纪要/准备稿排版结构）',
 )
 
 // 点击跳转模板管理页，携带回跳目标；在管理页点「使用」后原路返回并预选模板

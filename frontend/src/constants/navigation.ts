@@ -48,13 +48,6 @@ export const NAV_MODULES: NavModule[] = [
     icon: 'plus',
     items: [
       {
-        label: '会议总入口',
-        routeName: ROUTE_NAMES.newMeeting,
-        match: [ROUTE_NAMES.newMeeting],
-        icon: 'calendar',
-        hint: '三个阶段',
-      },
-      {
         label: '资料预处理',
         routeName: ROUTE_NAMES.preprocess,
         match: [ROUTE_NAMES.preprocess],
@@ -81,7 +74,7 @@ export const NAV_MODULES: NavModule[] = [
     key: 'meetings',
     label: '会议管理',
     routeName: ROUTE_NAMES.meetings,
-    match: [ROUTE_NAMES.meetings],
+    match: [ROUTE_NAMES.meetings, ROUTE_NAMES.templateManage],
     icon: 'video',
     items: [
       {
@@ -125,112 +118,97 @@ export function findModuleByRouteName(name: string | undefined): NavModule | und
   return NAV_MODULES.find((module) => module.match.includes(name))
 }
 
-/* ------------------------------------------------------------------ 侧边栏二级菜单 */
-
-export interface SideLink {
-  label: string
-  routeName: string
-  icon: string
-  /** 命中高亮的路由名 */
-  match: string[]
-  /** 附加路由参数（如任务状态筛选） */
-  query?: Record<string, string>
-  /** 同路由下按 query.status 进一步区分高亮（任务分组使用） */
-  matchStatus?: string
-}
-
-export type SideGroupKey = 'home' | 'meetings' | 'tasks'
+/* ------------------------------------------------------------------ 侧边栏二级导航 */
 
 /**
- * 侧边栏只展示当前一级下的二级内容，不再与顶部一级重复。
- * - 主页：概览 / 我的会议 / 待办任务
- * - 会议管理（含流程三页）：会议列表 / 模板中心 / 会议工作台
- * - 任务管理：全部任务 / 待处理 / 进行中 / 已完成 / 已归档任务
+ * 侧边栏改为「页内导航」：只控制当前页面内的区块/筛选跳转，不跨路由。
+ * - anchor: 页内锚点 ID（主页用，滚动到对应区块）
+ * - filter: 页内筛选值（任务页用，切换状态筛选）
+ * 无 anchor/filter 的项为纯展示标签（会议管理用分类下拉选择器替代）
+ */
+export interface SideLink {
+  label: string
+  icon: string
+  /** 页内锚点 ID（如 my-meetings），点击后 router.replace({ hash }) */
+  anchor?: string
+  /** 任务状态筛选值（如 todo / in_progress），点击后 router.replace({ query: { status } }) */
+  filter?: string
+  /** 跨路由导航目标（workflow 阶段、会议列表、模板中心、任务归档等） */
+  routeName?: string
+  /** 命中高亮的路由名（用于判断侧边栏归属与高亮） */
+  match: string[]
+}
+
+export type SideGroupKey = 'home' | 'meetings' | 'tasks' | 'workflow'
+
+/**
+ * 侧边栏按当前页面动态切换：
+ * - home：页内锚点（我的会议 / 待办任务），不跨路由
+ * - meetings：会议管理页内（分类切换由页面组件的下拉选择器处理，侧边栏不再列分类）
+ * - workflow：会议工作台阶段切换（资料预处理 / 录音转写 / 会后处理）
+ * - tasks：页内状态筛选（全部 / 待处理 / 进行中 / 已完成）
  */
 export const SIDE_GROUPS: Record<SideGroupKey, SideLink[]> = {
   home: [
     {
-      label: '概览',
-      routeName: ROUTE_NAMES.dashboard,
-      icon: 'grid',
+      label: '我的会议',
+      icon: 'video',
+      anchor: 'my-meetings',
       match: [ROUTE_NAMES.dashboard, ROUTE_NAMES.root],
     },
     {
-      label: '我的会议',
-      routeName: ROUTE_NAMES.meetings,
-      icon: 'video',
-      match: [ROUTE_NAMES.meetings],
-    },
-    {
       label: '待办任务',
-      routeName: ROUTE_NAMES.tasks,
       icon: 'tasks',
-      match: [ROUTE_NAMES.tasks, ROUTE_NAMES.taskArchive],
+      anchor: 'todo-tasks',
+      match: [ROUTE_NAMES.dashboard, ROUTE_NAMES.root],
     },
   ],
   meetings: [
     {
       label: '会议列表',
-      routeName: ROUTE_NAMES.meetings,
       icon: 'list',
+      routeName: ROUTE_NAMES.meetings,
       match: [ROUTE_NAMES.meetings],
     },
+  ],
+  workflow: [
     {
-      label: '模板中心',
-      routeName: ROUTE_NAMES.templateManage,
-      icon: 'folder',
-      match: [ROUTE_NAMES.templateManage],
+      label: '资料预处理',
+      icon: 'file',
+      routeName: ROUTE_NAMES.preprocess,
+      match: [ROUTE_NAMES.preprocess],
     },
     {
-      label: '会议工作台',
-      routeName: ROUTE_NAMES.minutesGenerate,
+      label: '录音转写',
+      icon: 'mic',
+      routeName: ROUTE_NAMES.asr,
+      match: [ROUTE_NAMES.asr],
+    },
+    {
+      label: '会后处理',
       icon: 'clipboard',
+      routeName: ROUTE_NAMES.minutesGenerate,
       match: [ROUTE_NAMES.minutesGenerate],
     },
   ],
+  // 任务管理页自身带状态筛选，侧边栏只保留跨页入口（状态切换不再占侧边栏）
   tasks: [
     {
-      label: '全部任务',
-      routeName: ROUTE_NAMES.tasks,
+      label: '任务总览',
       icon: 'tasks',
-      match: [ROUTE_NAMES.tasks],
-      query: { status: '' },
-      matchStatus: '',
-    },
-    {
-      label: '待处理',
       routeName: ROUTE_NAMES.tasks,
-      icon: 'clock',
       match: [ROUTE_NAMES.tasks],
-      query: { status: 'todo' },
-      matchStatus: 'todo',
-    },
-    {
-      label: '进行中',
-      routeName: ROUTE_NAMES.tasks,
-      icon: 'check',
-      match: [ROUTE_NAMES.tasks],
-      query: { status: 'in_progress' },
-      matchStatus: 'in_progress',
-    },
-    {
-      label: '已完成',
-      routeName: ROUTE_NAMES.tasks,
-      icon: 'check',
-      match: [ROUTE_NAMES.tasks],
-      query: { status: 'completed' },
-      matchStatus: 'completed',
     },
     {
       label: '已归档任务',
-      routeName: ROUTE_NAMES.taskArchive,
       icon: 'archive',
+      routeName: ROUTE_NAMES.taskArchive,
       match: [ROUTE_NAMES.taskArchive],
     },
   ],
 }
 
-/** 根据当前路由归属到对应的侧边栏分组；流程三页归入会议管理分组 */
+/** 根据当前路由归属到对应的侧边栏分组 */
 export function sideGroupForRoute(name: string | undefined): SideGroupKey {
   switch (name) {
     case ROUTE_NAMES.tasks:
@@ -238,10 +216,11 @@ export function sideGroupForRoute(name: string | undefined): SideGroupKey {
       return 'tasks'
     case ROUTE_NAMES.meetings:
     case ROUTE_NAMES.templateManage:
-    case ROUTE_NAMES.minutesGenerate:
+      return 'meetings'
     case ROUTE_NAMES.preprocess:
     case ROUTE_NAMES.asr:
-      return 'meetings'
+    case ROUTE_NAMES.minutesGenerate:
+      return 'workflow'
     case ROUTE_NAMES.dashboard:
     case ROUTE_NAMES.root:
     default:

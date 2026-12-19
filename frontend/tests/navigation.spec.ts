@@ -30,39 +30,35 @@ describe('navigation config', () => {
     expect(findModuleByRouteName('new-meeting-create')).toBeUndefined()
   })
 
-  it('drops the removed meeting detail route from the meetings module', () => {
+  it('keeps templateManage in the meetings module match', () => {
     const module = NAV_MODULES.find((item) => item.key === 'meetings')
-    expect(module?.match).toEqual(['meetings'])
+    expect(module?.match).toEqual(['meetings', 'meeting-template-manage'])
     expect(findModuleByRouteName('meeting-detail')).toBeUndefined()
   })
 
-  it('groups sidebar secondary links by top-level module', () => {
-    expect(SIDE_GROUPS.home.map((link) => link.label)).toEqual([
-      '概览',
-      '我的会议',
-      '待办任务',
-    ])
-    expect(SIDE_GROUPS.meetings.map((link) => link.label)).toEqual([
-      '会议列表',
-      '模板中心',
-      '会议工作台',
-    ])
-    expect(SIDE_GROUPS.tasks.map((link) => link.label)).toEqual([
-      '全部任务',
-      '待处理',
-      '进行中',
-      '已完成',
-      '已归档任务',
+  it('groups sidebar secondary links by page context', () => {
+    // 主页：页内锚点（不跨路由），不再有「概览」
+    expect(SIDE_GROUPS.home.map((link) => link.label)).toEqual(['我的会议', '待办任务'])
+    // 会议管理：只留会议列表（模板中心移到页面工具行，会议目录由页面自带）
+    expect(SIDE_GROUPS.meetings.map((link) => link.label)).toEqual(['会议列表'])
+    // 任务管理：状态筛选在页内，侧边栏只留跨页入口
+    expect(SIDE_GROUPS.tasks.map((link) => link.label)).toEqual(['任务总览', '已归档任务'])
+    // 会议工作台：阶段切换（资料预处理 / 录音转写 / 会后处理）
+    expect(SIDE_GROUPS.workflow.map((link) => link.label)).toEqual([
+      '资料预处理',
+      '录音转写',
+      '会后处理',
     ])
   })
 
-  it('maps stage and meeting routes to the meetings sidebar group', () => {
+  it('maps stage routes to the workflow sidebar group and meeting routes to meetings', () => {
     expect(sideGroupForRoute('dashboard')).toBe('home')
     expect(sideGroupForRoute('meetings')).toBe('meetings')
     expect(sideGroupForRoute('meeting-template-manage')).toBe('meetings')
-    expect(sideGroupForRoute('new-meeting-preprocess')).toBe('meetings')
-    expect(sideGroupForRoute('new-meeting-asr')).toBe('meetings')
-    expect(sideGroupForRoute('new-meeting-minutes')).toBe('meetings')
+    // 会议工作台阶段路由归入 workflow 组（侧边栏切换阶段）
+    expect(sideGroupForRoute('new-meeting-preprocess')).toBe('workflow')
+    expect(sideGroupForRoute('new-meeting-asr')).toBe('workflow')
+    expect(sideGroupForRoute('new-meeting-minutes')).toBe('workflow')
     expect(sideGroupForRoute('tasks')).toBe('tasks')
     expect(sideGroupForRoute('task-archive')).toBe('tasks')
   })

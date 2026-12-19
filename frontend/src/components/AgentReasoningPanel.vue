@@ -301,7 +301,7 @@ function statusText(status: ChatTraceStage['status']): string {
 .agent-reasoning__caption {
   margin: 0 0 4px;
   color: var(--color-subtle-foreground);
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   letter-spacing: 0.02em;
 }
 
@@ -328,7 +328,7 @@ function statusText(status: ChatTraceStage['status']): string {
 .agent-reasoning__hint {
   margin: 0;
   color: var(--color-subtle-foreground);
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   line-height: 1.6;
 }
 
@@ -359,7 +359,7 @@ function statusText(status: ChatTraceStage['status']): string {
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 900px) {
   .agent-reasoning__text {
     max-height: 10rem;
   }

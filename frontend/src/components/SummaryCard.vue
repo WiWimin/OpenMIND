@@ -147,13 +147,13 @@ function priorityLabel(priority: string): string {
   display: block;
   margin-top: 2px;
   color: var(--color-muted-foreground);
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
 }
 
 .summary-card__priority {
   padding: 0.05rem 0.45rem;
   border-radius: var(--radius-pill);
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   font-weight: 600;
 }
 

@@ -2,6 +2,7 @@ import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 
 import * as authApi from '@/api/auth'
+import { resetUnauthorizedState } from '@/api/unauthorized'
 import type { AuthUser, LoginPayload, RegisterPayload } from '@/types/auth'
 import { clearToken, getToken, setToken } from '@/utils/authToken'
 
@@ -21,6 +22,8 @@ export const useAuthStore = defineStore('auth', () => {
     token.value = accessToken
     user.value = currentUser
     setToken(accessToken)
+    // 新会话重置「登录失效已提示」状态，保证下次过期仍能跳转登录页
+    resetUnauthorizedState()
   }
 
   async function login(payload: LoginPayload): Promise<AuthUser> {
@@ -55,5 +58,5 @@ export const useAuthStore = defineStore('auth', () => {
     reset()
   }
 
-  return { token, user, isAuthenticated, login, register, loadCurrentUser, logout }
+  return { token, user, isAuthenticated, login, register, loadCurrentUser, logout, reset }
 })

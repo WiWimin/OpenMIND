@@ -19,7 +19,7 @@
     <EmptyState
       v-else-if="items.length === 0"
       title="还没有材料"
-      description="上传会议材料（PDF / Word / TXT），供会前准备与问答检索使用。"
+      description="上传会议相关资料，AI 会据此生成会前准备与会议问答。"
     />
 
     <template v-else>

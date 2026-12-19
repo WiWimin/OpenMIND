@@ -382,7 +382,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocClick))
   min-width: 1.35rem;
   padding: 0 6px;
   color: var(--color-muted-foreground);
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
   text-align: center;
   background: var(--color-surface-muted);
@@ -518,7 +518,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocClick))
 .tree-children__empty {
   padding: 0.25rem 0.4rem;
   color: var(--color-muted-foreground);
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   opacity: 0.8;
 }
 
@@ -553,7 +553,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocClick))
   padding: 3px 10px;
   color: var(--color-primary-strong);
   font: inherit;
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   font-weight: 600;
   background: var(--color-primary-soft);
   border: 0;
@@ -620,7 +620,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocClick))
   padding: 3px 12px;
   color: #fff;
   font: inherit;
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   font-weight: 600;
   background: var(--color-primary);
   border: 0;
@@ -637,7 +637,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocClick))
   padding: 3px 10px;
   color: var(--color-muted-foreground);
   font: inherit;
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   background: transparent;
   border: 0;
   border-radius: var(--radius-sm);

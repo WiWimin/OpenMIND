@@ -255,7 +255,7 @@ async function download(): Promise<void> {
 
 .doc-card__badge {
   color: var(--color-muted-foreground);
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   padding: 1px 6px;
   background: var(--color-surface-muted);
   border-radius: 999px;
@@ -264,7 +264,7 @@ async function download(): Promise<void> {
 .doc-card__size {
   overflow: hidden;
   color: var(--color-muted-foreground);
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

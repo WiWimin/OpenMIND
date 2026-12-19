@@ -1,0 +1,1119 @@
+# Dimension 5: table structure
+source: D:\aaa用户\项目\Ai Web项目\OpenMIND\techdoc8_review_work\SOURCE_DOCX.docx
+location_base: /word/document.xml/w:body/
+syntax: [T<n>] starts a table, [R<n>] a row, and [C<n>] a cell; listed defaults apply when omitted; null means unset/inherited.
+table_defaults: borders=w:tblBorders(w:top(w:val="single",w:color="auto",w:sz="4",w:space="0"),w:left(w:val="single",w:color="auto",w:sz="4",w:space="0"),w:bottom(w:val="single",w:color="auto",w:sz="4",w:space="0"),w:right(w:val="single",w:color="auto",w:sz="4",w:space="0"),w:insideH(w:val="single",w:color="auto",w:sz="4",w:space="0"),w:insideV(w:val="single",w:color="auto",w:sz="4",w:space="0")), cell_margin=w:tblCellMar(w:top(w:w="0",w:type="dxa"),w:left(w:w="108",w:type="dxa"),w:bottom(w:w="0",w:type="dxa"),w:right(w:w="108",w:type="dxa")), nesting_level=0, part="word/document.xml", section_index=1, style="34", width={"w":"0","type":"auto"}
+row_defaults: cant_split=true
+cell_defaults: paragraphs=1
+definitions: @v1 table.grid=[{"w":"2911"},{"w":"2911"},{"w":"2911"}]; @v2 table.grid=[{"w":"2200"},{"w":"6532"}]; @v3 table.grid=[{"w":"4366"},{"w":"4366"}]; @v4 cell.width={"w":"2911","type":"dxa"}; @v5 cell.shading={"val":"clear","color":"auto","fill":"F2F2F2"}; @v6 cell.width={"w":"2183","type":"dxa"}; @v7 cell.width={"w":"2200","type":"dxa"}; @v8 cell.width={"w":"6532","type":"dxa"}; @v9 cell.width={"w":"1746","type":"dxa"}; @v10 cell.width={"w":"4366","type":"dxa"}
+text_policy: full text is emitted without truncation.
+omitted: record_type=table; repeated defaults; table text because it is the ordered concatenation of cell text; raw table XML.
+normalized: loc is relative to location_base; @v references definitions; border and margin XML are losslessly compacted by tag and attributes.
+
+[T1 loc=15 grid=@v1]
+
+[R1 header=true]
+[C1 width=@v4 shading=@v5]
+层
+[C2 width=@v4 shading=@v5]
+技术
+[C3 width=@v4 shading=@v5]
+版本
+
+[R2]
+[C1 width=@v4]
+前端
+[C2 width=@v4]
+Vue / Vite / TypeScript / Pinia / vue-router
+[C3 width=@v4]
+3.5.43 / 5.4.21 / 5.6.3 / 2.3.1 / 4.6.4
+
+[R3]
+[C1 width=@v4]
+前端工具
+[C2 width=@v4]
+axios / Vitest / Playwright / Node
+[C3 width=@v4]
+1.20.0 / 2.1.9 / 1.64.1 / v22.23.2
+
+[R4]
+[C1 width=@v4]
+后端
+[C2 width=@v4]
+FastAPI / SQLAlchemy / Pydantic / uvicorn
+[C3 width=@v4]
+0.150.0 / 2.1.5 / 2.14.1 / 0.54.0
+
+[R5]
+[C1 width=@v4]
+后端工具
+[C2 width=@v4]
+httpx / Alembic / PyJWT / cryptography / Python
+[C3 width=@v4]
+0.28.1 / 1.20.0 / 2.15.1 / 50.0.2 / 3.13.16
+
+[R6]
+[C1 width=@v4]
+数据
+[C2 width=@v4]
+PostgreSQL 16 + pgvector / pgdata 数据卷
+[C3 width=@v4]
+—
+
+[R7]
+[C1 width=@v4]
+AI
+[C2 width=@v4]
+OpenAI 兼容（chat/completions、embeddings、audio/transcriptions、models）
+[C3 width=@v4]
+—
+
+[T2 loc=37 grid=@v1]
+
+[R1 header=true]
+[C1 width=@v4 shading=@v5]
+类别
+[C2 width=@v4 shading=@v5]
+要求
+[C3 width=@v4 shading=@v5]
+实现证据
+
+[R2]
+[C1 width=@v4]
+性能
+[C2 width=@v4]
+检索与生成响应可控，解析与向量化批量处理
+[C3 width=@v4]
+top_k=5、min_score=0.3；Embedding 批量 ≤16、单批超时 30 s；LLM 单次超时 60 s、最多 3 次尝试
+
+[R3]
+[C1 width=@v4]
+易用性
+[C2 width=@v4]
+关键写入经“候选—确认”，降低 AI 误落地；浏览器 B/S 形态
+[C3 width=@v4]
+行动项、纪要、问题先产候选经确认落库；本地工作区镜像落盘；整理链三级回退，材料不完整仍可用
+
+[R4]
+[C1 width=@v4]
+可扩展性
+[C2 width=@v4]
+模型可替换、用途可路由，业务与 AI 分层
+[C3 width=@v4]
+LLM BYOK + ModelPurpose；OpenAI 兼容接口；AI 能力层横向服务业务服务；Retriever Protocol 抽象
+
+[R5]
+[C1 width=@v4]
+兼容性
+[C2 width=@v4]
+主流浏览器访问；常见文档与音频格式可解析
+[C3 width=@v4]
+Vue + Vite 响应式前端；材料 pdf / docx / txt；音频 mp3 / wav / m4a / webm；PostgreSQL 16 + pgvector
+
+[R6]
+[C1 width=@v4]
+安全与隔离
+[C2 width=@v4]
+仅访问本人数据，密钥加密、URL 校验、口令哈希
+[C3 width=@v4]
+SQL 层按 user_id 过滤，越权返回 404；Fernet + SSRF 校验 + bcrypt
+
+[T3 loc=51 grid=[{"w":"2183"},{"w":"2374"},{"w":"2183"},{"w":"2183"}]]
+
+[R1 header=true]
+[C1 width=@v6 shading=@v5]
+层
+[C2 width=@v6 shading=@v5]
+目录
+[C3 width=@v6 shading=@v5]
+职责
+[C4 width=@v6 shading=@v5]
+边界
+
+[R2]
+[C1 width=@v6]
+前端
+[C2 width=@v6]
+frontend/src/
+[C3 width=@v6]
+展示、交互、调用 API
+[C4 width=@v6]
+不直接访问数据库，不持有模型密钥
+
+[R3]
+[C1 width=@v6]
+路由层
+[C2 width=@v6]
+backend/app/api/
+[C3 width=@v6]
+HTTP 请求、依赖注入、响应
+[C4 width=@v6]
+不含业务规则
+
+[R4]
+[C1 width=@v6]
+服务层
+[C2 width=@v6]
+backend/app/services/
+[C3 width=@v6]
+业务规则、状态流转、权限
+[C4 width=@v6]
+不直接写 HTTP
+
+[R5]
+[C1 width=@v6]
+仓储层
+[C2 width=@v6]
+backend/app/repositories/
+[C3 width=@v6]
+查询与持久化
+[C4 width=@v6]
+不含业务规则
+
+[R6]
+[C1 width=@v6]
+AI 能力层
+[C2 width=@v6]
+backend/app/ai/
+[C3 width=@v6]
+LLM / Embedding / RAG / 解析 / 转写
+[C4 width=@v6]
+不写会议 CRUD
+
+[R7]
+[C1 width=@v6]
+数据层
+[C2 width=@v6]
+PostgreSQL + pgvector + storage/
+[C3 width=@v6]
+持久化与文件
+[C4 width=@v6]
+—
+
+[T4 loc=56 grid=@v1]
+
+[R1 header=true]
+[C1 width=@v4 shading=@v5]
+模块
+[C2 width=@v4 shading=@v5]
+功能
+[C3 width=@v4 shading=@v5]
+后端路由模块
+
+[R2]
+[C1 width=@v4]
+认证
+[C2 width=@v4]
+注册、登录、当前用户
+[C3 width=@v4]
+auth
+
+[R3]
+[C1 width=@v4]
+会议
+[C2 width=@v4]
+创建 / 查询 / 归档
+[C3 width=@v4]
+meetings
+
+[R4]
+[C1 width=@v4]
+材料
+[C2 width=@v4]
+上传、解析、索引、删除
+[C3 width=@v4]
+materials
+
+[R5]
+[C1 width=@v4]
+记录
+[C2 width=@v4]
+会中记录 CRUD
+[C3 width=@v4]
+records
+
+[R6]
+[C1 width=@v4]
+会前准备
+[C2 width=@v4]
+生成 / 确认准备稿
+[C3 width=@v4]
+preparations
+
+[R7]
+[C1 width=@v4]
+问答
+[C2 width=@v4]
+带来源问答、整理链
+[C3 width=@v4]
+ai_chat
+
+[R8]
+[C1 width=@v4]
+纪要
+[C2 width=@v4]
+生成 / 确认、模板
+[C3 width=@v4]
+minutes、templates
+
+[R9]
+[C1 width=@v4]
+行动项
+[C2 width=@v4]
+提取 / 确认 / 转任务
+[C3 width=@v4]
+action_items
+
+[R10]
+[C1 width=@v4]
+任务
+[C2 width=@v4]
+状态流转、归档
+[C3 width=@v4]
+tasks
+
+[R11]
+[C1 width=@v4]
+问题
+[C2 width=@v4]
+提取 / 解决 / 取消
+[C3 width=@v4]
+issues
+
+[R12]
+[C1 width=@v4]
+知识库
+[C2 width=@v4]
+文档上传 / 索引 / 检索
+[C3 width=@v4]
+knowledge
+
+[R13]
+[C1 width=@v4]
+记忆
+[C2 width=@v4]
+读写用户记忆
+[C3 width=@v4]
+memory
+
+[R14]
+[C1 width=@v4]
+模型配置
+[C2 width=@v4]
+LLM BYOK、用途模型、模型清单
+[C3 width=@v4]
+settings
+
+[R15]
+[C1 width=@v4]
+音频
+[C2 width=@v4]
+上传 / 分片边录边转 / 转写 / 确认
+[C3 width=@v4]
+audio
+
+[R16]
+[C1 width=@v4]
+健康
+[C2 width=@v4]
+健康检查
+[C3 width=@v4]
+health
+
+[T5 loc=61 grid=@v2]
+
+[R1 header=true]
+[C1 width=@v7 shading=@v5]
+表名
+[C2 width=@v8 shading=@v5]
+业务用途
+
+[R2]
+[C1 width=@v7]
+users
+[C2 width=@v8]
+用户账号、口令哈希与认证信息
+
+[R3]
+[C1 width=@v7]
+meetings
+[C2 width=@v8]
+会议主表，承载会议归属与归档状态
+
+[R4]
+[C1 width=@v7]
+meeting_materials
+[C2 width=@v8]
+会议上传材料（pdf / docx / txt）
+
+[R5]
+[C1 width=@v7]
+document_chunks
+[C2 width=@v8]
+材料向量分块，供会议问答 RAG 检索
+
+[R6]
+[C1 width=@v7]
+meeting_records
+[C2 width=@v8]
+会中文字记录与问答记录
+
+[R7]
+[C1 width=@v7]
+preparations
+[C2 width=@v8]
+会前准备稿（draft → confirmed）
+
+[R8]
+[C1 width=@v7]
+meeting_minutes
+[C2 width=@v8]
+会议纪要（draft → confirmed）
+
+[R9]
+[C1 width=@v7]
+action_items
+[C2 width=@v8]
+AI 候选行动项（pending_confirmation → confirmed / converted）
+
+[R10]
+[C1 width=@v7]
+personal_tasks
+[C2 width=@v8]
+已确认转换的个人任务
+
+[R11]
+[C1 width=@v7]
+open_issues
+[C2 width=@v8]
+会议遗留未解决问题
+
+[R12]
+[C1 width=@v7]
+meeting_templates
+[C2 width=@v8]
+会议纪要模板（内置 6 种 + 自定义）
+
+[R13]
+[C1 width=@v7]
+knowledge_documents
+[C2 width=@v8]
+个人知识库文档
+
+[R14]
+[C1 width=@v7]
+knowledge_chunks
+[C2 width=@v8]
+知识库向量分块，供知识库检索
+
+[R15]
+[C1 width=@v7]
+user_memories
+[C2 width=@v8]
+用户记忆，按用途注入 Prompt
+
+[R16]
+[C1 width=@v7]
+user_model_configs
+[C2 width=@v8]
+BYOK 模型配置，密钥以 Fernet 密文入库
+
+[R17]
+[C1 width=@v7]
+meeting_audio
+[C2 width=@v8]
+会议音频及分片转写 segments（JSONB）
+
+[T6 loc=83 grid=@v1]
+
+[R1 header=true]
+[C1 width=@v4 shading=@v5]
+实体
+[C2 width=@v4 shading=@v5]
+状态流转
+[C3 width=@v4 shading=@v5]
+关键约束
+
+[R2]
+[C1 width=@v4]
+会议
+[C2 width=@v4]
+scheduled → archived
+[C3 width=@v4]
+归档后写操作 409
+
+[R3]
+[C1 width=@v4]
+材料
+[C2 width=@v4]
+uploaded → processing → processed / failed
+[C3 width=@v4]
+失败需重新上传，无重试端点
+
+[R4]
+[C1 width=@v4]
+音频
+[C2 width=@v4]
+uploaded → processing → transcribed / failed → confirmed
+[C3 width=@v4]
+confirmed 需有转写文本；failed 可 retry
+
+[R5]
+[C1 width=@v4]
+纪要 / 准备稿
+[C2 width=@v4]
+draft → confirmed
+[C3 width=@v4]
+经用户确认后生效
+
+[R6]
+[C1 width=@v4]
+行动项
+[C2 width=@v4]
+pending_confirmation → confirmed → converted
+[C3 width=@v4]
+仅已确认可转任务；已转换不可删除
+
+[R7]
+[C1 width=@v4]
+任务
+[C2 width=@v4]
+todo → in_progress → completed；todo/in_progress → cancelled
+[C3 width=@v4]
+非法流转 409
+
+[R8]
+[C1 width=@v4]
+问题
+[C2 width=@v4]
+open → resolved / cancelled
+[C3 width=@v4]
+转换表约束
+
+[T7 loc=138 grid=[{"w":"2183"},{"w":"2183"},{"w":"2183"},{"w":"2183"}]]
+
+[R1 header=true]
+[C1 width=@v6 shading=@v5]
+能力
+[C2 width=@v6 shading=@v5]
+采用方案
+[C3 width=@v6 shading=@v5]
+选择理由与收益
+[C4 width=@v6 shading=@v5]
+代价与限制
+
+[R2]
+[C1 width=@v6]
+LLM
+[C2 width=@v6]
+OpenAI 兼容，统一 LLMClient
+[C3 width=@v6]
+事实标准、供应商可替换、客户端统一
+[C4 width=@v6]
+依赖上游稳定性；同步非流式
+
+[R3]
+[C1 width=@v6]
+Embedding
+[C2 width=@v6]
+服务端统一 OpenAI 兼容 /embeddings
+[C3 width=@v6]
+维度一致、密钥集中、与 LLM 解耦
+[C4 width=@v6]
+用户不可自备，依赖服务端配置
+
+[R4]
+[C1 width=@v6]
+RAG
+[C2 width=@v6]
+SQL 权限下推 + 应用层余弦
+[C3 width=@v6]
+越权数据不入应用层，纯 Python 可测
+[C4 width=@v6]
+全表拉取，规模化代价高；ANN 为规划项
+
+[R5]
+[C1 width=@v6]
+ASR
+[C2 width=@v6]
+外部兼容 ASR + 本地 FunASR
+[C3 width=@v6]
+本地不出网 / 外部免算力
+[C4 width=@v6]
+均非流式；分片边录边转补偿
+
+[R6]
+[C1 width=@v6]
+结构化输出
+[C2 width=@v6]
+JSON + Pydantic
+[C3 width=@v6]
+格式错误可判别
+[C4 width=@v6]
+不保证事实正确
+
+[R7]
+[C1 width=@v6]
+模型配置
+[C2 width=@v6]
+LLM BYOK + 用途/请求级模型名覆盖
+[C3 width=@v6]
+成本边界清晰、按用途选型
+[C4 width=@v6]
+密文入平台库；Embedding 不可自备
+
+[T8 loc=144 grid=[{"w":"2731"},{"w":"3471"},{"w":"2746"}]]
+
+[R1 header=true]
+[C1 width=@v4 shading=@v5]
+故障
+[C2 width=@v4 shading=@v5]
+错误码
+[C3 width=@v4 shading=@v5]
+行为
+
+[R2]
+[C1 width=@v4]
+超时
+[C2 width=@v4]
+MODEL_TIMEOUT(504)
+[C3 width=@v4]
+可重试，最多 3 次
+
+[R3]
+[C1 width=@v4]
+限流
+[C2 width=@v4]
+RATE_LIMITED(429)
+[C3 width=@v4]
+可重试；保存探测遇 429 视为密钥有效放行
+
+[R4]
+[C1 width=@v4]
+上游
+[C2 width=@v4]
+INTERNAL_ERROR(500)
+[C3 width=@v4]
+可重试，受控 500
+
+[R5]
+[C1 width=@v4]
+密钥无效
+[C2 width=@v4]
+MODEL_CONFIG_INVALID(400)
+[C3 width=@v4]
+不重试
+
+[R6]
+[C1 width=@v4]
+额度不足
+[C2 width=@v4]
+MODEL_QUOTA_EXCEEDED(402)
+[C3 width=@v4]
+不重试
+
+[R7]
+[C1 width=@v4]
+未配置
+[C2 width=@v4]
+MODEL_CONFIG_REQUIRED(400)
+[C3 width=@v4]
+网络调用前返回
+
+[R8]
+[C1 width=@v4]
+输出非法
+[C2 width=@v4]
+MODEL_OUTPUT_INVALID(502)
+[C3 width=@v4]
+不重试
+
+[T9 loc=170 grid=@v1]
+
+[R1 header=true]
+[C1 width=@v4 shading=@v5]
+类别
+[C2 width=@v4 shading=@v5]
+检查项
+[C3 width=@v4 shading=@v5]
+结果
+
+[R2]
+[C1 width=@v4]
+单元 / 接口
+[C2 width=@v4]
+后端 pytest
+[C3 width=@v4]
+350 collected / 350 passed / 0 failed / 0 skipped / 0 errors；98.94 s
+
+[R3]
+[C1 width=@v4]
+静态检查
+[C2 width=@v4]
+后端 ruff
+[C3 width=@v4]
+All checks passed
+
+[R4]
+[C1 width=@v4]
+单元 / 组件
+[C2 width=@v4]
+前端 Vitest
+[C3 width=@v4]
+87 files / 449 passed；连续 5 次全量通过
+
+[R5]
+[C1 width=@v4]
+质量门禁
+[C2 width=@v4]
+typecheck / lint / build
+[C3 width=@v4]
+全部通过
+
+[R6]
+[C1 width=@v4]
+真实数据库
+[C2 width=@v4]
+PostgreSQL 集成
+[C3 width=@v4]
+13/13；ORM 16/16；重启持久性通过
+
+[R7]
+[C1 width=@v4]
+Mock HTTP
+[C2 width=@v4]
+AI 全链路
+[C3 width=@v4]
+22/22
+
+[R8]
+[C1 width=@v4]
+Mock HTTP
+[C2 width=@v4]
+音频全流程
+[C3 width=@v4]
+17/17
+
+[R9]
+[C1 width=@v4]
+安全
+[C2 width=@v4]
+越权 / 密钥 / 上传 / 状态机
+[C3 width=@v4]
+14/14
+
+[R10]
+[C1 width=@v4]
+配置级
+[C2 width=@v4]
+SSRF
+[C3 width=@v4]
+6/6
+
+[R11]
+[C1 width=@v4]
+配置级
+[C2 width=@v4]
+Fallback 默认关闭
+[C3 width=@v4]
+4/4
+
+[R12]
+[C1 width=@v4]
+浏览器 E2E
+[C2 width=@v4]
+Playwright
+[C3 width=@v4]
+8 spec / 8 case；连续 3 轮通过（55.7 / 52.3 / 59.9 s）
+
+[T10 loc=175 grid=[{"w":"1345"},{"w":"1577"},{"w":"1494"},{"w":"2180"},{"w":"2352"}]]
+
+[R1 header=true]
+[C1 width=@v9 shading=@v5]
+用例编号
+[C2 width=@v9 shading=@v5]
+测试层级
+[C3 width=@v9 shading=@v5]
+业务场景
+[C4 width=@v9 shading=@v5]
+关键操作
+[C5 width=@v9 shading=@v5]
+预期结果 / 断言
+
+[R2]
+[C1 width=@v9]
+TC-01
+[C2 width=@v9]
+后端单元
+[C3 width=@v9]
+越权访问会议
+[C4 width=@v9]
+用户 A 请求用户 B 的会议详情
+[C5 width=@v9]
+返回 404，不泄露资源存在性
+
+[R3]
+[C1 width=@v9]
+TC-02
+[C2 width=@v9]
+后端单元
+[C3 width=@v9]
+材料解析失败
+[C4 width=@v9]
+上传不可解析文件
+[C5 width=@v9]
+状态置 failed，parse_error 可观测
+
+[R4]
+[C1 width=@v9]
+TC-03
+[C2 width=@v9]
+AI Mock
+[C3 width=@v9]
+RAG 来源隔离
+[C4 width=@v9]
+当前会议 scope 问答
+[C5 width=@v9]
+sources 仅含当前会议材料分块，不含知识库分块
+
+[R5]
+[C1 width=@v9]
+TC-04
+[C2 width=@v9]
+AI Mock
+[C3 width=@v9]
+无证据拒答
+[C4 width=@v9]
+空会议 + 空知识库提问
+[C5 width=@v9]
+返回“证据不足”，不调用 LLM 编造
+
+[R6]
+[C1 width=@v9]
+TC-05
+[C2 width=@v9]
+AI Mock
+[C3 width=@v9]
+429 探测容错
+[C4 width=@v9]
+LLM probe 返回 429
+[C5 width=@v9]
+放行，llm_probe_verified=false
+
+[R7]
+[C1 width=@v9]
+TC-06
+[C2 width=@v9]
+AI Mock
+[C3 width=@v9]
+BYOK 密钥掩码
+[C4 width=@v9]
+保存后再 GET 配置
+[C5 width=@v9]
+密钥仅回传掩码，明文不泄漏
+
+[R8]
+[C1 width=@v9]
+TC-07
+[C2 width=@v9]
+PostgreSQL 集成
+[C3 width=@v9]
+用户数据隔离
+[C4 width=@v9]
+跨用户查询材料 / 记录 / 任务
+[C5 width=@v9]
+SQL 过滤后为空，越权 404
+
+[R9]
+[C1 width=@v9]
+TC-08
+[C2 width=@v9]
+PostgreSQL 集成
+[C3 width=@v9]
+action_id 唯一约束
+[C4 width=@v9]
+重复转换同一行动项
+[C5 width=@v9]
+第二次转换被幂等拦截，不产生重复任务
+
+[R10]
+[C1 width=@v9]
+TC-09
+[C2 width=@v9]
+音频 Mock
+[C3 width=@v9]
+单片失败不中断
+[C4 width=@v9]
+live/chunk 某片 ASR 失败
+[C5 width=@v9]
+会话继续，该片记录 error，其余分段成功
+
+[R11]
+[C1 width=@v9]
+TC-10
+[C2 width=@v9]
+音频 Mock
+[C3 width=@v9]
+分片重试
+[C4 width=@v9]
+对失败 seq 调用 retry
+[C5 width=@v9]
+该片重新转写并合并，全文完整
+
+[R12]
+[C1 width=@v9]
+TC-11
+[C2 width=@v9]
+安全
+[C3 width=@v9]
+SSRF 拦截
+[C4 width=@v9]
+保存私网 api_base
+[C5 width=@v9]
+默认拒绝；放开开关后可保存
+
+[R13]
+[C1 width=@v9]
+TC-12
+[C2 width=@v9]
+E2E task-closure
+[C3 width=@v9]
+行动项 → 任务闭环
+[C4 width=@v9]
+确认行动项 → 转任务 → 更新状态 → 刷新 → GET /tasks/{task_id}
+[C5 width=@v9]
+刷新后后端返回 status=in_progress
+
+[R14]
+[C1 width=@v9]
+TC-13
+[C2 width=@v9]
+E2E minutes-flow
+[C3 width=@v9]
+纪要确认持久化
+[C4 width=@v9]
+生成草稿 → 确认 → 刷新 → GET /meetings/{id}/minutes
+[C5 width=@v9]
+status=confirmed，内容持久化
+
+[R15]
+[C1 width=@v9]
+TC-14
+[C2 width=@v9]
+E2E audio-flow
+[C3 width=@v9]
+音频确认生成记录
+[C4 width=@v9]
+上传 → 转写 → 确认 → GET /meetings/{id}/records
+[C5 width=@v9]
+存在 transcript 类型记录
+
+[R16]
+[C1 width=@v9]
+TC-15
+[C2 width=@v9]
+E2E ai-flow
+[C3 width=@v9]
+带来源问答
+[C4 width=@v9]
+生成准备稿 → 提问 → 生成纪要 → 提取行动项
+[C5 width=@v9]
+回答带 sources，准备稿/纪要/行动项均产出
+
+[T11 loc=209 grid=@v3]
+
+[R1 header=true]
+[C1 width=@v10 shading=@v5]
+指标
+[C2 width=@v10 shading=@v5]
+数值
+
+[R2]
+[C1 width=@v10]
+后端 Router / HTTP 路由
+[C2 width=@v10]
+16 / 77
+
+[R3]
+[C1 width=@v10]
+ORM 表 / 迁移
+[C2 width=@v10]
+16 / 22（head 0022_audio_segments）
+
+[R4]
+[C1 width=@v10]
+后端测试
+[C2 width=@v10]
+350 项通过
+
+[R5]
+[C1 width=@v10]
+前端测试
+[C2 width=@v10]
+449 项，连续 5 次全量通过
+
+[R6]
+[C1 width=@v10]
+前端质量门禁
+[C2 width=@v10]
+typecheck / lint / build 通过
+
+[R7]
+[C1 width=@v10]
+真实 PostgreSQL 集成
+[C2 width=@v10]
+13/13，ORM 16/16，重启持久性通过
+
+[R8]
+[C1 width=@v10]
+AI / 音频 / 安全 / SSRF / Fallback
+[C2 width=@v10]
+22/22、17/17、14/14、6/6、4/4
+
+[R9]
+[C1 width=@v10]
+浏览器 E2E
+[C2 width=@v10]
+8 spec / 8 case，连续 3 轮通过
+
+[R10]
+[C1 width=@v10]
+真实服务
+[C2 width=@v10]
+GLM-4-Flash 2 次调用成功；FunASR 转写 → 确认 → 生成记录成功
+
+[R11]
+[C1 width=@v10]
+核心闭环
+[C2 width=@v10]
+认证 → 会议 → 材料 → RAG → 准备 → 记录/问答 → 纪要/行动项 → 任务 → 问题，及模板、知识库、记忆、工作区、音频
+
+[T12 loc=214 grid=@v3]
+
+[R1 header=true]
+[C1 width=@v10 shading=@v5]
+阶段
+[C2 width=@v10 shading=@v5]
+目标
+
+[R2]
+[C1 width=@v10]
+短期
+[C2 width=@v10]
+生产化部署（TLS / Nginx / 多 worker / 静态托管）、监控备份、应用层限流、异步任务、HNSW 索引
+
+[R3]
+[C1 width=@v10]
+中期
+[C2 width=@v10]
+RAG 评测集与质量迭代、流式输出、检索重排序、扫描件 OCR
+
+[R4]
+[C1 width=@v10]
+长期
+[C2 width=@v10]
+本地大模型替代、私有化一体机、企业知识库与多租户
+
+[T13 loc=227 grid=@v2]
+
+[R1 header=true]
+[C1 width=@v7 shading=@v5]
+路由模块
+[C2 width=@v8 shading=@v5]
+业务职责
+
+[R2]
+[C1 width=@v7]
+auth
+[C2 width=@v8]
+注册、登录与当前用户
+
+[R3]
+[C1 width=@v7]
+meetings
+[C2 width=@v8]
+会议创建、查询与归档
+
+[R4]
+[C1 width=@v7]
+materials
+[C2 width=@v8]
+材料上传、解析、删除与下载
+
+[R5]
+[C1 width=@v7]
+records
+[C2 width=@v8]
+会中文字记录与问答记录
+
+[R6]
+[C1 width=@v7]
+preparations
+[C2 width=@v8]
+准备稿生成、确认与查询
+
+[R7]
+[C1 width=@v7]
+ai_chat
+[C2 width=@v8]
+会议问答与 scope 检索
+
+[R8]
+[C1 width=@v7]
+minutes
+[C2 width=@v8]
+纪要生成、确认与模板套用
+
+[R9]
+[C1 width=@v7]
+action_items
+[C2 width=@v8]
+行动项候选提取、确认与转任务
+
+[R10]
+[C1 width=@v7]
+tasks
+[C2 width=@v8]
+个人任务查询与状态更新
+
+[R11]
+[C1 width=@v7]
+issues
+[C2 width=@v8]
+未解决问题登记与关闭
+
+[R12]
+[C1 width=@v7]
+knowledge
+[C2 width=@v8]
+个人知识库文档上传、索引与检索
+
+[R13]
+[C1 width=@v7]
+memory
+[C2 width=@v8]
+用户记忆维护与读取
+
+[R14]
+[C1 width=@v7]
+settings
+[C2 width=@v8]
+模型配置、模型清单与删除
+
+[R15]
+[C1 width=@v7]
+templates
+[C2 width=@v8]
+会议模板增删查与内置模板
+
+[R16]
+[C1 width=@v7]
+audio
+[C2 width=@v8]
+音频上传、分片边录边转与确认
+
+[R17]
+[C1 width=@v7]
+health
+[C2 width=@v8]
+服务健康检查

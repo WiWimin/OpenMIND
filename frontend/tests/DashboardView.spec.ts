@@ -40,11 +40,20 @@ const meeting: Meeting = {
   meeting_id: 'mtg_1',
   title: '项目周会',
   topic: '进度与风险',
-  meeting_time: '2026-10-02T14:00:00+08:00',
+  // 固定「两天后」，保证它落在首页「即将开始」里
+  meeting_time: new Date(Date.now() + 2 * 86_400_000).toISOString(),
   status: 'scheduled',
   created_at: '2026-10-01T09:00:00+08:00',
   updated_at: '2026-10-01T09:00:00+08:00',
   archived_at: null,
+}
+
+const archivedMeeting: Meeting = {
+  ...meeting,
+  meeting_id: 'mtg_2',
+  title: '已归档的项目评审',
+  status: 'archived',
+  updated_at: '2026-09-28T09:00:00+08:00',
 }
 
 const task: PersonalTask = {
@@ -64,10 +73,10 @@ function listOf<T>(items: T[], total = items.length): ListData<T> {
   return { items, pagination: { page: 1, page_size: 20, total, total_pages: 1 } }
 }
 
-// 首页同时拉取：统计数（page_size=1）与会议列表（page_size=20）
+// 首页同时拉取：统计数（page_size=1）与列表（页内 page_size=5）
 function mockMeetings(items: Meeting[], total = items.length) {
   vi.mocked(meetingsApi.listMeetings).mockImplementation(async (params = {}) => {
-    if (params.status === 'scheduled') {
+    if (params.page_size === 1) {
       const scheduled = items.filter((item) => item.status === 'scheduled')
       return listOf(scheduled, scheduled.length)
     }
@@ -75,13 +84,11 @@ function mockMeetings(items: Meeting[], total = items.length) {
   })
 }
 
-function mockTasks(items: PersonalTask[], total = items.length) {
+// 首页待办同时查「待处理」与「进行中」，这里按状态如实过滤
+function mockTasks(items: PersonalTask[]) {
   vi.mocked(tasksApi.listTasks).mockImplementation(async (params = {}) => {
-    if (params.status === 'todo') {
-      const todo = items.filter((item) => item.status === 'todo')
-      return listOf(todo, total)
-    }
-    return listOf(items, total)
+    const matching = params.status ? items.filter((item) => item.status === params.status) : items
+    return listOf(matching, matching.length)
   })
 }
 
@@ -108,28 +115,35 @@ describe('DashboardView', () => {
     routeState.query = {}
   })
 
-  it('renders the hero, intro card, meeting list and todo list', async () => {
-    mockMeetings([meeting], 5)
-    mockTasks([task], 4)
+  it('renders the hero, upcoming list, meeting list and todo list', async () => {
+    mockMeetings([meeting, archivedMeeting], 5)
+    mockTasks([task])
 
     const wrapper = mountView()
     await flushPromises()
 
-    expect(wrapper.text()).toContain('OpenMIND 智能会议助手')
-    expect(wrapper.text()).toContain('基于 AI 的会议纪要、日程与任务协作平台')
-    expect(wrapper.find('.home__summary').text()).toMatch(/今天有\s+1\s+场会议和\s+4\s+项待办任务/)
-    expect(wrapper.find('.home__hero-bg').exists()).toBe(true)
+    expect(wrapper.find('.home__hero').exists()).toBe(true)
+    expect(wrapper.find('.home__hero-ip').exists()).toBe(true)
+    expect(wrapper.find('.home__summary').text()).toMatch(
+      /已安排\s+1\s+场会议\s*·\s*1\s+项待办任务/,
+    )
+    expect(wrapper.find('.home__slogan').text()).toContain('专注高效')
+    expect(wrapper.find('.home__slogan').text()).toContain('从每一场会议开始')
 
-    const panels = wrapper.findAll('.home__panel')
-    expect(panels).toHaveLength(2)
+    const sections = wrapper.findAll('.home__section')
+    expect(sections).toHaveLength(3)
+    expect(wrapper.text()).toContain('下一场会议')
+    // 「即将开始」只放未来的会议
+    expect(wrapper.findAll('.home__resume-item')).toHaveLength(1)
     expect(wrapper.text()).toContain('项目周会')
-    expect(wrapper.findAll('.home__meeting')).toHaveLength(1)
+    // 「我的会议」是全部会议的最近更新视图，不再与上面切分同一份数据
+    expect(wrapper.findAll('.home__meeting')).toHaveLength(2)
     expect(wrapper.text()).toContain('整理周会议程')
     expect(wrapper.findAll('.home__task')).toHaveLength(1)
   })
 
-  it('opens the create dialog from the intro CTA', async () => {
-    mockMeetings([meeting])
+  it('opens the create dialog from the empty state button', async () => {
+    mockMeetings([])
     mockTasks([task])
 
     const wrapper = mountView()
@@ -137,28 +151,29 @@ describe('DashboardView', () => {
 
     expect(wrapper.find('.meeting-form').exists()).toBe(false)
 
-    await wrapper.get('.home__cta').trigger('click')
+    // 空会议状态下的「新建会议」按钮触发创建弹窗
+    const emptyButton = wrapper.findAll('button').find((node) => node.text() === '新建会议')
+    await emptyButton?.trigger('click')
     await flushPromises()
 
-    // 新建统一走创建会议窗口（弹窗），不再跳转创建页
     expect(wrapper.find('.meeting-form').exists()).toBe(true)
     expect(pushMock).not.toHaveBeenCalled()
     expect(meetingsApi.createMeeting).not.toHaveBeenCalled()
   })
 
-  it('opens the meeting file list in meeting management when a meeting row is clicked', async () => {
-    mockMeetings([meeting])
+  it('opens the preprocess workbench from the resume row', async () => {
+    mockMeetings([meeting, archivedMeeting])
     mockTasks([task])
 
     const wrapper = mountView()
     await flushPromises()
 
-    await wrapper.get('.home__meeting').trigger('click')
+    await wrapper.get('.home__resume-item').trigger('click')
 
-    // 会议详情页已删除：跳到会议管理中该会议的文件列表
+    // 会议点击直达工作台（资料预处理），不再经过文件列表页
     expect(pushMock).toHaveBeenCalledWith({
-      name: 'meetings',
-      query: { meeting: 'mtg_1' },
+      name: 'new-meeting-preprocess',
+      query: { meetingId: 'mtg_1' },
     })
   })
 
@@ -170,7 +185,6 @@ describe('DashboardView', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('还没有会议')
-    expect(wrapper.text()).toContain('保持当前的会议节奏')
   })
 
   it('completes a task from the checklist', async () => {

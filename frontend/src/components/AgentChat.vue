@@ -26,7 +26,7 @@
           type="button"
           class="agent-chat__clear"
           title="清空当前对话"
-          @click="clear"
+          @click="requestClear"
         >
           清空
         </button>
@@ -34,7 +34,11 @@
     </header>
 
     <div
-      v-if="showWelcome && messages.length === 0 && (welcomeTitle || greeting || quickActions.length || $slots['welcome-extra'])"
+      v-if="
+        showWelcome &&
+        messages.length === 0 &&
+        (welcomeTitle || greeting || quickActions.length || $slots['welcome-extra'])
+      "
       class="agent-welcome"
     >
       <div v-if="showWelcomeTitle || greeting" class="agent-welcome__intro">
@@ -70,6 +74,10 @@
       <div v-if="$slots['welcome-extra']" class="agent-welcome__extra">
         <slot name="welcome-extra" />
       </div>
+
+      <p class="agent-welcome__note">
+        本次会话为临时对话，不会长期保存；角色与表达偏好可在「设置 → 记忆中心」维护。
+      </p>
     </div>
 
     <div
@@ -88,9 +96,24 @@
 
           <div class="agent-message__body" :class="{ 'agent-message__body--error': message.error }">
             <header class="agent-message__meta">
+              <!-- AI 产出标识：结构化卡片/文件输出与用户原文区分（纯对话回复不加） -->
+              <span
+                v-if="!message.streaming && (message.structured || message.file)"
+                class="agent-message__badge"
+              >
+                <svg viewBox="0 0 24 24" width="11" height="11" fill="none" aria-hidden="true">
+                  <path
+                    d="M12 3.2 13.8 8.6 19.2 10.4 13.8 12.2 12 17.6 10.2 12.2 4.8 10.4 10.2 8.6 12 3.2Z"
+                    fill="currentColor"
+                  />
+                </svg>
+                AI 草稿
+              </span>
               <span class="agent-message__name">{{ agentName }}</span>
               <time class="agent-message__time">{{ formatTime(message.createdAt) }}</time>
-              <span v-if="message.streaming" class="agent-message__typing-label">正在输入</span>
+              <span v-if="message.streaming" class="agent-message__typing-label">
+                生成中<span aria-hidden="true"> · {{ runElapsedOf(message) }}</span>
+              </span>
 
               <div v-if="!message.streaming" class="agent-message__actions">
                 <button
@@ -219,6 +242,11 @@
               </span>
             </div>
 
+            <!-- 运行小结：结构化产出/文件附带真实耗时与来源数量（数据来自响应，不伪造） -->
+            <p v-if="runSummaryText(message)" class="agent-run-summary">
+              {{ runSummaryText(message) }}
+            </p>
+
             <!-- 服务端确认门：AI 只给候选，联网等有副作用的动作需用户显式批准 -->
             <div
               v-if="message.pendingAction"
@@ -343,13 +371,7 @@
               title="显示 AI 思考过程（部分模型会更慢、更贵）"
               @click="thinking = !thinking"
             >
-              <svg
-                viewBox="0 0 24 24"
-                width="14"
-                height="14"
-                fill="none"
-                aria-hidden="true"
-              >
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" aria-hidden="true">
                 <path
                   d="M12 4.5c-3 0-5 2.1-5 4.7 0 1.4.6 2.4 1.4 3.2.5.5.8 1 .9 1.6h5.4c.1-.6.4-1.1.9-1.6.8-.8 1.4-1.8 1.4-3.2 0-2.6-2-4.7-5-4.7Z"
                   stroke="currentColor"
@@ -412,6 +434,16 @@
         <slot name="composer-below" />
       </div>
     </form>
+
+    <ConfirmDialog
+      :open="confirmClear"
+      title="清空对话"
+      message="清空后当前对话记录将不可恢复，确定继续吗？"
+      confirm-text="清空"
+      danger
+      @confirm="confirmClear = false; clear()"
+      @cancel="confirmClear = false"
+    />
   </section>
 </template>
 
@@ -425,6 +457,7 @@ import AgentDocCard from '@/components/AgentDocCard.vue'
 import AgentReasoningPanel from '@/components/AgentReasoningPanel.vue'
 import BriefCard from '@/components/BriefCard.vue'
 import ChatFileCard from '@/components/ChatFileCard.vue'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import MarkdownView from '@/components/MarkdownView.vue'
 import PolishDiffPanel from '@/components/PolishDiffPanel.vue'
 import SummaryCard from '@/components/SummaryCard.vue'
@@ -600,6 +633,57 @@ let copyTimer: ReturnType<typeof setTimeout> | null = null
 
 const isBusy = computed(() => pending.value || messages.value.some((message) => message.streaming))
 
+/* ---------- 生成中计时（D1）：诚实的已耗时展示，不伪造进度百分比 ---------- */
+
+const runClock = ref(Date.now())
+let runClockTimer: ReturnType<typeof setInterval> | null = null
+
+watch(isBusy, (busy) => {
+  if (busy) {
+    runClock.value = Date.now()
+    if (!runClockTimer) {
+      runClockTimer = setInterval(() => {
+        runClock.value = Date.now()
+      }, 1000)
+    }
+  } else if (runClockTimer) {
+    clearInterval(runClockTimer)
+    runClockTimer = null
+  }
+})
+
+function runElapsedOf(message: AgentChatMessage): string {
+  if (!message.streaming) {
+    return ''
+  }
+  const start = message.reasoningStartedAt ?? message.createdAt
+  const seconds = Math.max(0, Math.floor((runClock.value - start) / 1000))
+  return seconds >= 1 ? `${seconds} 秒` : ''
+}
+
+/* ---------- 运行小结（D2）：结构化产出附带真实耗时与来源数量 ---------- */
+
+function formatRunSeconds(ms: number): string {
+  const seconds = Math.max(0, ms) / 1000
+  return seconds < 1 ? '不到 1 秒' : `${seconds.toFixed(1)} 秒`
+}
+
+function runSummaryText(message: AgentChatMessage): string {
+  if (
+    message.streaming ||
+    message.error ||
+    (!message.structured && !message.file) ||
+    !message.reasoningDurationMs
+  ) {
+    return ''
+  }
+  const parts = [`本次生成耗时 ${formatRunSeconds(message.reasoningDurationMs)}`]
+  if (message.sources?.length) {
+    parts.push(`引用来源 ${message.sources.length} 条`)
+  }
+  return parts.join(' · ')
+}
+
 // 组织化回复的类型守卫：kind 与 structured 独立存储，需要显式收窄
 function isMaterialBrief(data: AgentChatMessage['structured']): data is MaterialBrief {
   return (
@@ -758,6 +842,16 @@ function setDraft(text: string): void {
   })
 }
 
+const confirmClear = ref(false)
+
+/** 点击「清空」先弹确认；程序化调用（如切换会议重置）仍直接走 clear() */
+function requestClear(): void {
+  if (messages.value.length === 0) {
+    return
+  }
+  confirmClear.value = true
+}
+
 function clear(): void {
   cancelled = true
   activeController?.abort()
@@ -779,6 +873,10 @@ function clear(): void {
 onBeforeUnmount(() => {
   activeController?.abort()
   finishTyping()
+  if (runClockTimer) {
+    clearInterval(runClockTimer)
+    runClockTimer = null
+  }
 })
 
 async function copy(message: AgentChatMessage): Promise<void> {
@@ -914,10 +1012,7 @@ function upsertStage(message: AgentChatMessage, stage: ChatTraceStage): void {
 }
 
 /** 收敛执行步骤：running → done / error（done 帧与错误路径统一调用） */
-function finishTrace(
-  message: AgentChatMessage,
-  status: 'done' | 'error' = 'done',
-): void {
+function finishTrace(message: AgentChatMessage, status: 'done' | 'error' = 'done'): void {
   for (const stage of message.trace ?? []) {
     if (stage.status === 'running') {
       stage.status = status
@@ -986,10 +1081,7 @@ function reasoningHint(message: AgentChatMessage): string {
 }
 
 /** 收尾：标记思考完成、计算耗时、正文开始后折叠（手动展开过则保持） */
-function finalizeReasoning(
-  message: AgentChatMessage,
-  status: 'done' | 'error' = 'done',
-): void {
+function finalizeReasoning(message: AgentChatMessage, status: 'done' | 'error' = 'done'): void {
   message.reasoningDone = true
   finishTrace(message, status)
   if (!message.reasoningDurationMs && message.reasoningStartedAt) {
@@ -1041,9 +1133,7 @@ function toChatMessage(message: AgentBackendMessage): AgentChatMessage {
   const role = message.role === 'user' ? 'user' : 'assistant'
   const meta = message.meta ?? {}
   const reasoning = typeof meta.reasoning === 'string' ? meta.reasoning : undefined
-  const trace = Array.isArray(meta.trace)
-    ? (meta.trace as ChatTraceStage[])
-    : undefined
+  const trace = Array.isArray(meta.trace) ? (meta.trace as ChatTraceStage[]) : undefined
   return {
     id: nextMessageId(),
     role,
@@ -1058,8 +1148,7 @@ function toChatMessage(message: AgentBackendMessage): AgentChatMessage {
     // 历史消息：思考过程默认折叠，耗时与推理文本来自 meta
     reasoning,
     reasoningDone: role === 'assistant',
-    reasoningDurationMs:
-      typeof meta.reasoning_ms === 'number' ? meta.reasoning_ms : undefined,
+    reasoningDurationMs: typeof meta.reasoning_ms === 'number' ? meta.reasoning_ms : undefined,
     reasoningOpen: false,
     reasoningPinned: false,
     trace,
@@ -1068,10 +1157,7 @@ function toChatMessage(message: AgentBackendMessage): AgentChatMessage {
 }
 
 /** 服务端历史 + 待确认动作 → 组件消息（确认门挂到对应助手消息） */
-function applyBackendHistory(
-  history: AgentBackendMessage[],
-  actions: AgentPendingAction[],
-): void {
+function applyBackendHistory(history: AgentBackendMessage[], actions: AgentPendingAction[]): void {
   const pendingByMessage = new Map<AgentChatMessage, string>()
   const mapped = history.map((item) => {
     const message = toChatMessage(item)
@@ -1309,11 +1395,7 @@ async function runTurn(
 ): Promise<void> {
   const value = text.trim()
   // 快捷任务允许空输入（仅按设计好的提示词执行）
-  if (
-    (!value && !options?.task && !options?.quickTask) ||
-    props.disabled ||
-    isBusy.value
-  ) {
+  if ((!value && !options?.task && !options?.quickTask) || props.disabled || isBusy.value) {
     return
   }
 
@@ -1368,12 +1450,7 @@ async function runTurn(
     let normalized: AgentReply | null = null
 
     if (useBackend) {
-      const { reply, done } = await runBackendTurn(
-        composed,
-        controller.signal,
-        assistant,
-        options,
-      )
+      const { reply, done } = await runBackendTurn(composed, controller.signal, assistant, options)
       normalized = reply
       pending.value = false
       if (cancelled) {
@@ -1672,23 +1749,20 @@ function persistSession(immediate = false): void {
 }
 
 // 换会议/换页面/切换模式：中断当前流式并切换到目标会话
-watch(
-  [() => props.storageKey, () => props.meetingId, () => props.backendSession],
-  () => {
-    cancelled = true
-    activeController?.abort()
-    finishTyping()
-    pending.value = false
-    errorText.value = ''
-    backendSessionId.value = ''
-    backendActive.value = false
-    if (props.backendSession) {
-      void loadBackendSession()
-    } else if (props.storageKey) {
-      restoreSession()
-    }
-  },
-)
+watch([() => props.storageKey, () => props.meetingId, () => props.backendSession], () => {
+  cancelled = true
+  activeController?.abort()
+  finishTyping()
+  pending.value = false
+  errorText.value = ''
+  backendSessionId.value = ''
+  backendActive.value = false
+  if (props.backendSession) {
+    void loadBackendSession()
+  } else if (props.storageKey) {
+    restoreSession()
+  }
+})
 
 watch(
   [messages, draft],
@@ -1857,7 +1931,7 @@ defineExpose({ sendPrompt, sendTask, setPendingQuickAction, setDraft, focusInput
 
 .agent-welcome__starters {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
   gap: var(--space-2);
   max-width: 42rem;
 }
@@ -1865,6 +1939,13 @@ defineExpose({ sendPrompt, sendTask, setPendingQuickAction, setDraft, focusInput
 .agent-welcome__extra {
   width: 100%;
   max-width: 46rem;
+}
+
+/* 会话边界说明：不承诺长期记忆，长期偏好引导到记忆中心 */
+.agent-welcome__note {
+  margin: var(--space-3) 0 0;
+  color: var(--color-subtle-foreground);
+  font-size: var(--text-xs);
 }
 
 .agent-starter {
@@ -1949,6 +2030,8 @@ defineExpose({ sendPrompt, sendTask, setPendingQuickAction, setDraft, focusInput
   padding: var(--space-5);
   overflow-y: auto;
   scroll-behavior: smooth;
+  /* 极淡的环境光：让大面积留白有层次，而不是一块纯白 */
+  background: radial-gradient(900px 320px at 50% 0%, rgba(21, 94, 239, 0.035), transparent 72%);
 }
 
 .agent-message--assistant {
@@ -2004,13 +2087,39 @@ defineExpose({ sendPrompt, sendTask, setPendingQuickAction, setDraft, focusInput
 
 .agent-message__time {
   color: var(--color-subtle-foreground);
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
 }
 
 .agent-message__typing-label {
   color: var(--color-muted-foreground);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+/* AI 产出标识：区分生成内容与用户原文 */
+.agent-message__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  color: var(--color-primary-strong);
   font-size: 0.6875rem;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  background: var(--color-primary-soft);
+  border: 1px solid var(--color-primary-border);
+  border-radius: var(--radius-pill);
+}
+
+/* 运行小结：真实耗时与来源数量的诚实披露 */
+.agent-run-summary {
+  display: inline-flex;
+  margin: var(--space-2) 0 0;
+  padding: 2px 0 0;
+  color: var(--color-subtle-foreground);
+  font-size: var(--text-xs);
+  border-top: 1px dashed var(--color-border);
 }
 
 .agent-message__actions {
@@ -2037,7 +2146,7 @@ defineExpose({ sendPrompt, sendTask, setPendingQuickAction, setDraft, focusInput
   padding: 2px 6px;
   color: var(--color-muted-foreground);
   font: inherit;
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   background: transparent;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
@@ -2117,7 +2226,7 @@ defineExpose({ sendPrompt, sendTask, setPendingQuickAction, setDraft, focusInput
   gap: 1px;
   padding: 5px 8px;
   color: var(--color-muted-foreground);
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   background: var(--color-surface-strong);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
@@ -2352,7 +2461,7 @@ defineExpose({ sendPrompt, sendTask, setPendingQuickAction, setDraft, focusInput
 .agent-context__label {
   flex: 0 0 auto;
   color: var(--color-primary-strong);
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   font-weight: 650;
 }
 
@@ -2447,7 +2556,7 @@ defineExpose({ sendPrompt, sendTask, setPendingQuickAction, setDraft, focusInput
   padding: 0 0.625rem;
   color: var(--color-muted-foreground);
   font: inherit;
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-pill);
@@ -2539,7 +2648,7 @@ defineExpose({ sendPrompt, sendTask, setPendingQuickAction, setDraft, focusInput
   border: 0;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 900px) {
   .agent-chat__header {
     padding: var(--space-3);
   }
@@ -2551,10 +2660,6 @@ defineExpose({ sendPrompt, sendTask, setPendingQuickAction, setDraft, focusInput
 
   .agent-welcome__title {
     font-size: 1.25rem;
-  }
-
-  .agent-welcome__starters {
-    grid-template-columns: minmax(0, 1fr);
   }
 
   .agent-chat__messages {

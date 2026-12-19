@@ -60,7 +60,7 @@ const model = computed<MaterialBrief>(() => ({
 .brief-card__eyebrow {
   margin: 0;
   color: var(--color-accent-strong);
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   font-weight: 700;
   letter-spacing: 0.08em;
 }
@@ -126,7 +126,7 @@ const model = computed<MaterialBrief>(() => ({
 .brief-card__next-label {
   margin-right: 0.35rem;
   color: var(--color-muted-foreground);
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   font-weight: 700;
   letter-spacing: 0.06em;
 }

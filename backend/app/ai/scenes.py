@@ -40,6 +40,15 @@ SCENES: dict[str, SceneSpec] = {
     # 会议问答（普通回答 + build 可交付文件）
     "chat": SceneSpec("chat", purpose=ModelPurpose.chat),
     "chat_build": SceneSpec("chat_build", purpose=ModelPurpose.chat),
+    # 回答前的前提核对：只输出一行结论，温度 0 + 小输出 + 短超时，
+    # 失败由调用方跳过（不让核对拖慢或挡住正式回答）
+    "premise_check": SceneSpec(
+        "premise_check",
+        purpose=ModelPurpose.chat,
+        temperature=0.0,
+        max_tokens=120,
+        timeout_s=20.0,
+    ),
     # 记录整理（summary/polish 走结构化管线，其余直出）
     "organize": SceneSpec("organize", purpose=ModelPurpose.chat),
     "organize_summary": SceneSpec("organize_summary", purpose=ModelPurpose.chat),

@@ -364,7 +364,7 @@ onBeforeUnmount(() => {
 }
 
 .rich-editor__content--document :deep(.ProseMirror) {
-  max-width: 46rem;
+  max-width: 42rem;
   min-height: 58vh;
   margin: 0 auto;
   padding: 2.75rem 3.25rem;
@@ -374,6 +374,17 @@ onBeforeUnmount(() => {
   box-shadow: var(--shadow-sm);
   font-size: 1rem;
   line-height: 1.8;
+}
+
+/* 纪要文档排版：标题用系统宋体栈，强化「这是一份文件」的阅读心智 */
+.rich-editor__content--document :deep(.ProseMirror h1),
+.rich-editor__content--document :deep(.ProseMirror h2) {
+  font-family: var(--font-serif-doc);
+  letter-spacing: 0.01em;
+}
+
+.rich-editor__content--document :deep(.ProseMirror blockquote) {
+  font-family: var(--font-serif-doc);
 }
 
 .rich-editor__content :deep(.ProseMirror p) {

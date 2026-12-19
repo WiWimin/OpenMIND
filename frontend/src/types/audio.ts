@@ -44,4 +44,6 @@ export interface TranscriptEntry {
   tag?: string
   recordId?: string
   error?: string | null
+  /** 分段为占位内容：无语音内容（无 error 但正文为空），用于弱化样式 */
+  empty?: boolean
 }

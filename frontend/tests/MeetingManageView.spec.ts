@@ -9,13 +9,14 @@ import * as recordsApi from '@/api/records'
 import type { Meeting } from '@/types/meeting'
 import MeetingManageView from '@/views/meetings/MeetingManageView.vue'
 
-const { pushMock, routeState } = vi.hoisted(() => ({
+const { pushMock, replaceMock, routeState } = vi.hoisted(() => ({
   pushMock: vi.fn(),
+  replaceMock: vi.fn(),
   routeState: { query: {} as Record<string, string> },
 }))
 
 vi.mock('vue-router', () => ({
-  useRouter: () => ({ push: pushMock }),
+  useRouter: () => ({ push: pushMock, replace: replaceMock }),
   useRoute: () => routeState,
   RouterLink: { template: '<a><slot /></a>' },
 }))
@@ -69,7 +70,9 @@ function listOf<T>(items: T[], total = items.length) {
 }
 
 function mountView() {
-  return mount(MeetingManageView)
+  return mount(MeetingManageView, {
+    global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } },
+  })
 }
 
 /** 预置一个分类「周会」，mtg_1 归入其中 */
@@ -78,10 +81,7 @@ function seedCategory(): void {
     'openmind.meeting.categories',
     JSON.stringify([{ id: 'cat_1', name: '周会', createdAt: '2026-10-01T00:00:00Z' }]),
   )
-  window.localStorage.setItem(
-    'openmind.meeting.categoryMap',
-    JSON.stringify({ mtg_1: 'cat_1' }),
-  )
+  window.localStorage.setItem('openmind.meeting.categoryMap', JSON.stringify({ mtg_1: 'cat_1' }))
 }
 
 describe('MeetingManageView', () => {
@@ -107,30 +107,30 @@ describe('MeetingManageView', () => {
     expect(wrapper.findAll('.tree-row__count').map((node) => node.text())).toEqual(['2', '2'])
 
     // 右栏：会议卡片直接平铺，根视图无裸露删除按钮
-    expect(wrapper.findAll('.meeting-card').length).toBe(2)
+    expect(wrapper.findAll('.meeting-row').length).toBe(2)
     expect(wrapper.text()).toContain('项目启动会')
-    expect(wrapper.text()).toContain('里程碑与分工')
     expect(wrapper.text()).not.toContain('删除分类')
 
-    // 卡片带状态色标 / 时间 / 资料统计 / 纪要标签
-    expect(wrapper.find('.meeting-card__bar').exists()).toBe(true)
-    expect(wrapper.text()).toContain('3 份资料')
-    expect(wrapper.find('.meeting-card__minutes').exists()).toBe(true)
-    expect(wrapper.text()).toContain('暂无资料')
+    // 磁贴只保留名称与时间，不再堆资料统计等小字
+    expect(wrapper.text()).not.toContain('3 份资料')
+    expect(wrapper.text()).not.toContain('暂无资料')
+    expect(wrapper.text()).toContain('时间未设置')
   })
 
   it('opens the meeting file list view from a meeting card', async () => {
     const wrapper = mountView()
     await flushPromises()
 
-    await wrapper.findAll('.meeting-card')[0].trigger('click')
+    await wrapper.findAll('.meeting-row')[0].trigger('click')
     await flushPromises()
 
-    expect(wrapper.find('.meeting-files-view__title').text()).toBe('项目启动会')
-    // 会议操作（会议工作台/编辑/归档/删除）都在文件列表页
-    expect(wrapper.findAll('.meeting-files-view__actions button').map((node) => node.text())).toEqual(
-      ['会议工作台', '编辑', '归档', '删除'],
-    )
+    // 标题只在地址栏出现一次（不再有重复的大标题）
+    expect(wrapper.find('.meeting-toolbar__current').text()).toBe('项目启动会')
+    expect(wrapper.find('.meeting-files-view__title').exists()).toBe(false)
+    // 会议操作（会议工作台/编辑/归档/删除）在命令栏
+    expect(
+      wrapper.findAll('.meeting-files-view__actions button').map((node) => node.text()),
+    ).toEqual(['会议工作台', '编辑', '归档', '删除'])
     expect(wrapper.find('.file-explorer').exists()).toBe(true)
     expect(wrapper.find('.meeting-files-panel').exists()).toBe(true)
   })
@@ -142,8 +142,8 @@ describe('MeetingManageView', () => {
     const wrapper = mountView()
     await flushPromises()
 
-    expect(meetingsApi.getMeeting).toHaveBeenCalledWith('mtg_2')
-    expect(wrapper.find('.meeting-files-view__title').text()).toBe('需求评审会')
+    // 列表里已有该会议时直接用缓存展开，不必再请求详情
+    expect(wrapper.find('.meeting-toolbar__current').text()).toBe('需求评审会')
     expect(wrapper.find('.meeting-files-panel').exists()).toBe(true)
   })
 
@@ -151,16 +151,16 @@ describe('MeetingManageView', () => {
     const wrapper = mountView()
     await flushPromises()
 
-    await wrapper.findAll('.meeting-card')[0].trigger('click')
+    await wrapper.findAll('.meeting-row')[0].trigger('click')
     await flushPromises()
 
     const backLink = wrapper
-      .findAll('.app-breadcrumb__link')
-      .find((node) => node.text() === '会议管理')
+      .findAll('.meeting-toolbar__crumb')
+      .find((node) => node.text() === '全部会议')
     await backLink?.trigger('click')
     await flushPromises()
 
-    expect(wrapper.find('.meeting-card-grid').exists()).toBe(true)
+    expect(wrapper.find('.meeting-list').exists()).toBe(true)
     expect(wrapper.find('.meeting-files-panel').exists()).toBe(false)
   })
 
@@ -194,9 +194,9 @@ describe('MeetingManageView', () => {
     await categoryMain.trigger('click')
     await flushPromises()
 
-    expect(wrapper.find('.meeting-list__title').text()).toBe('周会')
-    expect(wrapper.findAll('.meeting-card').length).toBe(1)
-    expect(wrapper.find('.meeting-card').text()).toContain('项目启动会')
+    expect(wrapper.find('.meeting-toolbar__current').text()).toBe('周会')
+    expect(wrapper.findAll('.meeting-row').length).toBe(1)
+    expect(wrapper.find('.meeting-row').text()).toContain('项目启动会')
   })
 
   it('deletes a category from the hover more menu instead of a naked button', async () => {
@@ -215,7 +215,10 @@ describe('MeetingManageView', () => {
     expect(menu.text()).toContain('重命名')
     expect(menu.text()).toContain('删除分类')
 
-    await menu.findAll('button').find((node) => node.text() === '删除分类')?.trigger('click')
+    await menu
+      .findAll('button')
+      .find((node) => node.text() === '删除分类')
+      ?.trigger('click')
     await flushPromises()
 
     // 确认弹窗 → 确认删除
@@ -261,7 +264,7 @@ describe('MeetingManageView', () => {
     await wrapper.find('.search-box__input').setValue('需求')
     await flushPromises()
 
-    expect(wrapper.findAll('.meeting-card').length).toBe(1)
+    expect(wrapper.findAll('.meeting-row').length).toBe(1)
     expect(wrapper.text()).toContain('需求评审会')
     expect(wrapper.text()).not.toContain('项目启动会')
   })

@@ -27,12 +27,7 @@
         placeholder="要做的一件事…"
       />
       <div class="task-create__row">
-        <FormField
-          id="task-create-due"
-          v-model="newDue"
-          label="截止日期"
-          type="date"
-        />
+        <FormField id="task-create-due" v-model="newDue" label="截止日期" type="date" />
         <FormSelect
           id="task-create-priority"
           v-model="newPriority"
@@ -49,7 +44,7 @@
       </div>
     </form>
 
-    <LoadingSpinner v-if="store.loading && store.items.length === 0" class="task-section__state" />
+    <SkeletonRows v-if="store.loading && store.items.length === 0" :rows="4" />
 
     <ErrorMessage
       v-else-if="store.error"
@@ -58,7 +53,11 @@
       @retry="store.fetchList()"
     />
 
-    <EmptyState v-else-if="store.items.length === 0" title="还没有任务">
+    <EmptyState
+      v-else-if="store.items.length === 0"
+      title="还没有任务"
+      description="确认会议纪要中的行动项并转为任务后，会出现在这里。"
+    >
       <img
         class="task-section__empty-img"
         :src="taskEmptyUrl"
@@ -70,15 +69,46 @@
 
     <template v-else>
       <div class="task-section__table">
-        <div class="task-section__head" aria-hidden="true">
-          <span>任务</span>
+        <div class="task-section__head">
+          <span>
+            <button
+              type="button"
+              class="task-section__sort"
+              :class="{ 'task-section__sort--active': sortKey === 'title' }"
+              aria-label="按任务名称排序"
+              @click="toggleSort('title')"
+            >
+              任务
+              <span v-if="sortKey === 'title'" class="task-section__sort-arrow" aria-hidden="true">
+                {{ sortDesc ? '↓' : '↑' }}
+              </span>
+            </button>
+          </span>
           <span>关联会议</span>
-          <span>截止时间与状态</span>
+          <span>
+            <button
+              type="button"
+              class="task-section__sort"
+              :class="{ 'task-section__sort--active': sortKey === 'due' }"
+              aria-label="按截止时间排序"
+              @click="toggleSort('due')"
+            >
+              截止时间与状态
+              <span v-if="sortKey === 'due'" class="task-section__sort-arrow" aria-hidden="true">
+                {{ sortDesc ? '↓' : '↑' }}
+              </span>
+            </button>
+          </span>
           <span>操作</span>
         </div>
 
         <ul class="task-section__list">
-          <li v-for="task in store.items" :key="task.task_id" class="task-item">
+          <li
+            v-for="task in displayedItems"
+            :key="task.task_id"
+            class="task-item"
+            :class="{ 'task-item--new': highlightedId === task.task_id }"
+          >
             <form v-if="editId === task.task_id" class="task-item__edit" @submit.prevent="saveEdit">
               <FormField
                 :id="`task-edit-title-${task.task_id}`"
@@ -215,7 +245,10 @@
         <div class="task-detail__row">
           <dt>优先级</dt>
           <dd>
-            <StatusBadge :label="priorityMeta(detailTask).label" :tone="priorityMeta(detailTask).tone" />
+            <StatusBadge
+              :label="priorityMeta(detailTask).label"
+              :tone="priorityMeta(detailTask).tone"
+            />
           </dd>
         </div>
         <div class="task-detail__row">
@@ -257,7 +290,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import taskEmptyUrl from '@/assets/task-empty.jpeg'
@@ -269,14 +302,14 @@ import ErrorMessage from '@/components/ErrorMessage.vue'
 import FormField from '@/components/FormField.vue'
 import FormSelect from '@/components/FormSelect.vue'
 import IconButton from '@/components/IconButton.vue'
-import LoadingSpinner from '@/components/LoadingSpinner.vue'
+import SkeletonRows from '@/components/SkeletonRows.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { useToast } from '@/composables/useToast'
 import { ROUTE_NAMES } from '@/constants/routeNames'
 import { useTasksStore, type TaskStatusFilter } from '@/stores/tasks'
 import type { PersonalTask, TaskPriority, TaskStatus } from '@/types/task'
 import type { SelectOption, StatusTone } from '@/types/ui'
-import { formatDate, formatDateTime } from '@/utils/datetime'
+import { formatDateTime, formatRelativeDate, isOverdueByDueDate } from '@/utils/datetime'
 import { resolveErrorMessage } from '@/utils/errors'
 import { taskStatusMeta, type StatusMeta } from '@/utils/statusLabels'
 
@@ -288,12 +321,15 @@ const props = withDefaults(
     showFilter?: boolean
     autoLoad?: boolean
     readonly?: boolean
+    /** 深链：进入后直接打开该任务详情（命令面板 / 外部链接用） */
+    focusTaskId?: string
   }>(),
   {
     defaultStatus: '',
     showFilter: true,
     autoLoad: true,
     readonly: false,
+    focusTaskId: '',
   },
 )
 
@@ -301,9 +337,9 @@ store.filters.status = props.defaultStatus
 
 const toast = useToast()
 
-const taskStatusOptions = (
-  Object.entries(taskStatusMeta) as [TaskStatus, StatusMeta][]
-).map(([value, meta]) => ({ value, label: meta.label }))
+const taskStatusOptions = (Object.entries(taskStatusMeta) as [TaskStatus, StatusMeta][]).map(
+  ([value, meta]) => ({ value, label: meta.label }),
+)
 
 const statusOptions: SelectOption[] = taskStatusOptions
 
@@ -345,6 +381,50 @@ const newPriority = ref<TaskPriority>('medium')
 const newFormError = ref('')
 const newError = ref<unknown>(null)
 const newSaving = ref(false)
+/** 刚创建的任务：短暂高亮，方便在一长串任务里找到它 */
+const highlightedId = ref<string | null>(null)
+
+/* ===== 表头排序：点一次升序、再点降序、第三次回到后端默认顺序 ===== */
+
+type TaskSortKey = 'title' | 'due'
+const sortKey = ref<TaskSortKey | ''>('')
+const sortDesc = ref(false)
+
+function toggleSort(key: TaskSortKey): void {
+  if (sortKey.value !== key) {
+    sortKey.value = key
+    sortDesc.value = false
+    return
+  }
+  if (!sortDesc.value) {
+    sortDesc.value = true
+    return
+  }
+  sortKey.value = ''
+  sortDesc.value = false
+}
+
+const titleCollator = new Intl.Collator('zh-Hans-CN')
+
+const displayedItems = computed<PersonalTask[]>(() => {
+  if (!sortKey.value) {
+    return store.items
+  }
+  const factor = sortDesc.value ? -1 : 1
+  return [...store.items].sort((a, b) => {
+    if (sortKey.value === 'due') {
+      // 没有截止时间的沉底，不论正序倒序
+      const left = a.due_date ?? null
+      const right = b.due_date ?? null
+      if (left === null || right === null) {
+        if (left === null && right === null) return titleCollator.compare(a.title, b.title)
+        return left === null ? 1 : -1
+      }
+      return left.localeCompare(right) * factor
+    }
+    return titleCollator.compare(a.title, b.title) * factor
+  })
+})
 
 // 归档撤回
 const revertingId = ref<string | null>(null)
@@ -356,18 +436,14 @@ function metaOf(task: PersonalTask) {
 }
 
 function dueOf(task: PersonalTask): string {
-  return formatDate(task.due_date)
+  return formatRelativeDate(task.due_date)
 }
 
 function isOverdue(task: PersonalTask): boolean {
-  if (!task.due_date || task.status === 'completed' || task.status === 'cancelled') {
+  if (task.status === 'completed' || task.status === 'cancelled') {
     return false
   }
-  const due = new Date(`${task.due_date}T23:59:59`)
-  if (Number.isNaN(due.getTime())) {
-    return false
-  }
-  return due.getTime() < Date.now()
+  return isOverdueByDueDate(task.due_date)
 }
 
 function createdOf(task: PersonalTask): string {
@@ -377,6 +453,21 @@ function createdOf(task: PersonalTask): string {
 function openDetail(task: PersonalTask): void {
   detailTask.value = task
 }
+
+/** 深链定位：列表加载完成后若目标任务在列表里，自动展开详情 */
+watch(
+  () => [props.focusTaskId, store.items] as const,
+  ([focusId]) => {
+    if (!focusId || detailTask.value?.task_id === focusId) {
+      return
+    }
+    const target = store.items.find((task) => task.task_id === focusId)
+    if (target) {
+      openDetail(target)
+    }
+  },
+  { immediate: true },
+)
 
 function editFromDetail(): void {
   const task = detailTask.value
@@ -426,9 +517,18 @@ async function saveEdit(): Promise<void> {
   }
 }
 
+/** 供页面工具行调用的「新建任务」入口 */
+function startCreate(): void {
+  toggleCreate()
+}
+
 function toggleCreate(): void {
   showCreate.value = !showCreate.value
   if (showCreate.value) {
+    // 打开表单就把光标放进标题，少一次点击
+    void nextTick(() => {
+      document.getElementById('task-create-title')?.focus()
+    })
     newTitle.value = ''
     newDue.value = ''
     newPriority.value = 'medium'
@@ -453,13 +553,20 @@ async function saveNew(): Promise<void> {
   newSaving.value = true
   newError.value = null
   try {
-    await store.createTask({
+    const created = await store.createTask({
       title,
       due_date: newDue.value || undefined,
       priority: newPriority.value,
     })
     showCreate.value = false
     toast.success('任务已创建')
+    // 新任务高亮一下，让用户确认它进了列表
+    highlightedId.value = created.task_id
+    window.setTimeout(() => {
+      if (highlightedId.value === created.task_id) {
+        highlightedId.value = null
+      }
+    }, 1800)
   } catch (caught) {
     newError.value = caught
   } finally {
@@ -504,6 +611,8 @@ onMounted(() => {
     void store.fetchList()
   }
 })
+
+defineExpose({ startCreate })
 
 function onStatusChange(task: PersonalTask, event: Event): void {
   const target = event.target as HTMLSelectElement
@@ -613,38 +722,63 @@ async function confirmCancel(): Promise<void> {
 .task-section__state {
   display: flex;
   justify-content: center;
-  padding: var(--space-5);
+  padding: var(--space-4);
 }
 
 /* 空态插画：放在「还没有任务」文字下方 */
 .task-section__empty-img {
   display: block;
-  width: min(220px, 70%);
+  width: min(176px, 60%);
   height: auto;
   margin: 0 auto;
 }
 
+/* 外层已经是白色面板，这里不再套第二层边框 */
 .task-section__table {
   overflow: hidden;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
 }
 
 .task-section__head {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 9.5rem 12.5rem auto;
+  /* 任务列与关联会议列按 1.6:1 分掉剩余宽度，宽屏下四列不会全挤到右端 */
+  grid-template-columns: minmax(0, 1.6fr) minmax(9.5rem, 1fr) 12.5rem auto;
   gap: var(--space-3);
-  padding: var(--space-2) var(--space-4);
-  color: var(--color-muted-foreground);
-  font-size: 0.75rem;
-  font-weight: 600;
-  background: var(--color-surface-strong);
+  padding: 0.5rem 1rem 0.55rem;
+  color: var(--color-subtle-foreground);
+  font-family: var(--font-display);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
   border-bottom: 1px solid var(--color-border);
 }
 
 .task-section__head span:last-child {
   text-align: right;
+}
+
+/* 表头可点击排序：平时像普通文字，悬停才亮起，激活后保留主色 */
+.task-section__sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+  transition: color var(--transition-fast);
+}
+
+.task-section__sort:hover,
+.task-section__sort--active {
+  color: var(--color-primary);
+}
+
+.task-section__sort-arrow {
+  font-size: 0.7rem;
+  line-height: 1;
 }
 
 .task-section__list {
@@ -661,10 +795,10 @@ async function confirmCancel(): Promise<void> {
 
 .task-item {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 9.5rem 12.5rem auto;
+  grid-template-columns: minmax(0, 1.6fr) minmax(9.5rem, 1fr) 12.5rem auto;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
+  padding: 0.7rem 1rem;
   border-bottom: 1px solid var(--color-border);
   transition: background var(--transition-fast);
 }
@@ -675,6 +809,25 @@ async function confirmCancel(): Promise<void> {
 
 .task-item:hover {
   background: var(--color-surface-muted);
+}
+
+/* 刚创建的任务：短暂高亮后自动恢复 */
+.task-item--new {
+  background: var(--color-primary-soft);
+  box-shadow: inset 3px 0 0 var(--color-primary);
+  animation: task-item-new 1.8s ease-out forwards;
+}
+
+@keyframes task-item-new {
+  0%,
+  70% {
+    background: var(--color-primary-soft);
+  }
+
+  100% {
+    background: transparent;
+    box-shadow: inset 3px 0 0 transparent;
+  }
 }
 
 .task-item__head {
@@ -690,7 +843,7 @@ async function confirmCancel(): Promise<void> {
   color: var(--color-foreground);
   font: inherit;
   font-size: 0.875rem;
-  font-weight: 650;
+  font-weight: 600;
   text-align: left;
   overflow-wrap: anywhere;
   background: transparent;
@@ -757,19 +910,31 @@ async function confirmCancel(): Promise<void> {
 }
 
 .task-item__status-select {
-  min-height: 1.9rem;
-  padding: 0 1.5rem 0 8px;
-  color: var(--color-foreground);
+  min-height: 1.75rem;
+  padding: 0 1.35rem 0 0.7rem;
+  color: var(--color-muted-foreground);
   font: inherit;
   font-size: 0.75rem;
+  font-weight: 550;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-pill);
   cursor: pointer;
+  transition:
+    color var(--transition-fast),
+    border-color var(--transition-fast),
+    background var(--transition-fast);
+}
+
+.task-item__status-select:hover {
+  color: var(--color-foreground);
+  background: var(--color-surface-strong);
+  border-color: var(--color-border-strong);
 }
 
 .task-item__status-select:focus {
   outline: none;
+  color: var(--color-foreground);
   border-color: var(--color-primary);
   box-shadow: var(--focus-ring);
 }

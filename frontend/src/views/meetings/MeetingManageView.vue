@@ -1,15 +1,11 @@
 <template>
   <section class="meeting-manage">
-    <PageHeader title="会议管理">
-      <template #actions>
-        <AppButton variant="ghost" @click="onWorkspaceButton">{{ workspaceButtonLabel }}</AppButton>
-        <AppButton variant="ghost" @click="goTemplates">模板管理</AppButton>
-      </template>
-    </PageHeader>
-
-    <!-- 左右双栏：左＝文件夹树，右＝会议卡片列表 / 会议文件 -->
+    <!-- 左右双栏：左＝会议目录（代替全局侧边栏），右＝文件夹 / 会议文件 -->
     <div class="meeting-split">
       <aside class="meeting-split__side">
+        <div class="meeting-split__side-head">
+          <span class="meeting-split__side-title">会议目录</span>
+        </div>
         <CategoryTree
           :categories="treeCategories"
           :uncategorized="uncategorized"
@@ -29,106 +25,165 @@
       </aside>
 
       <div class="meeting-split__main">
-        <!-- 会议文件视图（点击卡片进入） -->
-        <template v-if="view === 'meeting'">
-          <div class="meeting-files-view__head">
-            <h2 class="meeting-files-view__title">{{ activeMeeting?.title }}</h2>
-            <StatusBadge
-              :label="meetingBadgeMeta(activeMeeting?.status).label"
-              :tone="meetingBadgeMeta(activeMeeting?.status).tone"
-            />
-            <div v-if="activeMeeting" class="meeting-files-view__actions">
-              <AppButton variant="ghost" size="sm" @click="goWorkbench">会议工作台</AppButton>
-              <AppButton
-                variant="ghost"
-                size="sm"
-                :disabled="activeMeeting.status === 'archived' || busy"
-                @click="openEdit"
-              >
-                编辑
-              </AppButton>
-              <AppButton
-                variant="ghost"
-                size="sm"
-                :disabled="activeMeeting.status === 'archived' || busy"
-                @click="askArchive"
-              >
-                归档
-              </AppButton>
-              <AppButton variant="danger" size="sm" :disabled="busy" @click="askDelete">
-                删除
-              </AppButton>
-            </div>
+        <!-- 地址栏：上一级 + 路径 + 搜索（模仿资源管理器） -->
+        <div class="explorer__address">
+          <div class="address-bar">
+            <button
+              type="button"
+              class="address-bar__nav"
+              title="上一级"
+              aria-label="上一级"
+              :disabled="view === 'root'"
+              @click="goUp"
+            >
+              <NavIcon name="chevron" :size="14" class="address-bar__up" />
+            </button>
+            <span class="address-bar__icon" aria-hidden="true">
+              <NavIcon :name="view === 'meeting' ? 'file' : 'folder'" :size="15" />
+            </span>
+            <nav class="address-bar__path" aria-label="当前位置">
+              <button type="button" class="meeting-toolbar__crumb" @click="goRoot">全部会议</button>
+              <template v-if="view === 'category'">
+                <span class="address-bar__sep" aria-hidden="true">/</span>
+                <span class="meeting-toolbar__current">{{ activeCategoryLabel }}</span>
+              </template>
+              <template v-else-if="view === 'meeting'">
+                <span class="address-bar__sep" aria-hidden="true">/</span>
+                <button type="button" class="meeting-toolbar__crumb" @click="goCategory">
+                  {{ activeCategoryLabel }}
+                </button>
+                <span class="address-bar__sep" aria-hidden="true">/</span>
+                <span class="meeting-toolbar__current">{{ activeMeeting?.title }}</span>
+                <StatusBadge
+                  v-if="activeMeeting"
+                  class="address-bar__badge"
+                  :label="meetingBadgeMeta(activeMeeting.status).label"
+                  :tone="meetingBadgeMeta(activeMeeting.status).tone"
+                />
+              </template>
+            </nav>
           </div>
 
-          <AppBreadcrumb class="meeting-panel__breadcrumb" :items="breadcrumbItems" />
+          <div class="search-box">
+            <span class="search-box__icon" aria-hidden="true">
+              <NavIcon name="search" :size="15" />
+            </span>
+            <input
+              v-model="searchQuery"
+              class="search-box__input"
+              type="search"
+              placeholder="搜索会议"
+              aria-label="搜索会议"
+            />
+          </div>
+        </div>
 
-          <LoadingSpinner v-if="loading && items.length === 0" class="meeting-panel__state" />
+        <!-- 命令栏：左＝当前视图的动作，右＝筛选与页面级入口 -->
+        <div class="explorer__commands">
+          <div v-if="view === 'meeting'" class="meeting-files-view__actions">
+            <button type="button" class="command-new" @click="goWorkbench">会议工作台</button>
+            <button
+              type="button"
+              class="command-link"
+              :disabled="activeMeeting?.status === 'archived' || busy"
+              @click="openEdit"
+            >
+              编辑
+            </button>
+            <button
+              type="button"
+              class="command-link"
+              :disabled="activeMeeting?.status === 'archived' || busy"
+              @click="askArchive"
+            >
+              归档
+            </button>
+            <button
+              type="button"
+              class="command-link command-link--danger"
+              :disabled="busy"
+              @click="askDelete"
+            >
+              删除
+            </button>
+          </div>
+          <button v-else type="button" class="command-new" @click="openCreate">
+            <NavIcon name="plus" :size="14" aria-hidden="true" />
+            新建会议
+          </button>
+
+          <div class="explorer__commands-right">
+            <div
+              v-if="view !== 'meeting'"
+              class="status-chip-row"
+              role="group"
+              aria-label="会议状态筛选"
+            >
+              <button
+                v-for="option in statusOptions"
+                :key="option.value"
+                type="button"
+                class="status-chip"
+                :class="{ 'status-chip--active': status === option.value }"
+                :title="statusChipHint(option.value)"
+                :aria-pressed="status === option.value"
+                @click="setStatus(option.value)"
+              >
+                {{ option.label }}
+              </button>
+            </div>
+            <button type="button" class="command-link" @click="onWorkspaceButton">
+              <NavIcon name="folder" :size="14" aria-hidden="true" />
+              {{ workspaceButtonLabel }}
+            </button>
+            <RouterLink class="command-link" :to="{ name: ROUTE_NAMES.templateManage }">
+              <NavIcon name="grid" :size="14" aria-hidden="true" />
+              模板中心
+            </RouterLink>
+          </div>
+        </div>
+
+        <!-- 内容区：文件夹 / 会议文件 -->
+        <template v-if="view === 'meeting'">
+          <SkeletonRows v-if="loading && items.length === 0" :rows="6" />
           <ErrorMessage v-else-if="error" :error="error" retryable @retry="load()" />
           <div v-else class="meeting-files-view">
             <MeetingFilesPanel v-if="activeMeeting" :meeting-id="activeMeeting.meeting_id" />
           </div>
         </template>
 
-        <!-- 卡片列表视图（全部 / 某分类） -->
         <template v-else>
-          <header class="meeting-list__head">
-            <div class="meeting-list__heading">
-              <h2 class="meeting-list__title">{{ listTitle }}</h2>
-              <p class="meeting-list__hint">共 {{ pagination.total }} 场会议</p>
-            </div>
-            <div class="meeting-list__tools">
-              <div class="status-chip-row" role="group" aria-label="会议状态筛选">
-                <button
-                  v-for="option in statusOptions"
-                  :key="option.value"
-                  type="button"
-                  class="status-chip"
-                  :class="{ 'status-chip--active': status === option.value }"
-                  :title="statusChipHint(option.value)"
-                  @click="setStatus(option.value)"
-                >
-                  {{ option.label }}
-                </button>
-              </div>
-              <div class="search-box">
-                <span class="search-box__icon" aria-hidden="true"><NavIcon name="search" :size="15" /></span>
-                <input
-                  v-model="searchQuery"
-                  class="search-box__input"
-                  type="search"
-                  placeholder="搜索会议名称或主题"
-                  aria-label="搜索会议"
-                />
-              </div>
-              <AppButton @click="openCreate">新建会议</AppButton>
-            </div>
-          </header>
-
-          <LoadingSpinner v-if="loading && items.length === 0" class="meeting-panel__state" />
+          <SkeletonRows v-if="loading && items.length === 0" :rows="6" />
           <ErrorMessage v-else-if="error" :error="error" retryable @retry="load()" />
-          <EmptyState
-            v-else-if="activeFolderMeetings.length === 0"
-            :title="emptyTitle"
-            :description="emptyDescription"
-          >
+          <EmptyState v-else-if="showEmpty" :title="emptyTitle" :description="emptyDescription">
             <AppButton @click="openCreate">新建会议</AppButton>
           </EmptyState>
 
-          <template v-else>
-            <div class="meeting-card-grid">
-              <MeetingCard
-                v-for="meeting in activeFolderMeetings"
-                :key="meeting.meeting_id"
-                :meeting="meeting"
-                @open="enterMeeting"
-              />
-            </div>
-            <p v-if="pagination.total > items.length" class="meeting-list__cap-hint">
-              当前展示前 {{ items.length }} 场会议（共 {{ pagination.total }} 场）。
-            </p>
-          </template>
+          <!-- 会议以列表行呈现：根目录额外给出分类归属 -->
+          <MeetingTable
+            v-else
+            :meetings="activeFolderMeetings"
+            :category-of="view === 'root' ? categoryNameOf : undefined"
+            @open="enterMeeting"
+            @generate="goGenerateMinutes"
+          />
         </template>
+
+        <!-- 状态栏 -->
+        <p class="explorer__status">
+          共 {{ pagination.total }} 场会议<template v-if="pagination.total > items.length">
+            ，已显示 {{ items.length }} 场</template
+          >
+          <button
+            v-if="pagination.total > items.length"
+            type="button"
+            class="explorer__status-more"
+            :disabled="loading"
+            @click="loadMoreMeetings"
+          >
+            加载更多
+          </button>
+        </p>
       </div>
     </div>
 
@@ -187,19 +242,17 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import * as meetingsApi from '@/api/meetings'
-import AppBreadcrumb from '@/components/AppBreadcrumb.vue'
 import AppButton from '@/components/AppButton.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import CreateMeetingDialog from '@/components/CreateMeetingDialog.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import ErrorMessage from '@/components/ErrorMessage.vue'
-import LoadingSpinner from '@/components/LoadingSpinner.vue'
+import SkeletonRows from '@/components/SkeletonRows.vue'
 import MeetingFilesPanel from '@/components/MeetingFilesPanel.vue'
 import MeetingFormDialog, { type MeetingFormPayload } from '@/components/MeetingFormDialog.vue'
 import CategoryTree, { type TreeCategory } from '@/components/meetings/CategoryTree.vue'
-import MeetingCard from '@/components/meetings/MeetingCard.vue'
+import MeetingTable from '@/components/meetings/MeetingTable.vue'
 import NavIcon from '@/components/NavIcon.vue'
-import PageHeader from '@/components/PageHeader.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { useLocalWorkspace } from '@/composables/useLocalWorkspace'
 import { useAsyncList } from '@/composables/useAsyncList'
@@ -234,6 +287,7 @@ const {
   loading,
   error,
   load: loadMeetings,
+  loadMore,
 } = useAsyncList<Meeting>({
   fetcher: ({ page, page_size }) =>
     meetingsApi.listMeetings({
@@ -243,6 +297,11 @@ const {
     }),
   pageSize: 100,
 })
+
+/** 会议数超过一页时手动续页，而不是只显示前 100 场 */
+function loadMoreMeetings(): void {
+  void loadMore()
+}
 
 const categories = ref<MeetingCategory[]>([])
 /** 分类数据版本：增删改后自增，驱动依赖 categoryOf（localStorage，非响应式）的计算属性重算 */
@@ -276,22 +335,23 @@ function meetingBadgeMeta(status: MeetingStatus | undefined): StatusMeta {
   return meetingStatusMeta[status ?? 'scheduled']
 }
 
-/** 状态筛选说明：进行中 = 可编辑；已归档 = 只读 */
+/** 状态筛选说明：已安排 = 可编辑；已归档 = 只读 */
 function statusChipHint(value: StatusFilter): string {
   if (value === 'archived') {
     return '已归档的会议为只读：不能导入资料、不能编辑，仅可查看与导出'
   }
   if (value === 'scheduled') {
-    return '进行中的会议可正常编辑与导入资料'
+    return '已安排的会议可正常编辑与导入资料'
   }
   return '查看全部会议'
 }
 
 const statusOptions: { value: StatusFilter; label: string }[] = [
   { value: '', label: '全部' },
-  ...(Object.entries(meetingStatusMeta) as [MeetingStatus, StatusMeta][]).map(
-    ([value, meta]) => ({ value, label: meta.label }),
-  ),
+  ...(Object.entries(meetingStatusMeta) as [MeetingStatus, StatusMeta][]).map(([value, meta]) => ({
+    value,
+    label: meta.label,
+  })),
 ]
 
 const searchActive = computed(() => searchQuery.value.trim().length > 0)
@@ -326,6 +386,7 @@ const treeCategories = computed<TreeCategory[]>(() =>
 /** 当前所在分类的会议（未分类 = activeCategory 为 null） */
 const activeFolderMeetings = computed(() => {
   if (view.value === 'root') {
+    // 根目录列出全部会议；分类筛选交给左侧目录树，中间不再重复放文件夹
     return visibleMeetings.value
   }
   if (!activeCategory.value) {
@@ -336,13 +397,14 @@ const activeFolderMeetings = computed(() => {
   )
 })
 
-const listTitle = computed(() =>
-  view.value === 'root' ? '全部会议' : activeCategory.value?.name ?? '未分类',
-)
+const activeCategoryLabel = computed(() => activeCategory.value?.name ?? '未分类')
 
-const activeCategoryLabel = computed(() =>
-  activeCategory.value?.name ?? '未分类',
-)
+/** 根目录列表里的分类归属：未归类的会议显示「未分类」 */
+function categoryNameOf(meeting: Meeting): string {
+  void categoryVersion.value
+  const categoryId = categoryOf(meeting.meeting_id)
+  return categories.value.find((category) => category.id === categoryId)?.name ?? '未分类'
+}
 
 const selectedKey = computed(() => {
   if (view.value === 'root') {
@@ -351,32 +413,23 @@ const selectedKey = computed(() => {
   return activeCategory.value ? `cat:${activeCategory.value.id}` : 'cat:uncategorized'
 })
 
+const showEmpty = computed(() => activeFolderMeetings.value.length === 0)
+
 const emptyTitle = computed(() => {
   if (searchActive.value) {
     return '没有匹配的会议'
   }
-  return view.value === 'root' ? '还没有符合条件的会议' : '该分类下还没有会议'
+  return view.value === 'root' ? '还没有会议' : '该分类下还没有会议'
 })
 
 const emptyDescription = computed(() => {
   if (searchActive.value) {
-    return '换个关键词试试，或清空搜索查看全部会议。'
+    return '换个关键词再试，或清除搜索查看全部会议。'
   }
   if (view.value === 'root') {
-    return '创建一场会议，开始资料预处理、录音转写与纪要生成。'
+    return '从新建第一场会议开始：导入资料、生成纪要、跟进待办。'
   }
-  return '新建一场会议，或把已有会议归入此分类。'
-})
-
-const breadcrumbItems = computed(() => {
-  if (view.value === 'meeting') {
-    return [
-      { label: '会议管理', onClick: () => goRoot() },
-      { label: activeCategoryLabel.value, onClick: () => goCategory() },
-      { label: activeMeeting.value?.title ?? '' },
-    ]
-  }
-  return []
+  return '在会议列表中选择会议，通过「编辑」把它归入此分类。'
 })
 
 /* ===== 树导航 ===== */
@@ -400,6 +453,7 @@ function enterCategory(categoryId: string | null): void {
     : null
   view.value = 'category'
   ensureExpanded(categoryId ?? 'uncategorized')
+  syncQuery()
 }
 
 /** 点击会议（卡片或树子节点）：右栏切换为该会议的文件列表 */
@@ -411,17 +465,31 @@ function enterMeeting(meeting: Meeting): void {
     : null
   view.value = 'meeting'
   ensureExpanded(categoryId ?? 'uncategorized')
+  syncQuery()
 }
 
 function goRoot(): void {
   view.value = 'root'
   activeCategory.value = null
   activeMeeting.value = null
+  syncQuery()
 }
 
 function goCategory(): void {
   activeMeeting.value = null
   view.value = 'category'
+  syncQuery()
+}
+
+/** 地址栏「上一级」：会议 → 所在分类 → 根目录 */
+function goUp(): void {
+  if (view.value === 'meeting') {
+    goCategory()
+    return
+  }
+  if (view.value === 'category') {
+    goRoot()
+  }
 }
 
 /** 会议文件列表 → 会议工作台（资料预处理 / 录音转写 / 会后处理 3 卡片页） */
@@ -429,9 +497,18 @@ function goWorkbench(): void {
   if (!activeMeeting.value) {
     return
   }
+  // 会议文件列表 → 会议工作台：直达资料预处理（跳过已移除的 3 卡片页）
   void router.push({
-    name: ROUTE_NAMES.newMeeting,
+    name: ROUTE_NAMES.preprocess,
     query: { meetingId: activeMeeting.value.meeting_id },
+  })
+}
+
+/** 表格行内「生成纪要」：直达该会议的纪要生成阶段页 */
+function goGenerateMinutes(meeting: Meeting): void {
+  void router.push({
+    name: ROUTE_NAMES.minutesGenerate,
+    query: { meetingId: meeting.meeting_id },
   })
 }
 
@@ -525,6 +602,50 @@ async function openFromQuery(): Promise<void> {
     toast.error('会议不存在或无权访问')
     goRoot()
   }
+}
+
+/* ===== 视图地址栏化：文件夹 / 会议都写进 URL，刷新后停在原位置 ===== */
+
+/** 把当前视图写回 URL：?folder=<分类 id 或 uncategorized>&meeting=<会议 id> */
+function syncQuery(): void {
+  const query: Record<string, string> = { ...(route.query as Record<string, string>) }
+  if (view.value === 'meeting' && activeMeeting.value) {
+    query.meeting = activeMeeting.value.meeting_id
+  } else {
+    delete query.meeting
+  }
+  if (view.value === 'root') {
+    delete query.folder
+  } else {
+    query.folder = activeCategory.value?.id ?? 'uncategorized'
+  }
+  const sameAsRoute =
+    String(route.query.meeting ?? '') === (query.meeting ?? '') &&
+    String(route.query.folder ?? '') === (query.folder ?? '')
+  if (sameAsRoute) {
+    return
+  }
+  void router.replace({ query })
+}
+
+/** 按 URL 还原视图（刷新、前进后退、外部深链共用） */
+async function restoreFromQuery(): Promise<void> {
+  const meetingId = String(route.query.meeting ?? '')
+  const folder = String(route.query.folder ?? '')
+  if (meetingId) {
+    const cached = items.value.find((item) => item.meeting_id === meetingId)
+    if (cached) {
+      enterMeeting(cached)
+      return
+    }
+    await openFromQuery()
+    return
+  }
+  if (folder) {
+    enterCategory(folder === 'uncategorized' ? null : folder)
+    return
+  }
+  goRoot()
 }
 
 async function load(): Promise<void> {
@@ -664,22 +785,16 @@ async function onRestore(): Promise<void> {
   }
 }
 
-function goTemplates(): void {
-  void router.push({ name: ROUTE_NAMES.templateManage })
-}
-
 onMounted(() => {
   refreshCategories()
-  void load().then(() => openFromQuery())
+  void load().then(() => restoreFromQuery())
 })
 
-// 深链：从主页「我的会议」/任务跳转过来时直接进入该会议的文件列表
+// 地址栏变化（刷新、前进后退、外部深链）时还原到对应视图
 watch(
-  () => route.query.meeting,
-  (value) => {
-    if (value) {
-      void openFromQuery()
-    }
+  () => [route.query.meeting, route.query.folder],
+  () => {
+    void restoreFromQuery()
   },
 )
 </script>
@@ -687,80 +802,254 @@ watch(
 <style scoped>
 .meeting-manage {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
+  gap: 0;
+  min-height: calc(100vh - 56px);
 }
 
-/* ===== 左右双栏 ===== */
+/* ===== 左侧：会议目录（取代全局侧边栏） ===== */
 .meeting-split {
   display: flex;
-  align-items: flex-start;
-  gap: var(--space-4);
-  padding: var(--space-4);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
+  align-items: stretch;
+  flex: 1;
+  min-width: 0;
 }
 
 .meeting-split__side {
+  position: sticky;
+  top: 56px;
+  display: flex;
   flex: 0 0 15.5rem;
-  max-height: calc(100vh - 13rem);
-  padding-right: var(--space-3);
+  flex-direction: column;
+  gap: var(--space-2);
+  align-self: flex-start;
+  width: 15.5rem;
+  height: calc(100vh - 56px);
+  padding: var(--space-3) var(--space-3) var(--space-4);
   overflow-y: auto;
-  border-right: 1px solid var(--color-border);
+  background: rgba(255, 255, 255, 0.5);
+  backdrop-filter: blur(26px) saturate(140%);
+  border-right: 1px solid rgba(255, 255, 255, 0.6);
+}
+
+.meeting-split__side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--space-2) var(--space-2);
+}
+
+.meeting-split__side-title {
+  color: var(--color-subtle-foreground);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
 }
 
 .meeting-split__main {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-2);
   min-width: 0;
+  padding: var(--space-3) var(--space-4) var(--space-2);
+  background-color: rgba(255, 255, 255, 0.88);
+  /* 会议页是一整张纸：顶部一层柔光，右下角一枚极淡的日历线稿作点缀 */
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200' fill='none'%3E%3Cg stroke='%232f6bf2' stroke-width='1.1' stroke-linecap='round'%3E%3Crect x='30' y='44' width='140' height='126' rx='12' stroke-opacity='0.15'/%3E%3Cpath d='M30 76h140' stroke-opacity='0.15'/%3E%3Cpath d='M70 32v26M130 32v26' stroke-opacity='0.15'/%3E%3Ccircle cx='62' cy='104' r='3.4' stroke-opacity='0.09'/%3E%3Ccircle cx='100' cy='104' r='3.4' stroke-opacity='0.09'/%3E%3Ccircle cx='138' cy='104' r='3.4' stroke-opacity='0.07'/%3E%3Ccircle cx='62' cy='136' r='3.4' stroke-opacity='0.07'/%3E%3Ccircle cx='100' cy='136' r='3.4' stroke-opacity='0.07'/%3E%3C/g%3E%3Ccircle cx='100' cy='104' r='3.4' fill='%232f6bf2' fill-opacity='0.3'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 8rem);
+  background-repeat: no-repeat, no-repeat;
+  background-position: right 4.5rem bottom 3.5rem, top left;
+  background-size: 13rem auto, 100% 8rem;
 }
 
-/* ===== 卡片列表头部 ===== */
-.meeting-list__head {
+/* ===== 地址栏：上一级 + 路径 + 搜索 ===== */
+.explorer__address {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-3);
+  align-items: center;
+  gap: var(--space-2);
 }
 
-.meeting-list__heading {
+.address-bar {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 2px;
   min-width: 0;
+  min-height: 2.1rem;
+  padding: 0 0.4rem 0 0.15rem;
+  background: var(--color-surface-muted);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  transition:
+    background var(--transition-fast),
+    border-color var(--transition-fast);
 }
 
-.meeting-list__title {
-  margin: 0;
-  font-size: 0.9375rem;
-  font-weight: 650;
+.address-bar:focus-within {
+  background: var(--color-surface);
+  border-color: var(--color-primary);
+  box-shadow: var(--focus-ring);
 }
 
-.meeting-list__hint {
-  margin: 2px 0 0;
+.address-bar__nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.7rem;
+  height: 1.7rem;
   color: var(--color-muted-foreground);
-  font-size: 0.75rem;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
 }
 
-.meeting-list__tools {
+.address-bar__nav:hover:not(:disabled) {
+  color: var(--color-primary-strong);
+  background: var(--color-primary-soft);
+}
+
+.address-bar__nav:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.address-bar__up {
+  transform: rotate(-90deg);
+}
+
+.address-bar__icon {
+  display: inline-flex;
+  margin: 0 2px;
+  color: var(--color-primary);
+}
+
+.address-bar__path {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  font-size: 0.8125rem;
+}
+
+.address-bar__sep {
+  color: var(--color-subtle-foreground);
+}
+
+.address-bar__badge {
+  margin-left: var(--space-2);
+}
+
+.meeting-toolbar__crumb {
+  padding: 0.1rem 0.25rem;
+  color: var(--color-muted-foreground);
+  font: inherit;
+  font-size: 0.8125rem;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.meeting-toolbar__crumb:hover {
+  color: var(--color-primary-strong);
+  background: var(--color-primary-soft);
+}
+
+.meeting-toolbar__current {
+  overflow: hidden;
+  color: var(--color-foreground);
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ===== 命令栏 ===== */
+.explorer__commands {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+}
+
+/* 命令栏的「新建会议」：像资源管理器的平铺命令，不用实心主按钮 */
+.command-new {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+  min-height: 1.9rem;
+  padding: 0 0.65rem;
+  color: var(--color-primary-strong);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 650;
+  white-space: nowrap;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: background var(--transition-fast);
+}
+
+.command-new:hover {
+  background: var(--color-primary-soft);
+}
+
+.explorer__commands-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+.command-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 1.9rem;
+  padding: 0 0.55rem;
+  color: var(--color-muted-foreground);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-decoration: none;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition:
+    color var(--transition-fast),
+    background var(--transition-fast);
+}
+
+.command-link:hover:not(:disabled) {
+  color: var(--color-primary-strong);
+  background: var(--color-primary-soft);
+}
+
+.command-link:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.command-link--danger {
+  color: var(--color-danger, #c5292a);
+}
+
+.command-link--danger:hover:not(:disabled) {
+  color: var(--color-danger, #c5292a);
+  background: var(--color-danger-soft, #fdeceb);
 }
 
 .meeting-panel__state {
   display: flex;
   justify-content: center;
   padding: var(--space-6);
-}
-
-.meeting-list__cap-hint {
-  margin: 0;
-  color: var(--color-muted-foreground);
-  font-size: 0.6875rem;
 }
 
 /* 状态筛选胶囊 */
@@ -776,7 +1065,7 @@ watch(
   padding: 0.25rem 0.7rem;
   color: var(--color-muted-foreground);
   font: inherit;
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
   font-weight: 600;
   background: transparent;
   border: 0;
@@ -790,13 +1079,14 @@ watch(
 .status-chip--active {
   color: var(--color-primary-strong);
   background: var(--color-surface);
-  box-shadow: var(--shadow-sm);
+  box-shadow: 0 1px 2px rgba(15, 35, 70, 0.06);
 }
 
 /* 搜索框 */
 .search-box {
   position: relative;
   display: inline-flex;
+  flex: 0 0 14rem;
   align-items: center;
 }
 
@@ -809,28 +1099,25 @@ watch(
 }
 
 .search-box__input {
-  width: 13rem;
+  width: 100%;
   min-height: 2.1rem;
   padding: 0 var(--space-3) 0 2.2rem;
   color: var(--color-foreground);
   font: inherit;
   font-size: 0.8125rem;
-  background: var(--color-surface-strong);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
+  background: var(--color-surface-muted);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  transition:
+    background var(--transition-fast),
+    border-color var(--transition-fast);
 }
 
 .search-box__input:focus {
   outline: none;
+  background: var(--color-surface);
   border-color: var(--color-primary);
   box-shadow: var(--focus-ring);
-}
-
-/* 卡片网格 */
-.meeting-card-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr));
-  gap: var(--space-3);
 }
 
 /* 会议文件视图 */
@@ -840,55 +1127,82 @@ watch(
   gap: var(--space-3);
 }
 
-.meeting-files-view__head {
+.meeting-files-view__actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-1);
 }
 
-.meeting-files-view__title {
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 650;
+/* ===== 状态栏 ===== */
+.explorer__status {
+  margin: auto 0 0;
+  padding-top: var(--space-2);
+  color: var(--color-subtle-foreground);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  border-top: 1px solid var(--color-border);
 }
 
-.meeting-files-view__actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-left: auto;
+/* 续页：状态栏里的一枚安静文字按钮 */
+.explorer__status-more {
+  margin-left: var(--space-2);
+  padding: 0 0.4rem;
+  color: var(--color-primary-strong);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
 }
 
-.meeting-panel__breadcrumb {
-  margin-bottom: 0;
+.explorer__status-more:hover:not(:disabled) {
+  background: var(--color-primary-soft);
+}
+
+.explorer__status-more:disabled {
+  color: var(--color-subtle-foreground);
+  cursor: default;
 }
 
 /* ===== 响应式 ===== */
 @media (max-width: 900px) {
+  .meeting-manage {
+    min-height: 0;
+  }
+
   .meeting-split {
     flex-direction: column;
   }
 
   .meeting-split__side {
-    flex: 1 1 auto;
+    position: static;
+    flex: 0 0 auto;
     width: 100%;
-    max-height: 16rem;
-    padding-right: 0;
-    padding-bottom: var(--space-3);
-    overflow-y: auto;
+    max-height: 14rem;
+    height: auto;
+    padding: var(--space-2) var(--space-3);
     border-right: 0;
     border-bottom: 1px solid var(--color-border);
+  }
+
+  .meeting-split__main {
+    padding: var(--space-3) var(--space-3) var(--space-2);
   }
 }
 
 @media (max-width: 640px) {
-  .search-box {
-    flex: 1;
+  /* 窄屏：搜索独占一行 */
+  .explorer__address {
+    flex-wrap: wrap;
   }
 
-  .search-box__input {
-    width: 100%;
+  .search-box {
+    flex: 1 1 100%;
+    order: 2;
   }
 }
 </style>
+
