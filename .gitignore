@@ -93,12 +93,15 @@ backend/scripts/eval/chat_ux/
 /ip-images/
 
 # Generated visual-check pages / archives
-docs/techdoc-5.0/pdf-pages*/
-docs/techdoc-5.0/test-logs.zip
-docs/techdoc-5.0.zip
-docs/test-review.zip
+docs/archive/techdoc-5.0/pdf-pages*/
+docs/archive/techdoc-5.0/test-logs.zip
+docs/archive/techdoc-5.0.zip
+docs/archive/test-review.zip
 docs/~$*
 
+# Local working directories for one-off doc/design work (never commit)
+*_work/
+
 # Keep documented test evidence logs
-!docs/techdoc-5.0/test-logs/*.log
-!docs/test-review/logs/*.log
+!docs/archive/techdoc-5.0/test-logs/*.log
+!docs/archive/test-review/logs/*.log
