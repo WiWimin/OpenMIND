@@ -10,6 +10,8 @@ class ModelPurpose(StrEnum):
     chat = "chat"
     minutes = "minutes"
     extraction = "extraction"
+    # 图片识别（材料内嵌图片/扫描页转文字，阶段一 BYOK 多模态）
+    vision = "vision"
 
 
 class PurposeModelsWrite(BaseModel):

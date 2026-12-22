@@ -7,6 +7,7 @@
         <AppTag v-if="material.source" :label="material.source" :title="material.source" />
         <StatusBadge :label="status.label" :tone="status.tone" />
       </div>
+      <p v-if="visionHint" class="material-item__hint">{{ visionHint }}</p>
       <p v-if="material.parse_error" class="material-item__error">{{ material.parse_error }}</p>
     </div>
 
@@ -41,6 +42,21 @@ const props = withDefaults(defineProps<{ material: Material; readonly?: boolean 
 const emit = defineEmits<{ delete: [materialId: string]; view: [materialId: string] }>()
 
 const status = computed(() => materialStatusMeta[props.material.processing_status])
+
+/** 图片识别结果提示：只提示用户可感知的结论，不暴露内部错误码。 */
+const visionHint = computed(() => {
+  const vision = props.material.parse_meta?.vision_ocr
+  if (!vision || vision.status === 'disabled' || vision.status === 'no_images') return null
+  const skipped = vision.skipped > 0 ? `，跳过 ${vision.skipped} 张` : ''
+  if (vision.recognized > 0) {
+    const suffix = vision.status === 'partial' ? '（部分失败）' : ''
+    const truncated = (vision.truncated ?? 0) > 0 ? `，${vision.truncated} 张转录不完整` : ''
+    return `已识别 ${vision.recognized} 张图片${suffix}${skipped}${truncated}`
+  }
+  if (vision.status === 'not_configured') return '材料含图片，未配置视觉模型，仅解析了文字部分'
+  if (vision.status === 'failed') return '材料含图片，图片识别失败，仅解析了文字部分'
+  return null
+})
 </script>
 
 <style scoped>
@@ -79,6 +95,12 @@ const status = computed(() => materialStatusMeta[props.material.processing_statu
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+}
+
+.material-item__hint {
+  margin: 0;
+  color: var(--color-muted-foreground);
+  font-size: 0.8125rem;
 }
 
 .material-item__error {

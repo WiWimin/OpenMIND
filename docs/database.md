@@ -101,6 +101,7 @@
 | `processing_status` | VARCHAR(20) | NN, default `uploaded` | 见 §五 |
 | `parse_error` | TEXT | ? | 内部安全错误摘要 |
 | `parse_error_code` | VARCHAR(40) | ? | 失败错误码（`FILE_PARSE_FAILED` / `MODEL_CONFIG_REQUIRED` / `INTERNAL_ERROR` 等），供前端映射文案 |
+| `parse_meta` | JSONB | ? | 解析元信息（迁移 `0034_material_parse_meta`）：当前存 `{"vision_ocr": {status, found, recognized, skipped, error}}`，语义见 `ai-design.md 6.6`；未识别图片时为 `NULL` |
 | `created_at` | TIMESTAMPTZ | NN, default now() | |
 | `updated_at` | TIMESTAMPTZ | NN, default now() | |
 

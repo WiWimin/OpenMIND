@@ -85,6 +85,17 @@ SCENES: dict[str, SceneSpec] = {
         timeout_s=3.0,
         input_token_limit=4_000,
     ),
+    # 图片识别（材料内嵌图/扫描页 → 文字）：确定性转录，温度 0；
+    # max_tokens 取各服务商视觉模型都接受的上限（GLM 视觉系仅 1024），
+    # 需要更长输出时用 VISION_OCR_MAX_TOKENS 覆盖
+    "vision_ocr": SceneSpec(
+        "vision_ocr",
+        purpose=ModelPurpose.vision,
+        temperature=0.0,
+        max_tokens=1_024,
+        timeout_s=90.0,
+        input_token_limit=8_000,
+    ),
 }
 
 _DEFAULT_SCENE = SceneSpec("default")

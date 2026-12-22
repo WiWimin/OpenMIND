@@ -1,5 +1,20 @@
 export type MaterialProcessingStatus = 'uploaded' | 'processing' | 'processed' | 'failed'
 
+/** 图片识别统计（parse_meta.vision_ocr）：status 见后端 ai-design.md 6.6 */
+export interface VisionOcrMeta {
+  status: 'ok' | 'partial' | 'failed' | 'not_configured' | 'no_images' | 'disabled'
+  found: number
+  recognized: number
+  skipped: number
+  /** 因输出 token 上限被截断的图片数 */
+  truncated?: number
+  error: string | null
+}
+
+export interface MaterialParseMeta {
+  vision_ocr?: VisionOcrMeta
+}
+
 export interface Material {
   material_id: string
   meeting_id: string
@@ -8,6 +23,8 @@ export interface Material {
   source: string | null
   processing_status: MaterialProcessingStatus
   parse_error: string | null
+  /** 解析元信息：含图片识别结果，未识别时为 null */
+  parse_meta?: MaterialParseMeta | null
   // 本地工作区同步：文件字节数（后端未返回时为 null）
   file_size?: number | null
   created_at: string
