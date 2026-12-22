@@ -131,6 +131,13 @@ cd frontend && npm install && npm run dev
 **停止服务**：`docker compose -f docker/compose.dev.yml down`（保留数据卷）。
 ⚠️ `down -v` 会一并删除命名卷，数据不可恢复。
 
+**拉了含新前端依赖的代码后，页面报 `Failed to resolve import "xxx"`**：`frontend` 的 `node_modules` 是命名卷（`frontend_node_modules`），宿主机的 `npm install` 进不到容器，改依赖后必须在容器内补装并重启前端：
+
+```bash
+docker compose -f docker/compose.dev.yml exec frontend npm install
+docker compose -f docker/compose.dev.yml restart frontend
+```
+
 ## 6. 配置
 
 全部变量见 [`docker/.env.example`](docker/.env.example)。复制为 `docker/.env` 使用（已被 `.gitignore` 忽略，禁止提交）。

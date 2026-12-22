@@ -1,4 +1,5 @@
 import {
+  AlignmentType,
   BorderStyle,
   Document,
   HeadingLevel,
@@ -16,13 +17,51 @@ import {
  * 纪要 HTML → DOCX 结构转换。
  *
  * 输入统一是「已经渲染过的 HTML」（Markdown 由 `renderMarkdown` 负责转 HTML），
- * 输出是 docx 的块级元素列表：段落 + 表格。标题层级、列表、引用、代码块、
- * 分隔线与表格都要落到 Word 的真实结构上，否则导出的文件里会剩下 `##`、`|---|`
- * 这类 Markdown 源码符号（历史缺陷：表格被压成一段、单元格之间没有分隔）。
+ * 输出是 docx 的块级元素列表：段落 + 表格。
+ *
+ * 排版口径与网页预览同源：颜色/字号照搬 `assets/main.css` 的设计 token，以及
+ * `RichTextEditor`（document 变体，16px / 1.8 行高）与 `MarkdownView`（表格 13px、
+ * 代码块深底浅字）的口径。否则 Word 会用内置 Heading 样式把标题渲染成主题蓝，
+ * 正文回退到 Calibri/宋体，预览与下载就是两套观感。
+ *
+ * Word 的标题结构（大纲/导航窗格）依赖内置 Heading 样式，所以样式本身保留，
+ * 只用 `styles.default.heading*` 覆盖字体/字号/颜色，而不是把标题降级成普通段落。
  */
 
 /** 块级元素：段落或表格（Word 正文只接受这两类作为顶层子元素） */
 export type DocxBlock = Paragraph | Table
+
+/** 与 Web 端设计 token 对齐（`assets/main.css` L5–L28） */
+const INK = '14202F' // --color-foreground
+const MUTED = '5B6A80' // --color-muted-foreground
+const PRIMARY = '155EEF' // --color-primary
+const ACCENT = '0F4BD1' // --color-primary-strong
+const LINE = 'E7EBF1' // --color-border
+const HEAD_FILL = 'F2F5F9' // --color-surface-muted
+const CODE_BG = '0F172A' // MarkdownView .md-pre 背景
+const CODE_FG = 'E2E8F0' // MarkdownView .md-pre 文字
+
+/** --font-sans：正文（Inter / system-ui / Segoe UI / 微软雅黑） */
+const SANS = { ascii: 'Segoe UI', hAnsi: 'Segoe UI', eastAsia: '微软雅黑', cs: 'Segoe UI' }
+/** --font-serif-doc：h1/h2 与引用用的系统宋体栈，承载「文件感」 */
+const SERIF = {
+  ascii: 'Times New Roman',
+  hAnsi: 'Times New Roman',
+  eastAsia: '宋体',
+  cs: 'Times New Roman',
+}
+/** --font-mono：代码 */
+const MONO = { ascii: 'Consolas', hAnsi: 'Consolas', eastAsia: '微软雅黑', cs: 'Consolas' }
+
+/** px → docx 的 half-point（1px = 0.75pt，1pt = 2 half-point） */
+const size = (px: number): number => Math.round(px * 0.75 * 2)
+
+/** 行高倍数 → docx 的 line（240 = 单倍行距） */
+const line = (ratio: number): number => Math.round(240 * ratio)
+
+const BODY_PX = 16 // RichTextEditor document 变体：font-size 1rem
+const TABLE_PX = 13 // 表格字号（MarkdownView .md-table / 编辑器表格）
+const CODE_PX = 13 // MarkdownView .md-pre code
 
 interface InlineStyle {
   bold?: boolean
@@ -30,6 +69,9 @@ interface InlineStyle {
   strike?: boolean
   code?: boolean
   link?: boolean
+  size?: number
+  color?: string
+  font?: typeof SANS
 }
 
 const HEADING_BY_TAG: Record<string, (typeof HeadingLevel)[keyof typeof HeadingLevel]> = {
@@ -39,6 +81,16 @@ const HEADING_BY_TAG: Record<string, (typeof HeadingLevel)[keyof typeof HeadingL
   h4: HeadingLevel.HEADING_4,
   h5: HeadingLevel.HEADING_5,
   h6: HeadingLevel.HEADING_6,
+}
+
+/** h1/h2 用宋体栈、h3 起回到正文字体，与预览的字体分工一致 */
+const HEADING_RUN: Record<string, InlineStyle> = {
+  h1: { bold: true, size: size(20), color: INK, font: SERIF },
+  h2: { bold: true, size: size(17), color: INK, font: SERIF },
+  h3: { bold: true, size: size(15), color: INK, font: SANS },
+  h4: { bold: true, size: size(14), color: INK, font: SANS },
+  h5: { bold: true, size: size(14), color: INK, font: SANS },
+  h6: { bold: true, size: size(14), color: INK, font: SANS },
 }
 
 const LIST_TAGS = new Set(['ul', 'ol'])
@@ -81,8 +133,9 @@ function runsFromInline(node: Node, style: InlineStyle = {}): TextRun[] {
         bold: style.bold,
         italics: style.italics,
         strike: style.strike,
-        font: style.code ? 'Consolas' : undefined,
-        color: style.link ? '155EEF' : undefined,
+        size: style.size,
+        color: style.color,
+        font: style.code ? MONO : style.font,
         underline: style.link ? {} : undefined,
       }),
     ]
@@ -106,6 +159,7 @@ function runsFromInline(node: Node, style: InlineStyle = {}): TextRun[] {
     next.code = true
   } else if (tag === 'a') {
     next.link = true
+    next.color = ACCENT
   }
 
   const runs: TextRun[] = []
@@ -116,25 +170,25 @@ function runsFromInline(node: Node, style: InlineStyle = {}): TextRun[] {
 }
 
 /** 表格单元格里的内容：块级拆成多段，避免把整张表压成一段 */
-function cellBlocks(cell: HTMLTableCellElement): Paragraph[] {
+function cellBlocks(cell: HTMLTableCellElement | undefined, style: InlineStyle): Paragraph[] {
+  const paragraphOf = (runs: TextRun[]): Paragraph =>
+    new Paragraph({
+      children: runs.length > 0 ? runs : [new TextRun({ text: '', ...style })],
+      spacing: { before: 0, after: 0, line: line(1.45) },
+    })
+
+  if (!cell) {
+    return [paragraphOf([])]
+  }
+
   const blocks: Paragraph[] = []
   for (const child of Array.from(cell.childNodes)) {
-    if (child.nodeType === Node.ELEMENT_NODE && tagOf(child) === 'p') {
-      blocks.push(new Paragraph({ children: runsFromInline(child) }))
-      continue
-    }
-    const runs = runsFromInline(child)
-    if (runs.length > 0) {
-      blocks.push(new Paragraph({ children: runs }))
-    }
+    blocks.push(paragraphOf(runsFromInline(child, style)))
   }
-  if (blocks.length === 0) {
-    blocks.push(new Paragraph({ children: [new TextRun('')] }))
-  }
-  return blocks
+  return blocks.length > 0 ? blocks : [paragraphOf([])]
 }
 
-/** 表格 → Word 表格：表头行加粗并加底纹，列宽按列数均分 */
+/** 表格 → Word 表格：表头行加粗加底纹、列宽均分、细边框与预览一致 */
 function tableBlock(table: HTMLTableElement): Table {
   const rows = Array.from(table.querySelectorAll('tr'))
   const columnCount = rows.reduce((max, row) => Math.max(max, row.cells.length), 1)
@@ -143,26 +197,34 @@ function tableBlock(table: HTMLTableElement): Table {
     const cells = Array.from(row.cells)
     const hasHeaderCells = cells.length > 0 && cells.every((cell) => cell.tagName === 'TH')
     const isHeader = row.parentElement?.tagName === 'THEAD' || hasHeaderCells
+    const cellStyle: InlineStyle = isHeader
+      ? { size: size(TABLE_PX), color: MUTED, bold: true }
+      : { size: size(TABLE_PX), color: INK }
     return new TableRow({
       tableHeader: isHeader,
-      children: Array.from({ length: columnCount }, (_unused, index) => {
-        const cell = cells[index]
-        const children = cell
-          ? cellBlocks(cell)
-          : [new Paragraph({ children: [new TextRun('')] })]
-        return new TableCell({
-          children,
+      children: Array.from({ length: columnCount }, (_unused, index) =>
+        new TableCell({
+          children: cellBlocks(cells[index], cellStyle),
+          margins: { top: 60, bottom: 60, left: 90, right: 90 },
           shading: isHeader
-            ? { type: ShadingType.CLEAR, color: 'auto', fill: 'F1F5F9' }
+            ? { type: ShadingType.CLEAR, color: 'auto', fill: HEAD_FILL }
             : undefined,
           width: { size: cellWidth, type: WidthType.PERCENTAGE },
-        })
-      }),
+        }),
+      ),
     })
   })
   return new Table({
     rows: bodyRows,
     width: { size: 100, type: WidthType.PERCENTAGE },
+    borders: {
+      top: { style: BorderStyle.SINGLE, size: 4, color: LINE },
+      bottom: { style: BorderStyle.SINGLE, size: 4, color: LINE },
+      left: { style: BorderStyle.SINGLE, size: 4, color: LINE },
+      right: { style: BorderStyle.SINGLE, size: 4, color: LINE },
+      insideHorizontal: { style: BorderStyle.SINGLE, size: 4, color: LINE },
+      insideVertical: { style: BorderStyle.SINGLE, size: 4, color: LINE },
+    },
   })
 }
 
@@ -178,15 +240,16 @@ function listBlocks(list: HTMLElement, level: number, blocks: DocxBlock[]): void
       if (child.nodeType === Node.ELEMENT_NODE && LIST_TAGS.has(tagOf(child))) {
         continue
       }
-      runs.push(...runsFromInline(child))
+      runs.push(...runsFromInline(child, { size: size(BODY_PX), color: INK }))
     }
     blocks.push(
       new Paragraph({
-        children: runs.length > 0 ? runs : [new TextRun('')],
+        children: runs.length > 0 ? runs : [new TextRun({ text: '' })],
         ...(ordered
           ? { numbering: { reference: 'minutes-numbered', level } }
           : { bullet: { level } }),
-        indent: level > 0 ? { left: 360 + level * 360 } : undefined,
+        indent: level > 0 ? { left: 420 + level * 360 } : undefined,
+        spacing: { before: 0, after: 60, line: line(1.75) },
       }),
     )
     for (const nested of Array.from(item.children)) {
@@ -200,11 +263,14 @@ function listBlocks(list: HTMLElement, level: number, blocks: DocxBlock[]): void
 function preBlocks(element: HTMLElement): Paragraph[] {
   const lines = (element.textContent ?? '').replace(/\r\n?/g, '\n').split('\n')
   return lines.map(
-    (line) =>
+    (text) =>
       new Paragraph({
-        children: [new TextRun({ text: line || ' ', font: 'Consolas', size: 20, color: '334155' })],
-        shading: { type: ShadingType.CLEAR, color: 'auto', fill: 'F8FAFC' },
-        spacing: { before: 0, after: 0 },
+        children: [
+          new TextRun({ text: text || ' ', font: MONO, size: size(CODE_PX), color: CODE_FG }),
+        ],
+        shading: { type: ShadingType.CLEAR, color: 'auto', fill: CODE_BG },
+        indent: { left: 120, right: 120 },
+        spacing: { before: 0, after: 0, line: line(1.6) },
       }),
   )
 }
@@ -215,10 +281,16 @@ function blockFromElement(element: HTMLElement): DocxBlock[] {
 
   const heading = HEADING_BY_TAG[tag]
   if (heading) {
+    // 字体/字号/颜色由 styles.default.heading* 统一定义，这里不重复设置
     return [new Paragraph({ heading, children: runsFromInline(element) })]
   }
   if (tag === 'p') {
-    return [new Paragraph({ children: runsFromInline(element) })]
+    return [
+      new Paragraph({
+        children: runsFromInline(element, { size: size(BODY_PX), color: INK }),
+        spacing: { before: 0, after: 120, line: line(1.8) },
+      }),
+    ]
   }
   if (LIST_TAGS.has(tag)) {
     const blocks: DocxBlock[] = []
@@ -231,12 +303,12 @@ function blockFromElement(element: HTMLElement): DocxBlock[] {
   if (tag === 'blockquote') {
     return [
       new Paragraph({
-        children: runsFromInline(element, { italics: true }),
+        children: runsFromInline(element, { size: size(BODY_PX), color: INK, font: SERIF }),
         indent: { left: 420 },
         border: {
-          left: { style: BorderStyle.SINGLE, size: 12, color: 'CBD5E1', space: 8 },
+          left: { style: BorderStyle.SINGLE, size: 18, color: PRIMARY, space: 8 },
         },
-        spacing: { before: 120, after: 120 },
+        spacing: { before: 160, after: 160, line: line(1.75) },
       }),
     ]
   }
@@ -247,7 +319,8 @@ function blockFromElement(element: HTMLElement): DocxBlock[] {
     return [
       new Paragraph({
         children: [],
-        border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: 'E2E8F0', space: 1 } },
+        border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: LINE, space: 1 } },
+        spacing: { before: 120, after: 120 },
       }),
     ]
   }
@@ -260,7 +333,14 @@ function blockFromElement(element: HTMLElement): DocxBlock[] {
   const flushLoose = (): void => {
     const text = loose.map((node) => node.textContent ?? '').join('')
     if (text.trim()) {
-      blocks.push(new Paragraph({ children: loose.flatMap((node) => runsFromInline(node)) }))
+      blocks.push(
+        new Paragraph({
+          children: loose.flatMap((node) =>
+            runsFromInline(node, { size: size(BODY_PX), color: INK }),
+          ),
+          spacing: { before: 0, after: 120, line: line(1.8) },
+        }),
+      )
     }
     loose = []
   }
@@ -293,11 +373,16 @@ export function htmlToDocxBlocks(html: string): DocxBlock[] {
     if (node.nodeType === Node.TEXT_NODE) {
       const text = node.textContent ?? ''
       if (text.trim()) {
-        blocks.push(new Paragraph({ children: [new TextRun(text.trim())] }))
+        blocks.push(
+          new Paragraph({
+            children: [new TextRun({ text: text.trim(), size: size(BODY_PX), color: INK })],
+            spacing: { before: 0, after: 120, line: line(1.8) },
+          }),
+        )
       }
     }
   }
-  return blocks.length > 0 ? blocks : [new Paragraph({ children: [new TextRun('')] })]
+  return blocks.length > 0 ? blocks : [new Paragraph({ children: [new TextRun({ text: '' })] })]
 }
 
 export async function buildMinutesDocxBlob(title: string, contentHtml: string): Promise<Blob> {
@@ -314,13 +399,41 @@ export async function buildMinutesDocxBlob(title: string, contentHtml: string): 
         },
       ],
     },
+    styles: {
+      default: {
+        // 正文：SANS + 近黑，行高 1.8、段后 6pt（与 document 变体一致）
+        document: {
+          run: { font: SANS, size: size(BODY_PX), color: INK },
+          paragraph: { spacing: { before: 0, after: 120, line: line(1.8) } },
+        },
+        // 标题：覆盖 Word 内置的主题蓝样式，改成宋体近黑（与预览同色系）
+        title: {
+          run: { font: SERIF, size: size(18), bold: true, color: INK },
+          paragraph: { alignment: AlignmentType.CENTER, spacing: { after: 240 } },
+        },
+        heading1: {
+          run: HEADING_RUN.h1,
+          paragraph: { spacing: { before: 260, after: 120 } },
+        },
+        heading2: {
+          run: HEADING_RUN.h2,
+          paragraph: {
+            spacing: { before: 240, after: 100 },
+            border: { bottom: { style: BorderStyle.SINGLE, size: 4, color: LINE, space: 4 } },
+          },
+        },
+        heading3: { run: HEADING_RUN.h3, paragraph: { spacing: { before: 200, after: 80 } } },
+        heading4: { run: HEADING_RUN.h4, paragraph: { spacing: { before: 180, after: 60 } } },
+        heading5: { run: HEADING_RUN.h5, paragraph: { spacing: { before: 160, after: 60 } } },
+        heading6: { run: HEADING_RUN.h6, paragraph: { spacing: { before: 160, after: 60 } } },
+      },
+    },
     sections: [
       {
         children: [
           new Paragraph({
             heading: HeadingLevel.TITLE,
             children: [new TextRun(title)],
-            spacing: { after: 240 },
           }),
           ...htmlToDocxBlocks(contentHtml),
         ],
