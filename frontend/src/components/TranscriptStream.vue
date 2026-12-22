@@ -29,7 +29,11 @@
         <div v-if="entry.tag" class="stream__meta">
           <span class="stream__tag">{{ entry.tag }}</span>
         </div>
-        <p class="stream__text" :class="{ 'stream__text--empty': entry.empty }">{{ entry.text }}</p>
+        <!-- 编辑态：原文本位置直接换成编辑控件，不再额外渲染一个输入框 -->
+        <slot v-if="editingKey && editingKey === entry.key" name="record-edit" :entry="entry" />
+        <p v-else class="stream__text" :class="{ 'stream__text--empty': entry.empty }">
+          {{ entry.text }}
+        </p>
         <p v-if="entry.error" class="stream__error">
           <span>{{ entry.error }}</span>
           <button
@@ -66,11 +70,14 @@ const props = withDefaults(
     selectable?: boolean
     /** 是否显示失败分段的“重试本段”（仅实时会话进行中） */
     canRetrySegment?: boolean
+    /** 正在原位编辑的条目 key：命中后正文位置换成 `record-edit` 插槽 */
+    editingKey?: string | null
   }>(),
   {
     selectedKeys: () => [],
     selectable: true,
     canRetrySegment: false,
+    editingKey: null,
   },
 )
 

@@ -234,21 +234,28 @@
                   :entries="streamEntries"
                   :selectable="false"
                   :can-retry-segment="recording"
+                  :editing-key="editingKey"
                   @retry-segment="onRetrySegment"
                 >
-                  <template #record-actions="{ entry }">
-                    <div
-                      v-if="meeting.status !== 'archived' && editingKey === entry.key"
-                      class="entry-edit"
-                    >
-                      <FormTextarea
-                        :id="`asr-entry-edit-${entry.key}`"
+                  <!-- 原位编辑：直接顶替该条正文，不另开输入框 -->
+                  <template #record-edit="{ entry }">
+                    <div class="entry-edit">
+                      <textarea
+                        ref="editInputEl"
                         v-model="editDraft"
-                        label="编辑内容"
-                        :rows="3"
-                        :error="editError"
+                        class="entry-edit__input"
+                        :class="{ 'entry-edit__input--error': !!editError }"
+                        :aria-label="`编辑 ${entry.time} 的内容`"
+                        :disabled="savingEdit"
+                        rows="1"
+                        @input="autoGrowEdit"
+                        @keydown.ctrl.enter.prevent="saveEdit"
+                        @keydown.meta.enter.prevent="saveEdit"
+                        @keydown.esc.prevent="cancelEdit"
                       />
                       <div class="entry-edit__actions">
+                        <span v-if="editError" class="entry-edit__error">{{ editError }}</span>
+                        <span v-else class="entry-edit__hint">Ctrl+Enter 保存 · Esc 取消</span>
                         <AppButton
                           size="sm"
                           variant="ghost"
@@ -262,7 +269,9 @@
                         </AppButton>
                       </div>
                     </div>
-                    <template v-else-if="meeting.status !== 'archived'">
+                  </template>
+                  <template #record-actions="{ entry }">
+                    <template v-if="meeting.status !== 'archived' && editingKey !== entry.key">
                       <button
                         v-if="canEditEntry(entry)"
                         type="button"
@@ -483,7 +492,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import * as agentApi from '@/api/agent'
@@ -1011,6 +1020,8 @@ const editingSeq = ref<number | null>(null)
 const editDraft = ref('')
 const editError = ref('')
 const savingEdit = ref(false)
+// 行内编辑器（同一时刻只渲染一个）
+const editInputEl = ref<HTMLTextAreaElement | null>(null)
 
 const composerTypeOptions: { label: string; value: string }[] = [
   { label: '手动记录', value: 'manual' },
@@ -1089,6 +1100,27 @@ function startEditEntry(entry: TranscriptEntry): void {
   editingSeq.value = entry.kind === 'segment' ? entry.seq : null
   editDraft.value = entry.kind === 'segment' ? (entry.rawText ?? '') : entry.text
   editError.value = ''
+  // 原位编辑：渲染后聚焦并把光标放到末尾，高度贴合现有文本
+  void nextTick(() => {
+    autoGrowEdit()
+    const input = editInputEl.value
+    if (!input) {
+      return
+    }
+    input.focus()
+    const end = input.value.length
+    input.setSelectionRange(end, end)
+  })
+}
+
+/** 行内编辑器随内容自适应高度（不出现内部滚动条，视觉上与正文一致） */
+function autoGrowEdit(): void {
+  const input = editInputEl.value
+  if (!input) {
+    return
+  }
+  input.style.height = 'auto'
+  input.style.height = `${input.scrollHeight}px`
 }
 
 function cancelEdit(): void {
@@ -1705,17 +1737,63 @@ onBeforeUnmount(() => {
   font-size: 0.75rem;
 }
 
-/* 条目内编辑（分段 / 记录原位编辑） */
+/* 条目内编辑（分段 / 记录原位编辑）：编辑器顶替正文，字体与正文一致 */
 .entry-edit {
-  flex: 1 0 100%;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
 }
 
+.entry-edit__input {
+  width: 100%;
+  padding: 4px 6px;
+  color: var(--color-foreground);
+  font: inherit;
+  font-size: 0.875rem;
+  line-height: 1.7;
+  background: var(--color-surface);
+  border: 1px solid rgba(21, 94, 239, 0.35);
+  border-radius: var(--radius-sm);
+  outline: none;
+  resize: none;
+  overflow: hidden;
+  transition:
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast);
+}
+
+.entry-edit__input:focus {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 2px rgba(21, 94, 239, 0.14);
+}
+
+.entry-edit__input--error {
+  border-color: var(--color-down);
+}
+
+.entry-edit__input:disabled {
+  opacity: 0.7;
+}
+
 .entry-edit__actions {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-2);
+}
+
+.entry-edit__hint,
+.entry-edit__error {
+  margin-right: auto;
+  font-size: 0.75rem;
+}
+
+.entry-edit__hint {
+  color: var(--color-muted-foreground);
+}
+
+.entry-edit__error {
+  color: var(--color-down);
 }
 
 /* 内容流选中文字后浮出的标记工具条 */
