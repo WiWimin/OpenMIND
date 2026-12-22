@@ -43,6 +43,16 @@ describe('minutesDocx', () => {
     expect(xml).toContain('tblHeader')
   })
 
+  it('uses the same ink colour and body size as the web preview', () => {
+    const text = JSON.stringify(blocksOf('<p>正文段落</p><ul><li>要点</li></ul>'))
+
+    // --color-foreground，正文 16px → 12pt（w:sz 以 half-point 计 24）
+    expect(text).toContain('14202F')
+    expect(text).toContain('"val":24')
+    // 表格字号对齐 13px → 10pt（half-point 20）
+    expect(JSON.stringify(blocksOf('<table><tr><td>甲</td></tr></table>'))).toContain('"val":20')
+  })
+
   it('does not leave markdown source symbols in the document', () => {
     const markdown = [
       '## 会议信息',
