@@ -707,6 +707,59 @@ GET/PUT 响应（密钥一律脱敏，不回显明文）：
 响应 `200`：`{ "status": "success", "data": { "deleted": true, "record_id": "rec_xxx" } }`。
 若该记录被行动项或问题引用，返回 `409 BUSINESS_RULE_VIOLATION`，以保留来源可追溯性。
 
+### 4.13 全局搜索 `GET /api/v1/search`
+
+顶部命令面板（`Ctrl K`）使用。跨「会议 / 会议记录 / 纪要 / 资料 / 任务」做一次关键字子串检索，
+只检索当前登录用户自己的数据；不做向量语义检索。
+
+查询参数：
+
+| 参数 | 必填 | 说明 |
+| --- | --- | --- |
+| `q` | 是 | 关键字，1–100 字符；`%`、`_` 按字面量匹配（自动转义） |
+| `limit` | 否 | 每种类型最多返回条数，1–20，默认 `5`；只截断 `items`，不影响 `counts` |
+
+检索字段：会议 `title`/`topic`、记录 `content`、纪要 `content`、资料 `file_name`/`content`、
+任务 `title`（不含已完成/已取消任务）。
+
+```json
+{
+  "status": "success",
+  "data": {
+    "query": "预算",
+    "returned": 2,
+    "counts": { "meeting": 1, "record": 6, "minutes": 0, "material": 0, "task": 0 },
+    "items": [
+      {
+        "hit_type": "meeting",
+        "hit_id": "mtg_xxx",
+        "title": "Q3 预算评审会",
+        "subtitle": "已排期 · 2026-12-10 14:00",
+        "snippet": null,
+        "meeting_id": "mtg_xxx",
+        "meeting_title": "Q3 预算评审会",
+        "updated_at": "2026-12-10T15:00:00+08:00"
+      },
+      {
+        "hit_type": "record",
+        "hit_id": "rec_xxx",
+        "title": "Q3 预算评审会",
+        "subtitle": "语音转写 · 2026-12-10 15:00",
+        "snippet": "…后端确认预算审批接口本周上线…",
+        "meeting_id": "mtg_xxx",
+        "meeting_title": "Q3 预算评审会",
+        "updated_at": "2026-12-10T15:00:00+08:00"
+      }
+    ]
+  }
+}
+```
+
+`hit_type`：`meeting` / `record` / `minutes` / `material` / `task`，`items` 按该顺序排列。
+`snippet` 为关键词上下文的正文片段（标题类命中为 `null`）；`counts` 是各类型真实命中总数，
+不受 `limit` 截断影响，前端据此展示「共 N 条、当前展示 M 条」。
+`q` 只有空白字符时返回空结果（`returned: 0`），不报错。
+
 ## 五、AI 应用（M04、M05、M06、M07、M09，B）
 
 > AI 接口必须遵守统一外层结构；AI 输出默认是草稿/候选，不自动视为用户确认。
