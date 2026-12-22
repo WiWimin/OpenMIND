@@ -1531,6 +1531,9 @@ onBeforeUnmount(() => {
 .asr-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  /* 只允许一行且上限为容器高度：否则行高被内容撑开，
+     卡片 height:100% 也跟着变成内容高度，内容流就失去了内部滚动、被外层裁掉 */
+  grid-template-rows: minmax(0, 1fr);
   gap: var(--space-4);
   align-items: stretch;
   flex: 1;
@@ -1541,6 +1544,7 @@ onBeforeUnmount(() => {
 .asr-page__main {
   position: relative;
   min-width: 0;
+  min-height: 0;
 }
 
 .work-card {
@@ -2033,9 +2037,13 @@ onBeforeUnmount(() => {
 }
 
 /* ===== 响应式 ===== */
-@media (max-width: 1200px) {
+/* 断点与 WorkspaceLayout 的 .workspace__main--fill（min-width: 1180px）对齐：
+   1180px 以下布局不再固定视口高度，卡片改为按内容撑开、由页面整体滚动，
+   避免出现「外层 overflow:hidden 裁剪 + 内层 overflow:visible」的两头堵死区间 */
+@media (max-width: 1179.98px) {
   .asr-page {
     height: auto;
+    grid-template-rows: auto;
   }
 
   .work-card {
