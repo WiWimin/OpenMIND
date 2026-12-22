@@ -200,4 +200,18 @@ describe('CommandPalette', () => {
     expect(searchApi.searchAll).toHaveBeenCalledTimes(1)
     expect(searchApi.searchAll).toHaveBeenCalledWith({ q: '预算', limit: 5 })
   })
+
+  it('焦点不在输入框时方向键与 Esc 依然生效', async () => {
+    const wrapper = await mountOpen()
+
+    // 模拟点击列表后焦点离开输入框：按键只落在 document 上
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }))
+    await flushPromises()
+    expect(wrapper.find('.cmdk__item--active').exists()).toBe(true)
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flushPromises()
+    expect(wrapper.emitted('close')).toBeTruthy()
+    wrapper.unmount()
+  })
 })

@@ -503,6 +503,21 @@ function onInputKeydown(event: KeyboardEvent): void {
   }
 }
 
+/**
+ * 面板打开期间，焦点也可能不在输入框（例如点过列表或点了面板空白处），
+ * 此时方向键/回车/Esc 仍应可用，因此在 document 上补一层兜底监听。
+ */
+function onDocumentKeydown(event: KeyboardEvent): void {
+  if (!props.open || event.defaultPrevented || event.isComposing) {
+    return
+  }
+  // 输入框内的按键已由 onInputKeydown 处理，避免重复执行
+  if (event.target === inputEl.value) {
+    return
+  }
+  onInputKeydown(event)
+}
+
 /* ===== 数据加载 ===== */
 
 let debounceTimer: ReturnType<typeof setTimeout> | null = null
@@ -581,10 +596,12 @@ async function loadRecentMeetings(): Promise<void> {
 watch(
   () => props.open,
   (open) => {
+    document.removeEventListener('keydown', onDocumentKeydown)
     if (!open) {
       clearDebounce()
       return
     }
+    document.addEventListener('keydown', onDocumentKeydown)
     query.value = ''
     keyword.value = ''
     activeIndex.value = 0
@@ -613,6 +630,7 @@ watch(
 
 onBeforeUnmount(() => {
   clearDebounce()
+  document.removeEventListener('keydown', onDocumentKeydown)
 })
 </script>
 
