@@ -83,6 +83,33 @@
       >
         高亮
       </button>
+      <!-- 表格内的上下文操作：纪要「待办」表格需要能增行增列，否则只能整表删掉重来 -->
+      <template v-if="editor.isActive('table')">
+        <button
+          type="button"
+          class="rich-editor__tool"
+          aria-label="增加一行"
+          @click="editor.chain().focus().addRowAfter().run()"
+        >
+          + 行
+        </button>
+        <button
+          type="button"
+          class="rich-editor__tool"
+          aria-label="增加一列"
+          @click="editor.chain().focus().addColumnAfter().run()"
+        >
+          + 列
+        </button>
+        <button
+          type="button"
+          class="rich-editor__tool"
+          aria-label="删除表格"
+          @click="editor.chain().focus().deleteTable().run()"
+        >
+          删表
+        </button>
+      </template>
       <select
         class="rich-editor__font"
         aria-label="字体"
@@ -123,6 +150,7 @@ import StarterKit from '@tiptap/starter-kit'
 import Color from '@tiptap/extension-color'
 import FontFamily from '@tiptap/extension-font-family'
 import Highlight from '@tiptap/extension-highlight'
+import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table'
 import { TextStyle } from '@tiptap/extension-text-style'
 
 const props = withDefaults(
@@ -177,7 +205,19 @@ function toHtml(content: string): string {
 }
 
 const editor = new Editor({
-  extensions: [StarterKit, Color, TextStyle, FontFamily, Highlight],
+  extensions: [
+    StarterKit,
+    Color,
+    TextStyle,
+    FontFamily,
+    Highlight,
+    // 纪要正文常带「待办」表格：没有表格节点时 Tiptap 会把整张表拍平成段落，
+    // 编辑一次保存就把表格结构弄丢了，所以这里补齐表格 schema。
+    Table.configure({ resizable: false }),
+    TableRow,
+    TableHeader,
+    TableCell,
+  ],
   content: toHtml(props.modelValue),
   editable: props.editable !== false,
   onUpdate: () => {
@@ -411,5 +451,36 @@ onBeforeUnmount(() => {
   background: rgba(250, 204, 21, 0.4);
   padding: 0 0.15em;
   border-radius: 2px;
+}
+
+/* 纪要「待办」表格：细边框、表头浅底，与 MarkdownView 的表格观感保持一致 */
+.rich-editor__content :deep(.ProseMirror table) {
+  width: 100%;
+  margin: 0.6em 0;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.rich-editor__content :deep(.ProseMirror th),
+.rich-editor__content :deep(.ProseMirror td) {
+  min-width: 2.5rem;
+  padding: 0.4rem 0.6rem;
+  vertical-align: top;
+  text-align: left;
+  border: 1px solid var(--color-border);
+}
+
+.rich-editor__content :deep(.ProseMirror th) {
+  font-weight: 650;
+  color: var(--color-muted-foreground);
+  background: var(--color-surface-muted);
+}
+
+.rich-editor__content :deep(.ProseMirror .selectedCell::after) {
+  position: absolute;
+  inset: 0;
+  content: '';
+  background: rgba(21, 94, 239, 0.08);
+  pointer-events: none;
 }
 </style>
