@@ -97,6 +97,23 @@ describe('RichTextEditor', () => {
     expect(html).toContain('第二行')
   })
 
+  it('keeps table structure instead of flattening it into paragraphs', () => {
+    const wrapper = mount(RichTextEditor, {
+      props: {
+        id: 'editor-1',
+        modelValue:
+          '<table><thead><tr><th>任务</th><th>负责人</th></tr></thead>' +
+          '<tbody><tr><td>核对数据</td><td>李四</td></tr></tbody></table>',
+        label: '纪要内容',
+      },
+    })
+
+    const html = (wrapper.vm as unknown as { editor: { getHTML: () => string } }).editor.getHTML()
+    expect(html).toContain('<table')
+    expect(html).toContain('核对数据')
+    expect(html).toContain('<th')
+  })
+
   it('destroys the editor on unmount', () => {
     const wrapper = mount(RichTextEditor, {
       props: { id: 'editor-1', modelValue: '', label: '纪要内容' },

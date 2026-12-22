@@ -900,6 +900,7 @@ data: {"status":"error","error_code":"MODEL_TIMEOUT","message":"模型响应超�
 `status`：`draft` / `confirmed`。
 `template`：`standard` / `concise` / `task_list` / `custom`（`custom` 表示生成时套用了会议模板，见 5.10 `template_id`）。
 `source_record_ids` 与 `source_material_ids` 记录实际参与生成的记录和材料。
+`content` 的格式口径为 **Markdown**（`##` 小节、`-` 列表、`|` 表格），生成与编辑保存都遵守该口径；前端负责渲染（`MarkdownView`）、编辑（转 HTML）与导出（转 DOCX）的相互转换，不把 HTML 写回该字段。
 
 ### 5.10 生成纪要 `POST /api/v1/meetings/{meeting_id}/minutes/generate`
 

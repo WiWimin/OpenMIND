@@ -89,16 +89,35 @@ describe('MinutesSection', () => {
     const wrapper = mountSection()
     await flushPromises()
 
-    // 无历史列表：挂载后直接展示最新一版正文
+    // 无历史列表：挂载后直接展示最新一版正文（正文是 Markdown，进编辑器前渲染成 HTML）
     expect((wrapper.get('#minutes-content').element as HTMLTextAreaElement).value).toBe(
-      '会议纪要正文',
+      '<p>会议纪要正文</p>',
     )
 
     await wrapper.get('#minutes-content').setValue('改后')
     await button(wrapper, '保存')?.trigger('click')
     await flushPromises()
 
+    // 编辑器是 HTML，写回服务端前转回 Markdown
     expect(minutesApi.updateMinutes).toHaveBeenCalledWith('min_1', { content: '改后' })
+  })
+
+  it('renders markdown minutes into rich text instead of raw source', async () => {
+    vi.mocked(minutesApi.listMinutes).mockResolvedValue(
+      listOf([
+        {
+          ...minutes,
+          content: ['## 会议信息', '', '- 主题：季度评审', '', '| 任务 | 负责人 |', '| --- | --- |', '| 核对数据 | 李四 |'].join('\n'),
+        },
+      ]),
+    )
+    const wrapper = mountSection()
+    await flushPromises()
+
+    const value = (wrapper.get('#minutes-content').element as HTMLTextAreaElement).value
+    expect(value).toContain('<h2>会议信息</h2>')
+    expect(value).toContain('<table')
+    expect(value).not.toContain('##')
   })
 
   it('exposes save/confirm/export actions above the editor without status labels', async () => {
@@ -193,7 +212,7 @@ describe('MinutesSection', () => {
 
     expect(minutesDocx.buildMinutesDocxBlob).toHaveBeenCalledWith(
       '项目周会 · 会议纪要',
-      '会议纪要正文',
+      '<p>会议纪要正文</p>',
     )
     expect(minutesDocx.downloadBlob).toHaveBeenCalledWith(blob, '项目周会 · 会议纪要.docx')
   })

@@ -23,7 +23,7 @@ import type {
   SyncSummary,
   WorkspaceCategory,
 } from '@/types/localWorkspace'
-import { htmlToMarkdown } from '@/utils/minutesMarkdown'
+import { minutesToMarkdown } from '@/utils/minutesContent'
 import {
   appendSyncEvent,
   deleteBaselineFor,
@@ -132,7 +132,8 @@ async function buildRemoteSnapshot(ctx: RunSyncContext): Promise<RemoteEntry[]> 
     .filter((item) => item.status === 'confirmed')
     .sort((left, right) => right.updated_at.localeCompare(left.updated_at))[0]
   if (latest) {
-    const md = htmlToMarkdown(latest.content)
+    // 服务端纪要正文是 Markdown（历史数据可能是 HTML），统一规范化后再落盘
+    const md = minutesToMarkdown(latest.content)
     entries.push({
       category: 'minutes',
       remoteId: latest.minutes_id,

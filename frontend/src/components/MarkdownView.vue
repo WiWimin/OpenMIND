@@ -5,11 +5,21 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
+import { looksLikeHtml } from '@/utils/minutesContent'
+import { htmlToMarkdown } from '@/utils/minutesMarkdown'
 import { renderMarkdown } from '@/utils/markdown'
 
 const props = defineProps<{ content: string }>()
 
-const html = computed(() => renderMarkdown(props.content))
+/**
+ * 正文口径是 Markdown。历史数据里可能有旧版编辑器写回的 HTML 片段，
+ * 直接交给 renderMarkdown 会被整体转义成 `<h2>…</h2>` 源码，所以先归一化回 Markdown；
+ * 归一化走文本转换而不是直接 v-html，避免把模型/用户内容当 HTML 执行。
+ */
+const html = computed(() => {
+  const content = props.content ?? ''
+  return renderMarkdown(looksLikeHtml(content) ? htmlToMarkdown(content) : content)
+})
 </script>
 
 <style scoped>

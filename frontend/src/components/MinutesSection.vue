@@ -16,7 +16,7 @@
     <div v-else-if="selected" class="minutes-section__editor">
       <RichTextEditor
         id="minutes-content"
-        v-model="draft"
+        v-model="editorHtml"
         label="纪要内容"
         :editable="!readonly"
         variant="document"
@@ -56,6 +56,7 @@ import { useAsyncList } from '@/composables/useAsyncList'
 import { useLocalWorkspace } from '@/composables/useLocalWorkspace'
 import { useToast } from '@/composables/useToast'
 import type { Minutes } from '@/types/minutes'
+import { minutesFromEditorHtml, minutesToEditorHtml } from '@/utils/minutesContent'
 
 const props = withDefaults(
   defineProps<{
@@ -77,7 +78,8 @@ const { items, loading, error, load } = useAsyncList<Minutes>({
 })
 
 const selected = ref<Minutes | null>(null)
-const draft = ref('')
+/** 编辑器内容（HTML）：进编辑器前由 Markdown 渲染，出编辑器时再转回 Markdown */
+const editorHtml = ref('')
 const saving = ref(false)
 const confirming = ref(false)
 const exporting = ref(false)
@@ -85,13 +87,17 @@ const actionError = ref<unknown>(null)
 
 function select(minutes: Minutes): void {
   selected.value = minutes
-  draft.value = minutes.content
+  syncEditor(minutes)
+}
+
+function syncEditor(minutes: Minutes): void {
+  editorHtml.value = minutesToEditorHtml(minutes.content)
 }
 
 function syncSelected(updated: Minutes): void {
   if (selected.value?.minutes_id === updated.minutes_id) {
     selected.value = updated
-    draft.value = updated.content
+    syncEditor(updated)
   }
 }
 
@@ -114,7 +120,10 @@ async function save(): Promise<void> {
   saving.value = true
   actionError.value = null
   try {
-    const updated = await minutesApi.updateMinutes(selected.value.minutes_id, { content: draft.value })
+    // 编辑器是 HTML，服务端契约是 Markdown：保存前统一转换，避免两种格式混存
+    const updated = await minutesApi.updateMinutes(selected.value.minutes_id, {
+      content: minutesFromEditorHtml(editorHtml.value),
+    })
     syncSelected(updated)
     await load()
     toast.success('纪要已保存')
@@ -163,7 +172,8 @@ async function exportDocx(): Promise<void> {
   try {
     const { buildMinutesDocxBlob, downloadBlob } = await import('@/utils/minutesDocx')
     const title = props.meetingTitle ? `${props.meetingTitle} · 会议纪要` : '会议纪要'
-    const blob = await buildMinutesDocxBlob(title, draft.value)
+    // 导出的是编辑器里的 HTML：未保存的改动也一并带上，且 DOCX 拿到的是渲染后的结构
+    const blob = await buildMinutesDocxBlob(title, editorHtml.value)
     downloadBlob(blob, `${title}.docx`)
     toast.success('纪要已导出为 DOCX')
   } catch (caught) {

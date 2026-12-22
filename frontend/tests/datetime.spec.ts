@@ -61,7 +61,8 @@ describe('formatRelativeDate', () => {
   })
 
   it('falls back to month-day for this year and adds the year otherwise', () => {
-    expect(formatRelativeDate(localDate(10))).toMatch(/^\d{1,2}月\d{1,2}日$/)
+    // 用 +2 天而不是 +10 天：跨年时（如 12 月下旬）日期会落到下一年，断言会变成假失败
+    expect(formatRelativeDate(localDate(2))).toMatch(/^\d{1,2}月\d{1,2}日$/)
     expect(formatRelativeDate('2019-03-08')).toBe('2019年3月8日')
   })
 
