@@ -611,12 +611,20 @@ GET/PUT 响应（密钥一律脱敏，不回显明文）：
   "processing_status": "processed",
   "parse_error": null,
   "parse_error_code": null,
+  "parse_meta": null,
   "created_at": "2026-10-01T09:10:00+08:00"
 }
 ```
 
 - `processing_status`：`uploaded` / `processing` / `processed` / `failed`。`failed` 为活跃状态：解析/索引失败落库 `failed` 并保留记录与文件，可经 §4.6 重试（统一失败策略，见 `database.md 五`）。
 - `parse_error_code`：失败错误码（如 `FILE_PARSE_FAILED` / `MODEL_CONFIG_REQUIRED` / `INTERNAL_ERROR`），供前端映射文案。
+- `parse_meta`：解析元信息，未开启或无图时为 `null`。当前只含图片识别：
+
+  ```json
+  { "vision_ocr": { "status": "ok", "found": 3, "recognized": 2, "skipped": 1, "truncated": 0, "error": null } }
+  ```
+
+  `status`：`ok` / `partial` / `failed` / `not_configured` / `no_images` / `disabled`；`found` 图片总数、`recognized` 已写入正文的图片块数、`skipped` 因阈值或配额跳过数、`truncated` 因输出上限被截断的图片数；`error` 为错误码（可能为 `null`），**仅供排查，前端不直接展示**。语义见 `ai-design.md 6.6`。
 - 允许 `pdf` / `docx` / `txt`；单文件 ≤ `MAX_UPLOAD_MB`（默认 20MB）。
 - 不暴露 `storage_key`、文件系统路径与未脱敏异常。
 
@@ -625,6 +633,8 @@ GET/PUT 响应（密钥一律脱敏，不回显明文）：
 请求类型：`multipart/form-data`。字段：`file`（必填，单个）、`source`（可选，来源标识，前端已知取值：手动上传、`本地工作区`（会议详情/管理页手动导入）、`本地文件夹自动导入`（新建会议选文件夹后自动导入）、`AI 生成`（Build 模式文件三处保存之会议资料副本））、`material_type`（可选，缺省由后端按扩展名推断；对应响应与数据库的 `type`）、`client_op_id`（可选，幂等键，同键重复提交返回已有材料且不重复解析/索引；同键不同内容返回 `409 IDEMPOTENCY_KEY_REUSED`）。
 
 > 材料对象新增只读字段 `file_size`（原始文件字节数，由存储层 `stat` 计算、非数据库列，文件丢失为 `null`），供本地同步估算下载量。
+
+> **材料内嵌图片（2026-12 阶段一）**：DOCX/PDF 中的图片会经用户自带多模态模型转成文字追加进材料正文（见 `ai-design.md 6.6`），结果统计写在材料对象 `parse_meta.vision_ocr`，前端据此提示「已识别 N 张图片」。图片识别失败**不影响** `processing_status`，仍为 `processed`。
 
 响应 `201`：材料对象。当前为同步解析/索引，成功时 `processing_status = processed`，文件类型不支持 `415`，过大 `413`。
 

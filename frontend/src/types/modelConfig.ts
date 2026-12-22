@@ -1,5 +1,5 @@
 export type ModelConfigSource = 'user' | 'global' | 'none'
-export type ModelPurpose = 'preparation' | 'chat' | 'minutes' | 'extraction'
+export type ModelPurpose = 'preparation' | 'chat' | 'minutes' | 'extraction' | 'vision'
 
 export interface ModelConfig {
   llm_api_base: string

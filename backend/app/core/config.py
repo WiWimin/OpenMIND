@@ -162,7 +162,8 @@ class Settings(BaseSettings):
     # 跳过解析与向量化；指纹不匹配仍走全量重建
     rag_incremental_index_enabled: bool = True
     # 索引指纹版本：分块算法变更时递增，使存量分块整体失效重建
-    rag_index_fingerprint_version: int = 1
+    # v2：表格块整块切分 + 超大表重复表头（2026-12）
+    rag_index_fingerprint_version: int = 2
     # 联网检索（答案层后置补救）：资料无证据时先告知再联网作答；
     # 只影响答案层，不改变检索层阈值/Judge 口径；评测固定关闭
     web_search_enabled: bool = True
@@ -181,6 +182,21 @@ class Settings(BaseSettings):
     asr_max_audio_seconds: int = 3600
     # 实时分片是否逐片写 ai_call_logs（约 12 行/分钟，长录音行数可观）
     ai_audit_asr_chunks: bool = False
+    # 图片识别（阶段一：BYOK 多模态，见 ai-design.md 6.6）
+    # 总开关：关闭后材料处理完全跳过图片识别，行为与改造前一致
+    vision_ocr_enabled: bool = True
+    # 单份材料最多识别的图片数（超出部分只记录数量，不再调用模型）
+    vision_ocr_max_images: int = 8
+    # 单张图片字节上限（MB）：过大的图片直接跳过，避免单次请求超限
+    vision_ocr_max_image_mb: int = 8
+    # 小于该字节数的图片视为图标/装饰，跳过识别
+    vision_ocr_min_image_bytes: int = 4096
+    # 送模型前把长边缩到该像素（<=0 不缩放）：控制 image token 与请求体积
+    vision_ocr_max_edge: int = 1600
+    # 图片识别专用模型：留空则用用户默认模型（或用途模型 vision）；服务端可强制指定
+    vision_ocr_model: str = ""
+    # 单张图片的输出 token 上限：视觉模型的服务商上限差异大（GLM 视觉系 ≤1024）
+    vision_ocr_max_tokens: int = 1024
     # ASR 专用限流组：分片/重试按用户计数，与 LLM 的 20/min 分开
     rate_limit_asr_per_minute: int = 60
     allow_global_fallback: bool = False
@@ -191,9 +207,7 @@ class Settings(BaseSettings):
         normalized = self.secret_key.strip().lower()
         weak = normalized in _WEAK_SECRET_KEYS or len(self.secret_key) < 32
         if weak and self.app_env.strip().lower() not in _LOCAL_APP_ENVS:
-            raise ValueError(
-                "SECRET_KEY 必须设置为至少 32 字符的随机值，且不能使用默认占位值"
-            )
+            raise ValueError("SECRET_KEY 必须设置为至少 32 字符的随机值，且不能使用默认占位值")
         return self
 
     @model_validator(mode="after")

@@ -23,6 +23,8 @@ from app.core.exceptions import AppError
 _PER_MESSAGE_OVERHEAD = 4
 # 其余字符的 chars-per-token 比值
 _CHARS_PER_TOKEN = 4
+# 单个图片片段的保守 token 估值（1600px 长边约 1–1.5k，留余量）
+_IMAGE_TOKEN_ESTIMATE = 1_600
 
 
 def _is_cjk(char: str) -> bool:
@@ -41,13 +43,33 @@ def estimate_tokens(text: str) -> int:
     return cjk + math.ceil(other / _CHARS_PER_TOKEN)
 
 
-def estimate_messages_tokens(messages: list[dict[str, str]]) -> int:
-    """估算整个对话（含结构开销）的 token 数。"""
+def estimate_messages_tokens(messages: list[dict[str, object]]) -> int:
+    """估算整个对话（含结构开销）的 token 数。
+
+    支持多模态消息：`content` 为片段数组时，文本片段按启发式累计，
+    每个图片片段按 `_IMAGE_TOKEN_ESTIMATE` 计（视觉编码的保守下限估值）。
+    """
     total = 0
     for message in messages:
         content = message.get("content") or ""
-        total += _PER_MESSAGE_OVERHEAD + estimate_tokens(content)
+        total += _PER_MESSAGE_OVERHEAD + _estimate_content_tokens(content)
     return total
+
+
+def _estimate_content_tokens(content: object) -> int:
+    if isinstance(content, str):
+        return estimate_tokens(content)
+    if isinstance(content, list):
+        total = 0
+        for part in content:
+            if not isinstance(part, dict):
+                continue
+            if part.get("type") == "text":
+                total += estimate_tokens(str(part.get("text") or ""))
+            elif part.get("type") == "image_url":
+                total += _IMAGE_TOKEN_ESTIMATE
+        return total
+    return 0
 
 
 def input_limit_for(scene_limit: int | None = None) -> int:
@@ -58,7 +80,7 @@ def input_limit_for(scene_limit: int | None = None) -> int:
 
 
 def ensure_input_within_limit(
-    messages: list[dict[str, str]], *, scene_limit: int | None = None
+    messages: list[dict[str, object]], *, scene_limit: int | None = None
 ) -> int:
     """超限时抛 `MODEL_INPUT_TOO_LONG`（413）；返回估算值供日志。"""
     limit = input_limit_for(scene_limit)

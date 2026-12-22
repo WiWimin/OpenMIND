@@ -264,6 +264,9 @@ class EmbeddingClient:
 
 - 按字符近似切分：`chunk_size = RAG_CHUNK_SIZE`（默认 800）、`overlap = RAG_CHUNK_OVERLAP`（默认 120），避免语义被截断；参数由 `docker/.env` 配置（`config.py` 校验 `0 <= overlap < chunk_size`）。
 - 优先在段落/换行处切分，尽量不切断句子。
+- **表格不切分（2026-12）**：连续以 `|` 开头且以 `|` 结尾的行视为一个表格块，整块作为一个切分单元，不会被拆到两个 chunk；表格块单独起块时不继承上一块的尾部重叠，保证表头与数据行同块。
+  - 超出 `chunk_size` 的大表按行重切，**每块都重复表头与分隔行**，避免检索到数据行却没有列名；单行自身超限时才退化为普通文本切分。
+  - 该规则只依赖 `content` 里的 Markdown 表格形态，因此 DOCX 表格生效；PDF 无表格结构，仍按普通文本切分。
 - 每块写入 `document_chunks(material_id, content, chunk_index)`，`chunk_index` 从 0 连续。
 - 重解析时**先删除该材料旧分块再写入**（避免新旧混合检索）。
 - **索引参数指纹**（`ai/indexing/fingerprint.py`）：`sha256(embedding_model|embedding_dim|chunk_size|chunk_overlap|chunker_vN)`，记录于 `meeting_materials.index_fingerprint` / `knowledge_documents.index_fingerprint`。换模型、换维度、改分块参数都会使指纹变化，旧分块不可复用；`RAG_INDEX_FINGERPRINT_VERSION` 递增可强制全部失效重建。
@@ -418,6 +421,16 @@ failed → processing   （重试）
 - 解析层已实现（PR #4）：`parse_bytes(data, file_name) -> ParsedDocument{file_name, content, parser, metadata}`，按扩展名分发，未知/空/损坏统一抛 `ParseError`。
 - `type` 取值（无点）：`pdf`/`docx`/`txt`；解析层按扩展名（带点）分发，业务层负责去点归一。
 
+**解析产出格式（2026-12 表格保结构）**：
+
+| 来源 | `content` 中的表格形态 | 说明 |
+| --- | --- | --- |
+| DOCX | Markdown 表格 | `docx_parser._render_table` 按行渲染 `\| a \| b \|` + 分隔行；单元格换行压成空格、`\|` 转义为 `\|`；横向合并重复出现的同一 `<w:tc>` 只保留一次、其余列留空；嵌套表格渲染在父表之后并加 `> ` 缩进；段落与表格按 `w:body` 顺序输出，不再把表格统一堆到文末。metadata 额外写 `table_count` / `table_row_count` / `table_format="markdown"` |
+| PDF | 无表格结构 | `pdf_parser` 用 pypdf `extraction_mode="layout"` 抽取（保留行列留白，含布局坐标系；老版本或异常时退回默认抽取），但不做单元格识别；扫描件仍走 `no_text_layer` |
+| TXT | 原样文本 | — |
+
+> 已知边界：PDF 不做单元格识别（无 `pdfplumber`）；图片文字见 §6.6。
+
 ### 6.3 错误原因映射（`FILE_PARSE_FAILED` → `details.reason`）
 
 | reason | 触发 | 来源 |
@@ -463,6 +476,50 @@ failed → processing   （重试）
   - 停止录音时**先等待末片 `dataavailable` 落地并进入上传链，再调用 `finish`**，避免末片晚于 finish 到达被 409 拒收而丢失尾部音频（竞态修复）。
   - 该方案为分片近实时转写，非 WebSocket 逐字流式；音频原文件不进入 RAG。
 - 用户修订全文后按行重拆 `segments`，沿用原分段的相对时间与标记。
+
+### 6.6 图片识别（阶段一：BYOK 多模态，`ai/vision/`，2026-12）
+
+**定位**：把材料里的**图片文字**（扫描页、截图、文档内嵌表格图）转成文本并入 `content`，使它和正文一样参与切分、检索与问答。**只做转录，不做图表语义分析**（趋势/结论仍由问答层基于转录文本推理）；结构化表格的深度识别（单元格合并、跨页表）留待阶段二（本地 PaddleOCR/PP-Structure），本期不引入。
+
+**模块**：
+
+| 文件 | 职责 |
+| --- | --- |
+| `extractor.py` | `collect_images(raw, file_name, ...)`：DOCX 从 `document.part.related_parts` 取 image part（内联/浮动/页眉页脚都会命中，不保证页面顺序）；PDF 逐页取 `page.images`；Pillow 统一转 RGB + JPEG、长边缩到 `VISION_OCR_MAX_EDGE`；过滤长边 <120px 的图标、超字节上限的巨图 |
+| `client.py` | `VisionOcrClient.transcribe(image)`：复用 `LLMClient.chat`，组装 `text + image_url(base64 data URL)` 多模态消息，`scene=vision_ocr`；`clean_transcript` 去掉 `<EMPTY>` 哨兵与代码围栏 |
+| `service.py` | `augment_material_content(db, user_id, ...)`：开关、限额、模型解析、逐图容错，返回 (新正文, `parse_meta.vision_ocr`) |
+| `prompts.py` | 转录提示词：只照抄、不总结；表格输出 Markdown；流程图按「节点 → 节点」缩进描述；无文字输出 `<EMPTY>` |
+
+**模型解析顺序**：`LLM_PURPOSE_MODELS["vision"]`（用户为图片识别单独指定）→ 用户默认 `LLM_MODEL` → 服务端全局回退（受 `allow_global_fallback` 约束）；`VISION_OCR_MODEL` 非空时强制指定，用于运维统一换模型。未配置任何模型时状态 `not_configured`，材料照常按纯文本处理。**模型必须支持图像输入**，纯文本模型会返回 4xx，被记为单图失败。
+
+**正文拼接**：每张成功识别的图片追加为独立块，标题 `【图片 N（docx|pdf）】`，与正文之间空一行；块内 Markdown 表格仍会被 §4.2 的表格感知切分整块保留。
+
+**限额与配置**（`core/config.py`，见 `docker/.env.example`）：
+
+| 配置 | 默认 | 作用 |
+| --- | --- | --- |
+| `VISION_OCR_ENABLED` | `true` | 总开关；关闭后与改造前完全一致 |
+| `VISION_OCR_MAX_IMAGES` | `8` | 单份材料最多识别张数，超出只计数不调用 |
+| `VISION_OCR_MAX_IMAGE_MB` | `8` | 单张字节上限 |
+| `VISION_OCR_MIN_IMAGE_BYTES` | `4096` | 小于该值视为图标跳过 |
+| `VISION_OCR_MAX_EDGE` | `1600` | 长边缩放上限（`<=0` 不缩放） |
+| `VISION_OCR_MODEL` | 空 | 强制指定识别模型 |
+| `VISION_OCR_MAX_TOKENS` | `1024` | 单图输出上限：视觉模型的服务商上限差异大（GLM 视觉系仅允许 ≤1024），超上限直接 400 |
+
+**降级与元信息**：图片识别是增强项，**任何失败都不改变材料成败**。状态写入 `meeting_materials.parse_meta.vision_ocr`：
+
+| status | 含义 | 正文 |
+| --- | --- | --- |
+| `ok` | 全部调用成功（`recognized` 可能为 0，表示图内无文字） | 追加成功块 |
+| `partial` | 部分图片失败，`error` 为最后一个错误码 | 追加成功块 |
+| `failed` | 全部失败 | 保持原文 |
+| `not_configured` | 未配置模型 | 保持原文 |
+| `no_images` | 文件里没有可用图片 | 保持原文 |
+| `disabled` | 开关关闭 | 保持原文 |
+
+字段：`status` / `found`（文件内图片总数）/ `recognized`（成功写回正文的块数）/ `skipped`（阈值与配额跳过数）/ `truncated`（因输出 token 上限被截断的图片数）/ `error`（错误码，不展示给用户）。前端 `MaterialItem` 据此提示「已识别 N 张图片」。
+
+**已实测**（2026-12-22，`glm-4v-flash`，图为含标题/表格/人名的截图）：正文块输出为 Markdown 标题 + Markdown 表格 + 人名，数值 `120000`/`35000` 原样保留，与 §4.2 的表格整块切分配合后表格不会被拆开。**不单独重试图片识别**：材料重试时先把 `parse_meta` 清空再重新解析，因此会重跑识别、重复产生模型费用；成本按 `scene=vision_ocr` 逐图计入 `ai_call_logs`（见 §3.11）。
 
 ## 七、Prompt 管理（`ai/prompts/`）
 

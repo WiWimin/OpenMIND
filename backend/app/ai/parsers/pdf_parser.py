@@ -7,6 +7,18 @@ from pypdf import PasswordType, PdfReader
 from app.ai.parsers.base import BaseParser, ParsedDocument, ParseError
 
 
+def _extract_page_text(page) -> str:  # type: ignore[no-untyped-def]
+    """优先用 layout 模式抽取，保留原始行列留白，PDF 里的表格至少还能看出列对齐；
+    老版本 pypdf 或个别文件不支持 layout 时退回默认抽取。"""
+    try:
+        return page.extract_text(extraction_mode="layout") or ""
+    except Exception:
+        try:
+            return page.extract_text() or ""
+        except Exception:
+            return ""
+
+
 class PdfParser(BaseParser):
     parser_name = "pdf"
 
@@ -23,10 +35,7 @@ class PdfParser(BaseParser):
 
         pages: list[str] = []
         for page in reader.pages:
-            try:
-                pages.append(page.extract_text() or "")
-            except Exception:
-                pages.append("")
+            pages.append(_extract_page_text(page))
 
         content = "\n".join(part.strip() for part in pages if part.strip())
         if not content:
