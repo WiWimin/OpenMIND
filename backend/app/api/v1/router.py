@@ -18,6 +18,7 @@ from app.api.v1 import (
     minutes,
     preparations,
     records,
+    search,
     settings,
     tasks,
 )
@@ -31,6 +32,7 @@ api_router.include_router(audio.router)
 api_router.include_router(materials.router)
 api_router.include_router(preparations.router)
 api_router.include_router(records.router)
+api_router.include_router(search.router)
 api_router.include_router(ai_chat.router)
 api_router.include_router(agent.router)
 api_router.include_router(minutes.router)

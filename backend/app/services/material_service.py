@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.ai.indexing import build_index_fingerprint, file_sha256
 from app.ai.parsers import SUPPORTED_EXTENSIONS, parse_bytes
+from app.ai.vision import augment_material_content
 from app.core.config import get_settings
 from app.core.exceptions import AppError, resource_not_found
 from app.models.material import MeetingMaterial
@@ -80,6 +81,7 @@ def _try_reuse_index(
         db, source.material_id, material.material_id
     )
     material.content = source.content
+    material.parse_meta = source.parse_meta
     material.processing_status = "processed"
     material.parse_error = None
     material.parse_error_code = None
@@ -114,6 +116,8 @@ def _process_material(
     fingerprint = build_index_fingerprint(get_settings())
     material.processing_status = "processing"
     material.content_hash = material.content_hash or file_sha256(content)
+    # 重试/重新解析时清掉上一次的解析元信息，避免残留「已识别 N 张图片」
+    material.parse_meta = None
     db.commit()
     if progress_cb:
         progress_cb(10)
@@ -123,7 +127,31 @@ def _process_material(
         ):
             return "processed"
         parsed = parse_bytes(content, file_name)
-        material.content = parsed.content
+        # 图片识别是增强项：任何异常（含取图/解码）只降级为 warning，不改变材料成败
+        enriched, vision_meta = parsed.content, {"status": "failed", "error": "INTERNAL_ERROR"}
+        try:
+            enriched, vision_meta = augment_material_content(
+                db,
+                material.user_id,
+                content=parsed.content,
+                raw=content,
+                file_name=file_name,
+            )
+        except Exception:
+            logger.exception(
+                "图片识别出现未预期异常 material_id=%s，按纯文本继续",
+                material.material_id,
+            )
+        material.content = enriched
+        if vision_meta.get("status") not in (None, "disabled", "no_images"):
+            material.parse_meta = {"vision_ocr": vision_meta}
+            logger.info(
+                "图片识别 material_id=%s status=%s recognized=%s/%s",
+                material.material_id,
+                vision_meta.get("status"),
+                vision_meta.get("recognized"),
+                vision_meta.get("found"),
+            )
         if progress_cb:
             progress_cb(60)
         indexing_service.index_material(db, material)

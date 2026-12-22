@@ -45,4 +45,69 @@ describe('MaterialItem', () => {
     await viewButton?.trigger('click')
     expect(wrapper.emitted('view')).toEqual([['mat_1']])
   })
+
+  it('shows how many images were recognized', () => {
+    const wrapper = mount(MaterialItem, {
+      props: {
+        material: {
+          ...material,
+          parse_meta: {
+            vision_ocr: { status: 'ok', found: 3, recognized: 2, skipped: 1, error: null },
+          },
+        },
+      },
+    })
+    expect(wrapper.text()).toContain('已识别 2 张图片')
+    expect(wrapper.text()).toContain('跳过 1 张')
+  })
+
+  it('marks partial image recognition failures', () => {
+    const wrapper = mount(MaterialItem, {
+      props: {
+        material: {
+          ...material,
+          parse_meta: {
+            vision_ocr: { status: 'partial', found: 2, recognized: 1, skipped: 0, error: 'MODEL_TIMEOUT' },
+          },
+        },
+      },
+    })
+    expect(wrapper.text()).toContain('已识别 1 张图片（部分失败）')
+    // 内部错误码不暴露给用户
+    expect(wrapper.text()).not.toContain('MODEL_TIMEOUT')
+  })
+
+  it('explains missing vision model instead of staying silent', () => {
+    const wrapper = mount(MaterialItem, {
+      props: {
+        material: {
+          ...material,
+          parse_meta: {
+            vision_ocr: {
+              status: 'not_configured',
+              found: 2,
+              recognized: 0,
+              skipped: 0,
+              error: 'MODEL_CONFIG_REQUIRED',
+            },
+          },
+        },
+      },
+    })
+    expect(wrapper.text()).toContain('未配置视觉模型')
+  })
+
+  it('renders no hint when there were no images', () => {
+    const wrapper = mount(MaterialItem, {
+      props: {
+        material: {
+          ...material,
+          parse_meta: {
+            vision_ocr: { status: 'no_images', found: 0, recognized: 0, skipped: 0, error: null },
+          },
+        },
+      },
+    })
+    expect(wrapper.find('.material-item__hint').exists()).toBe(false)
+  })
 })

@@ -185,6 +185,26 @@ def test_estimate_messages_adds_per_message_overhead() -> None:
     assert estimate_messages_tokens(messages) == 12
 
 
+def test_estimate_messages_supports_multimodal_content() -> None:
+    """多模态 content 数组：文本按启发式，每张图片按固定估值计。"""
+    messages = [
+        {
+            "role": "user",
+            "content": [
+                {"type": "text", "text": "转录这张图"},
+                {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,xxx"}},
+            ],
+        }
+    ]
+    # 4 开销 + 5 字文本 + 1600 图片估值
+    assert estimate_messages_tokens(messages) == 4 + 5 + 1600
+
+
+def test_estimate_messages_tolerates_unknown_parts() -> None:
+    messages = [{"role": "user", "content": [{"type": "audio", "data": "x"}, "raw"]}]
+    assert estimate_messages_tokens(messages) == 4
+
+
 def test_ensure_input_within_limit_passes_when_under(monkeypatch) -> None:
     from app.core.config import get_settings
 

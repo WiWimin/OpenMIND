@@ -611,12 +611,20 @@ GET/PUT 响应（密钥一律脱敏，不回显明文）：
   "processing_status": "processed",
   "parse_error": null,
   "parse_error_code": null,
+  "parse_meta": null,
   "created_at": "2026-10-01T09:10:00+08:00"
 }
 ```
 
 - `processing_status`：`uploaded` / `processing` / `processed` / `failed`。`failed` 为活跃状态：解析/索引失败落库 `failed` 并保留记录与文件，可经 §4.6 重试（统一失败策略，见 `database.md 五`）。
 - `parse_error_code`：失败错误码（如 `FILE_PARSE_FAILED` / `MODEL_CONFIG_REQUIRED` / `INTERNAL_ERROR`），供前端映射文案。
+- `parse_meta`：解析元信息，未开启或无图时为 `null`。当前只含图片识别：
+
+  ```json
+  { "vision_ocr": { "status": "ok", "found": 3, "recognized": 2, "skipped": 1, "truncated": 0, "error": null } }
+  ```
+
+  `status`：`ok` / `partial` / `failed` / `not_configured` / `no_images` / `disabled`；`found` 图片总数、`recognized` 已写入正文的图片块数、`skipped` 因阈值或配额跳过数、`truncated` 因输出上限被截断的图片数；`error` 为错误码（可能为 `null`），**仅供排查，前端不直接展示**。语义见 `ai-design.md 6.6`。
 - 允许 `pdf` / `docx` / `txt`；单文件 ≤ `MAX_UPLOAD_MB`（默认 20MB）。
 - 不暴露 `storage_key`、文件系统路径与未脱敏异常。
 
@@ -625,6 +633,8 @@ GET/PUT 响应（密钥一律脱敏，不回显明文）：
 请求类型：`multipart/form-data`。字段：`file`（必填，单个）、`source`（可选，来源标识，前端已知取值：手动上传、`本地工作区`（会议详情/管理页手动导入）、`本地文件夹自动导入`（新建会议选文件夹后自动导入）、`AI 生成`（Build 模式文件三处保存之会议资料副本））、`material_type`（可选，缺省由后端按扩展名推断；对应响应与数据库的 `type`）、`client_op_id`（可选，幂等键，同键重复提交返回已有材料且不重复解析/索引；同键不同内容返回 `409 IDEMPOTENCY_KEY_REUSED`）。
 
 > 材料对象新增只读字段 `file_size`（原始文件字节数，由存储层 `stat` 计算、非数据库列，文件丢失为 `null`），供本地同步估算下载量。
+
+> **材料内嵌图片（2026-12 阶段一）**：DOCX/PDF 中的图片会经用户自带多模态模型转成文字追加进材料正文（见 `ai-design.md 6.6`），结果统计写在材料对象 `parse_meta.vision_ocr`，前端据此提示「已识别 N 张图片」。图片识别失败**不影响** `processing_status`，仍为 `processed`。
 
 响应 `201`：材料对象。当前为同步解析/索引，成功时 `processing_status = processed`，文件类型不支持 `415`，过大 `413`。
 
@@ -706,6 +716,59 @@ GET/PUT 响应（密钥一律脱敏，不回显明文）：
 
 响应 `200`：`{ "status": "success", "data": { "deleted": true, "record_id": "rec_xxx" } }`。
 若该记录被行动项或问题引用，返回 `409 BUSINESS_RULE_VIOLATION`，以保留来源可追溯性。
+
+### 4.13 全局搜索 `GET /api/v1/search`
+
+顶部命令面板（`Ctrl K`）使用。跨「会议 / 会议记录 / 纪要 / 资料 / 任务」做一次关键字子串检索，
+只检索当前登录用户自己的数据；不做向量语义检索。
+
+查询参数：
+
+| 参数 | 必填 | 说明 |
+| --- | --- | --- |
+| `q` | 是 | 关键字，1–100 字符；`%`、`_` 按字面量匹配（自动转义） |
+| `limit` | 否 | 每种类型最多返回条数，1–20，默认 `5`；只截断 `items`，不影响 `counts` |
+
+检索字段：会议 `title`/`topic`、记录 `content`、纪要 `content`、资料 `file_name`/`content`、
+任务 `title`（不含已完成/已取消任务）。
+
+```json
+{
+  "status": "success",
+  "data": {
+    "query": "预算",
+    "returned": 2,
+    "counts": { "meeting": 1, "record": 6, "minutes": 0, "material": 0, "task": 0 },
+    "items": [
+      {
+        "hit_type": "meeting",
+        "hit_id": "mtg_xxx",
+        "title": "Q3 预算评审会",
+        "subtitle": "已排期 · 2026-12-10 14:00",
+        "snippet": null,
+        "meeting_id": "mtg_xxx",
+        "meeting_title": "Q3 预算评审会",
+        "updated_at": "2026-12-10T15:00:00+08:00"
+      },
+      {
+        "hit_type": "record",
+        "hit_id": "rec_xxx",
+        "title": "Q3 预算评审会",
+        "subtitle": "语音转写 · 2026-12-10 15:00",
+        "snippet": "…后端确认预算审批接口本周上线…",
+        "meeting_id": "mtg_xxx",
+        "meeting_title": "Q3 预算评审会",
+        "updated_at": "2026-12-10T15:00:00+08:00"
+      }
+    ]
+  }
+}
+```
+
+`hit_type`：`meeting` / `record` / `minutes` / `material` / `task`，`items` 按该顺序排列。
+`snippet` 为关键词上下文的正文片段（标题类命中为 `null`）；`counts` 是各类型真实命中总数，
+不受 `limit` 截断影响，前端据此展示「共 N 条、当前展示 M 条」。
+`q` 只有空白字符时返回空结果（`returned: 0`），不报错。
 
 ## 五、AI 应用（M04、M05、M06、M07、M09，B）
 

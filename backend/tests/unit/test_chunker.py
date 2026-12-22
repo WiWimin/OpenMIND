@@ -49,3 +49,45 @@ def test_splits_at_sentence_boundary() -> None:
     assert len(chunks) > 1
     for chunk in chunks:
         assert chunk
+
+
+def make_table(rows: int, *, padding: int = 8) -> str:
+    lines = ["| 事项 | 负责人 | 截止 |", "| --- | --- | --- |"]
+    for index in range(rows):
+        lines.append(f"| 任务{index:02d}{'·' * padding} | 成员{index} | 2026-12-{index + 1:02d} |")
+    return "\n".join(lines)
+
+
+def test_table_block_is_not_split_across_chunks() -> None:
+    table = make_table(6)
+    text = f"{'前情提要。' * 40}\n{table}\n{'后续讨论。' * 40}"
+
+    chunks = split_text(text, chunk_size=300, overlap=60)
+
+    holders = [chunk for chunk in chunks if "| 事项 | 负责人 | 截止 |" in chunk]
+    # 表头只在包含整张表的那个分块里出现一次，说明表没有被拆开
+    assert len(holders) == 1
+    assert table in holders[0]
+    assert "任务00" in holders[0] and "任务05" in holders[0]
+
+
+def test_oversized_table_repeats_header_in_every_part() -> None:
+    table = make_table(60)
+    chunks = split_text(f"预算明细如下。\n{table}", chunk_size=400, overlap=50)
+
+    table_chunks = [chunk for chunk in chunks if "| 事项 | 负责人 | 截止 |" in chunk]
+    assert len(table_chunks) > 1
+    for chunk in table_chunks:
+        # 每个分块都自带表头与分隔行，避免数据行失去列含义
+        assert chunk.count("| 事项 | 负责人 | 截止 |") == 1
+        assert "| --- | --- | --- |" in chunk
+        assert len(chunk) <= 400
+
+
+def test_table_chunk_does_not_inherit_text_overlap() -> None:
+    text = f"{'背景说明句子。' * 30}\n{make_table(4)}"
+
+    chunks = split_text(text, chunk_size=260, overlap=80)
+
+    table_chunk = next(chunk for chunk in chunks if "| 事项 | 负责人 | 截止 |" in chunk)
+    assert table_chunk.startswith("| 事项 | 负责人 | 截止 |")
