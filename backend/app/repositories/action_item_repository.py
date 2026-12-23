@@ -89,15 +89,6 @@ def delete(db: Session, item: ActionItem) -> None:
     db.commit()
 
 
-def has_converted_by_meeting(db: Session, meeting_id: str) -> bool:
-    statement = (
-        select(func.count())
-        .select_from(ActionItem)
-        .where(ActionItem.meeting_id == meeting_id, ActionItem.status == "converted")
-    )
-    return int(db.execute(statement).scalar_one()) > 0
-
-
 def exists_by_source_record(db: Session, record_id: str) -> bool:
     statement = (
         select(func.count())

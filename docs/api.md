@@ -590,7 +590,8 @@ GET/PUT 响应（密钥一律脱敏，不回显明文）：
 { "status": "success", "data": { "deleted": true, "meeting_id": "mtg_xxx" } }
 ```
 
-- 若该会议存在**已转换的行动项**或**引用它的个人任务**，返回 `409 BUSINESS_RULE_VIOLATION`，禁止删除。
+- 若该会议下还有 `status` 为 `todo` / `in_progress` 的**个人任务**（含由已转换行动项生成的任务），返回 `409 BUSINESS_RULE_VIOLATION`，`details.reason = meeting_has_active_personal_tasks`，提示先完成或删除相关任务。
+- 已取消（`cancelled`）任务随会议物理删除；已完成（`completed`）任务保留，仅把 `meeting_id`、`action_id` 置空（解除与会议/行动项的关联，保留用户历史数据）。
 - 其余关联数据处理遵循 `database.md 七`。
 
 ### 3.6 归档 `POST /api/v1/meetings/{meeting_id}/archive`

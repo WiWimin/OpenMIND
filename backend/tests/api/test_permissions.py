@@ -199,6 +199,10 @@ def test_illegal_state_transitions_return_409(
     )
     assert reopen.status_code == 409
 
-    # 存在已转换行动项 → 会议不可删除
+    # 已完成任务不阻塞会议删除：任务保留但解除与会议/行动项的关联
     delete_meeting = client.delete(f"{MEETINGS}/{ids['meeting_id']}", headers=headers)
-    assert delete_meeting.status_code == 409
+    assert delete_meeting.status_code == 200
+    task = client.get(f"/api/v1/tasks/{task_id}", headers=headers)
+    assert task.status_code == 200
+    assert task.json()["data"]["meeting_id"] is None
+    assert task.json()["data"]["action_id"] is None

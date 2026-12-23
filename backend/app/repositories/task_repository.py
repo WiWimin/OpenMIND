@@ -51,13 +51,52 @@ def get_by_action(db: Session, action_id: str) -> PersonalTask | None:
     ).scalar_one_or_none()
 
 
-def exists_by_meeting(db: Session, meeting_id: str) -> bool:
+_ACTIVE_STATUSES = ("todo", "in_progress")
+_CANCELLED = "cancelled"
+
+
+def exists_active_by_meeting(db: Session, meeting_id: str) -> bool:
+    """会议下是否还有「进行中」的任务。
+
+    已取消的任务对用户已不可见，已完成的任务属于历史记录，
+    二者都不应继续阻塞会议删除，否则删除会议会变成死锁。
+    """
     statement = (
         select(func.count())
         .select_from(PersonalTask)
-        .where(PersonalTask.meeting_id == meeting_id)
+        .where(
+            PersonalTask.meeting_id == meeting_id,
+            PersonalTask.status.in_(_ACTIVE_STATUSES),
+        )
     )
     return int(db.execute(statement).scalar_one()) > 0
+
+
+def release_by_meeting(db: Session, meeting_id: str) -> tuple[int, int]:
+    """删会议前释放该会议下的任务，返回 (删除数, 解除关联数)。
+
+    - 已取消任务：对用户已是「已删除」，直接物理删除，避免留下空壳行；
+    - 已完成任务：保留数据，解除与会议/行动项的关联（外键指向待删对象）；
+    调用前必须已用 :func:`exists_active_by_meeting` 拦下未完成任务。
+    """
+    tasks = list(
+        db.execute(
+            select(PersonalTask).where(PersonalTask.meeting_id == meeting_id)
+        ).scalars()
+    )
+    deleted = 0
+    detached = 0
+    for task in tasks:
+        if task.status == _CANCELLED:
+            db.delete(task)
+            deleted += 1
+        else:
+            task.meeting_id = None
+            task.action_id = None
+            detached += 1
+    if tasks:
+        db.commit()
+    return deleted, detached
 
 
 def list_by_user(

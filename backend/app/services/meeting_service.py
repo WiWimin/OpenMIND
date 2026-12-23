@@ -108,20 +108,25 @@ def archive_meeting(db: Session, meeting_id: str, user_id: str) -> Meeting:
 
 
 def _ensure_deletable(db: Session, meeting_id: str) -> None:
-    if action_item_repository.has_converted_by_meeting(
-        db, meeting_id
-    ) or task_repository.exists_by_meeting(db, meeting_id):
+    # 只拦「未完成」的个人任务：已取消的任务对用户已不可见、
+    # 已完成的任务属于历史记录，都不再阻塞删除（否则取消任务后仍删不掉会议）。
+    if task_repository.exists_active_by_meeting(db, meeting_id):
         raise AppError(
             "BUSINESS_RULE_VIOLATION",
-            "会议存在已转换的行动项或个人任务，无法删除",
+            "会议存在未完成的个人任务，请先完成或删除相关任务后再删除会议",
             http_status=409,
-            details={"reason": "meeting_has_converted_action_items"},
+            details={"reason": "meeting_has_active_personal_tasks"},
         )
 
 
 def delete_meeting(db: Session, meeting_id: str, user_id: str) -> None:
     meeting = get_owned_meeting(db, meeting_id, user_id)
     _ensure_deletable(db, meeting_id)
+
+    # 任务先于行动项释放：task.action_id 引用 action_items，
+    # 已取消任务物理删除、已完成任务解除关联（保留用户历史数据）。
+    task_repository.release_by_meeting(db, meeting_id)
+
 
     settings = get_settings()
     for material in material_repository.list_all_by_meeting(db, meeting_id):

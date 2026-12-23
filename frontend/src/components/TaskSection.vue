@@ -279,7 +279,7 @@
     <ConfirmDialog
       :open="showCancel"
       title="删除任务"
-      message="确定删除该任务吗？删除后任务将标记为已取消并从当前列表移除。"
+      message="确定删除该任务吗？删除后任务将标记为已取消并从当前列表移除；若该任务来自某个会议，取消后该会议才可删除。"
       confirm-text="删除"
       danger
       :loading="cancelling"

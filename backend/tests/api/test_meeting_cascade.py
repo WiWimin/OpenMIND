@@ -180,4 +180,66 @@ def test_delete_meeting_blocked_by_converted_action(
     response = client.delete(f"{MEETINGS}/{meeting['meeting_id']}", headers=headers)
     assert response.status_code == 409
     assert response.json()["error_code"] == "BUSINESS_RULE_VIOLATION"
+    assert response.json()["details"] == {"reason": "meeting_has_active_personal_tasks"}
     assert client.get(f"{MEETINGS}/{meeting['meeting_id']}", headers=headers).status_code == 200
+
+
+def _converted_task(client: TestClient, headers: dict[str, str]) -> tuple[dict, str]:
+    """建会 → 记录 → 提取行动项 → 确认 → 转任务，返回 (会议, task_id)。"""
+    meeting = _meeting(client, headers)
+    _record(client, headers, meeting["meeting_id"])
+    items = client.post(
+        f"/api/v1/meetings/{meeting['meeting_id']}/action-items/extract",
+        json={},
+        headers=headers,
+    ).json()["data"]["items"]
+    action_id = items[0]["action_id"]
+    client.post(f"/api/v1/action-items/{action_id}/confirm", headers=headers)
+    task = client.post(
+        f"/api/v1/action-items/{action_id}/convert-to-task",
+        json={"title": "任务"},
+        headers=headers,
+    ).json()["data"]
+    return meeting, task["task_id"]
+
+
+def test_delete_meeting_after_task_cancelled(
+    client: TestClient, fake_extract: None
+) -> None:
+    """取消个人任务后会议必须可删（此前会一直 409，形成死锁）。"""
+    headers = _auth(client)
+    meeting, task_id = _converted_task(client, headers)
+
+    cancelled = client.post(f"/api/v1/tasks/{task_id}/cancel", headers=headers)
+    assert cancelled.status_code == 200
+    assert cancelled.json()["data"]["status"] == "cancelled"
+
+    response = client.delete(f"{MEETINGS}/{meeting['meeting_id']}", headers=headers)
+    assert response.status_code == 200
+    # 已取消任务对用户已是「已删除」，随会议一并清理，不残留空壳行
+    assert client.get(f"/api/v1/tasks/{task_id}", headers=headers).status_code == 404
+    assert client.get(f"{MEETINGS}/{meeting['meeting_id']}", headers=headers).status_code == 404
+
+
+def test_delete_meeting_keeps_completed_task_detached(
+    client: TestClient, fake_extract: None
+) -> None:
+    """已完成任务不阻塞删除，但作为用户历史保留，仅解除会议/行动项关联。"""
+    headers = _auth(client)
+    meeting, task_id = _converted_task(client, headers)
+
+    client.patch(f"/api/v1/tasks/{task_id}", json={"status": "in_progress"}, headers=headers)
+    done = client.patch(
+        f"/api/v1/tasks/{task_id}", json={"status": "completed"}, headers=headers
+    )
+    assert done.status_code == 200
+
+    response = client.delete(f"{MEETINGS}/{meeting['meeting_id']}", headers=headers)
+    assert response.status_code == 200
+
+    kept = client.get(f"/api/v1/tasks/{task_id}", headers=headers)
+    assert kept.status_code == 200
+    data = kept.json()["data"]
+    assert data["status"] == "completed"
+    assert data["meeting_id"] is None
+    assert data["action_id"] is None

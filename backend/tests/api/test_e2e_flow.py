@@ -161,7 +161,9 @@ def test_mvp_closed_loop(
     )
     assert done.json()["data"]["status"] == "completed"
 
-    # 9) 存在已转换行动项 → 会议不可删除
+    # 9) 已完成任务不阻塞会议删除；任务作为历史保留，仅解除会议关联
     delete = client.delete(f"{MEETINGS}/{meeting_id}", headers=headers)
-    assert delete.status_code == 409
-    assert delete.json()["error_code"] == "BUSINESS_RULE_VIOLATION"
+    assert delete.status_code == 200
+    kept = client.get(f"/api/v1/tasks/{task_id}", headers=headers)
+    assert kept.status_code == 200
+    assert kept.json()["data"]["meeting_id"] is None
