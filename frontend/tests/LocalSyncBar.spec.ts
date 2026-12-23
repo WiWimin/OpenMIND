@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
   status: null as unknown as ReturnType<typeof ref<string>>,
   directoryName: null as unknown as ReturnType<typeof ref<string>>,
   lastSyncAt: null as unknown as ReturnType<typeof ref<string | null>>,
+  lastError: null as unknown as ReturnType<typeof ref<string | null>>,
   pendingActions: null as unknown as ReturnType<typeof ref<unknown[]>>,
   conflicts: null as unknown as ReturnType<typeof ref<unknown[]>>,
   syncing: null as unknown as ReturnType<typeof ref<boolean>>,
@@ -29,6 +30,7 @@ vi.mock('@/composables/useLocalWorkspace', () => ({
     status: state.status,
     directoryName: state.directoryName,
     lastSyncAt: state.lastSyncAt,
+    lastError: state.lastError,
     pendingActions: state.pendingActions,
     conflicts: state.conflicts,
     syncing: state.syncing,
@@ -65,6 +67,7 @@ describe('LocalSyncBar', () => {
     state.status = ref('unconfigured')
     state.directoryName = ref('')
     state.lastSyncAt = ref<string | null>(null)
+    state.lastError = ref<string | null>(null)
     state.pendingActions = ref<unknown[]>([])
     state.conflicts = ref<unknown[]>([])
     state.syncing = ref(false)
@@ -128,6 +131,20 @@ describe('LocalSyncBar', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('本地文件夹不可用')
     expect(wrapper.get('button').attributes('disabled')).toBeDefined()
+  })
+
+  it('同步失败时展示具体原因而不是笼统提示', async () => {
+    state.status = ref('connected')
+    state.syncNow.mockResolvedValue(null)
+    state.lastError = ref('文件夹权限已失效，请点「恢复权限」重新授权')
+    const wrapper = mountBar()
+    await flushPromises()
+    expect(wrapper.text()).toContain('文件夹权限已失效')
+
+    const syncButton = wrapper.findAll('button').find((button) => button.text() === '同步')
+    await syncButton!.trigger('click')
+    await flushPromises()
+    expect(state.syncNow).toHaveBeenCalled()
   })
 
   it('卸载时停止监听', async () => {

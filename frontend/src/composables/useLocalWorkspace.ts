@@ -68,6 +68,8 @@ const lastSyncAt = ref<string | null>(null)
 /** 本轮对账中等待用户确认的动作（本地新增导入 / 本地修改回写） */
 const pendingActions = ref<SyncAction[]>([])
 const conflicts = ref<StoredConflict[]>([])
+/** 最近一次同步失败的可读原因（供状态条提示，而不是笼统说「请检查授权」） */
+const lastError = ref<string | null>(null)
 const autoPull = ref(true)
 
 /** 冲突记录的主键：同一会议同一路径只保留一条 */
@@ -460,23 +462,48 @@ async function buildSyncContext(
   }
   const title = meetingTitle || (await resolveMeetingTitle(meetingId))
   const meetingRoot = await storedMeetingSegments(meetingId, title)
+  const root = handle.value as LocalDirHandle
+  // 首次同步时本地还没有该会议的文件夹（从未镜像过任何文件）；
+  // 这里先建目录，否则只读扫描会抛 NotFoundError，被误报成「授权失效」。
+  await ensureLocalDir(root, meetingRoot)
   return {
     userId: uid,
     meetingId,
     meetingTitle: title,
-    root: handle.value as LocalDirHandle,
+    root,
     meetingRoot,
   }
 }
 
+/** 把浏览器抛出的 DOMException 转成用户能照做的提示 */
+function describeSyncError(caught: unknown): string {
+  const error = caught as { name?: string; message?: string } | null
+  const name = error?.name ?? ''
+  if (name === 'NotFoundError') {
+    return '本地会议文件夹不存在，请再点一次「同步」或更换文件夹'
+  }
+  if (name === 'NotAllowedError' || name === 'SecurityError') {
+    return '文件夹权限已失效，请点「恢复权限」重新授权'
+  }
+  if (name === 'QuotaExceededError') {
+    return '浏览器存储配额不足'
+  }
+  return error?.message ? String(error.message) : '未知错误'
+}
+
 /** 立即对账一次：只自动执行安全动作，回写/删除留给用户确认 */
 async function syncNow(meetingId: string, meetingTitle?: string): Promise<SyncSummary | null> {
-  const ctx = await buildSyncContext(meetingId, meetingTitle)
-  if (!ctx || syncing.value) {
+  if (syncing.value) {
     return null
   }
   syncing.value = true
+  lastError.value = null
   try {
+    const ctx = await buildSyncContext(meetingId, meetingTitle)
+    if (!ctx) {
+      lastError.value = '本地文件夹未授权或不可写，请重新绑定后再试'
+      return null
+    }
     const result = await runSync(ctx, { autoPull: autoPull.value })
     lastSummary.value = result.summary
     lastSyncAt.value = result.summary.finishedAt
@@ -503,6 +530,7 @@ async function syncNow(meetingId: string, meetingTitle?: string): Promise<SyncSu
     return result.summary
   } catch (caught) {
     console.warn('[local-workspace] 同步失败', caught)
+    lastError.value = describeSyncError(caught)
     return null
   } finally {
     syncing.value = false
@@ -828,6 +856,7 @@ export function useLocalWorkspace() {
     syncing,
     lastSummary,
     lastSyncAt,
+    lastError,
     pendingActions,
     conflicts,
     autoPull,

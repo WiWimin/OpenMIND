@@ -26,6 +26,9 @@
             冲突 {{ ws.conflicts.value.length }}
           </span>
           <span v-if="readonly" class="sync-bar__tag">会议已归档，仅可拉取</span>
+          <span v-if="ws.lastError.value" class="sync-bar__tag sync-bar__tag--warn">
+            {{ ws.lastError.value }}
+          </span>
         </template>
       </p>
     </div>
@@ -276,7 +279,7 @@ function stopWatching(): void {
 async function sync(): Promise<void> {
   const summary = await ws.syncNow(props.meetingId, props.meetingTitle)
   if (!summary) {
-    toast.error('同步失败，请检查文件夹授权后重试')
+    toast.error(ws.lastError.value ?? '同步失败，请检查文件夹授权后重试')
     return
   }
   if (summary.failed > 0) {
