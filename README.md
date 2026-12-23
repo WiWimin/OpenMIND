@@ -256,7 +256,7 @@ OpenMIND/
 
 **交付文档**
 
-- 技术文档 [2.3](docs/OpenMIND-技术文档2.3.docx) · 作品介绍文档 [2.2](docs/OpenMIND-作品介绍文档2.2.docx) · [v1.0.0 发布说明](docs/release-notes-v1.0.0.md)
+- 技术文档 [2.3](docs/OpenMIND-技术文档2.3.docx) · 作品介绍文档 [2.2](docs/OpenMIND-作品介绍文档2.2.docx) · [v1.0.2 发布说明](docs/release-notes-v1.0.2.md) · [v1.0.0 发布说明](docs/release-notes-v1.0.0.md)
 - 历史版本统一在 [`docs/archive/`](docs/archive/README.md)：技术文档 5.0 / 8.4、5.0 期评审与日志。**评审只看上面两份现行稿。**
 
 ## 10. 已知边界
