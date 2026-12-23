@@ -12,7 +12,8 @@ import * as materialsApi from '@/api/materials'
 import * as minutesApi from '@/api/minutes'
 import * as recordsApi from '@/api/records'
 import { buildManifest, writeManifest } from '@/services/localSync/manifest'
-import { isTextPath, normalizeText } from '@/services/localSync/normalize'
+import { hashLocalFile } from '@/services/localSync/hashLocal'
+import { normalizeText } from '@/services/localSync/normalize'
 import { reconcile, type ReconcileInput } from '@/services/localSync/reconcile'
 import type {
   LocalEntry,
@@ -30,7 +31,6 @@ import {
   deleteBaselineFor,
   dequeueRetry,
   enqueueRetry,
-  hashFile,
   hashText,
   loadBaselines,
   loadRetryQueue,
@@ -277,21 +277,6 @@ async function buildLocalSnapshot(ctx: RunSyncContext): Promise<LocalSnapshot> {
     })
   }
   return { entries: locals, files, truncated }
-}
-
-/**
- * 本地文件的统一哈希：文本走「规范化后哈希」，二进制走字节哈希。
- * 必须与远端快照的 `contentHash` 用同一口径，否则「没改也会被判成已修改」。
- */
-async function hashLocalFile(file: File, relPath: string): Promise<string | null> {
-  if (!isTextPath(relPath)) {
-    return hashFile(file)
-  }
-  try {
-    return await hashText(normalizeText(await file.text()))
-  } catch {
-    return hashFile(file)
-  }
 }
 
 /** 只对「相对基线有变化」的文件算哈希，避免大目录全量哈希 */

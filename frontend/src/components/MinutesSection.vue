@@ -150,6 +150,11 @@ async function confirm(): Promise<void> {
       props.meetingId,
       updated.content,
       props.meetingTitle,
+      {
+        minutesId: updated.minutes_id,
+        updatedAt: updated.updated_at,
+        version: updated.version,
+      },
     )
     if (mirror === 'written') {
       toast.success('纪要已同步到本地文件夹')

@@ -548,11 +548,19 @@ const { mirrorMeetingFile } = useLocalWorkspace()
 const { openPanel } = useSettingsPanels()
 
 /** 保存后的会议记录 → 本地会议文件夹镜像（.md，文件名与会议文件列表一致） */
-function mirrorRecord(record: { record_id: string; created_at: string; content: string }): void {
+function mirrorRecord(record: {
+  record_id: string
+  created_at: string
+  updated_at?: string
+  content: string
+}): void {
   void mirrorMeetingFile({
     meetingId: meetingId.value,
     fileName: recordFileName(record),
     content: record.content,
+    remoteId: record.record_id,
+    category: 'record',
+    remoteUpdatedAt: record.updated_at ?? record.created_at,
   })
 }
 

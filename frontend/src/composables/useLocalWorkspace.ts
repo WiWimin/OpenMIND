@@ -3,7 +3,8 @@ import { computed, ref, shallowRef } from 'vue'
 import * as meetingsApi from '@/api/meetings'
 import { useAuthStore } from '@/stores/auth'
 import { executeConfirmedPush, runSync, type RunSyncContext } from '@/services/localSync/runSync'
-import { normalizeText } from '@/services/localSync/normalize'
+import { hashLocalContent } from '@/services/localSync/hashLocal'
+import { isTextPath, normalizeText } from '@/services/localSync/normalize'
 import { workspaceWatcher } from '@/composables/useWorkspaceWatcher'
 import {
   clearMeetingRoot,
@@ -35,7 +36,7 @@ import {
   type LocalDirHandle,
   type StoredConflict,
 } from '@/utils/localFileSystem'
-import type { SyncSummary } from '@/types/localWorkspace'
+import type { SyncSummary, WorkspaceCategory } from '@/types/localWorkspace'
 import { minutesToMarkdown } from '@/utils/minutesContent'
 import { categoryOf, categoryNameOf } from '@/utils/meetingCategories'
 
@@ -176,10 +177,30 @@ export interface MirrorMeetingFileOptions {
   meetingTitle?: string
   fileName: string
   content: Blob | string
+  /**
+   * 该文件对应的远端条目 id。传入时写盘后立即建立同步基线，
+   * 下一轮对账不会再把它当成「本地新增」或「内容不同」。
+   * 派生文件（AI 生成文档等没有远端条目）不传。
+   */
+  remoteId?: string
+  /** 远端条目的分类，缺省 material */
+  category?: WorkspaceCategory
+  /** 远端条目的更新时间（拿不到时用写盘时间，最坏多一次无害拉取） */
+  remoteUpdatedAt?: string
+  /** 远端条目的版本号（纪要等带乐观锁的条目） */
+  remoteVersion?: number | null
 }
 
 /** skipped：未连接本地文件夹（正常降级）；written：写入成功；failed：已连接但写入失败 */
 export type MirrorResult = 'skipped' | 'written' | 'failed'
+
+/** 最近一次自身写盘的时间戳：同步触发方用它抑制「自己写 → 又触发扫描」的回环 */
+let lastSelfWriteAt = 0
+
+/** 刚刚（2s 内）是否由本项目自己写过本地目录 */
+function wasJustWritten(windowMs = 2000): boolean {
+  return lastSelfWriteAt > 0 && Date.now() - lastSelfWriteAt < windowMs
+}
 
 function connected(): boolean {
   return status.value === 'connected' && handle.value !== null
@@ -218,6 +239,7 @@ async function storedMeetingSegments(meetingId: string, title: string): Promise<
 /**
  * 把会议相关文件镜像写入本地会议文件夹。
  * 未授权时返回 skipped 静默降级，绝不影响主流程。
+ * 传了 remoteId 时写盘成功后立即记账（建立同步基线），实现「镜像即已同步」。
  */
 async function mirrorMeetingFile(options: MirrorMeetingFileOptions): Promise<MirrorResult> {
   if (!connected()) {
@@ -226,16 +248,35 @@ async function mirrorMeetingFile(options: MirrorMeetingFileOptions): Promise<Mir
   try {
     const title = options.meetingTitle ?? (await resolveMeetingTitle(options.meetingId))
     const segments = await storedMeetingSegments(options.meetingId, title)
-    const content =
+    const relPath = sanitizeFolderName(options.fileName)
+    // 文本落盘前先规范化，保证磁盘字节与同步快照的哈希口径一致
+    const normalizedText =
+      typeof options.content === 'string' && isTextPath(relPath)
+        ? normalizeText(options.content)
+        : null
+    const blob: Blob =
       typeof options.content === 'string'
-        ? new Blob([options.content], { type: 'text/plain;charset=utf-8' })
+        ? new Blob([normalizedText ?? options.content], { type: 'text/plain;charset=utf-8' })
         : options.content
-    await writeBlobToPath(
-      handle.value as LocalDirHandle,
-      segments,
-      sanitizeFolderName(options.fileName),
-      content,
-    )
+    await writeBlobToPath(handle.value as LocalDirHandle, segments, relPath, blob)
+    lastSelfWriteAt = Date.now()
+
+    const uid = userId.value
+    if (options.remoteId && uid) {
+      const written: Blob | string = normalizedText ?? blob
+      const hash = await hashLocalContent(written, relPath)
+      await saveBaselineFor(uid, options.meetingId, {
+        relPath,
+        category: options.category ?? 'material',
+        remoteId: options.remoteId,
+        localSize: typeof written === 'string' ? new Blob([written]).size : written.size,
+        localMtime: lastSelfWriteAt,
+        localHash: hash,
+        remoteUpdatedAt: options.remoteUpdatedAt ?? new Date(lastSelfWriteAt).toISOString(),
+        remoteVersion: options.remoteVersion ?? null,
+        syncedAt: new Date(lastSelfWriteAt).toISOString(),
+      })
+    }
     return 'written'
   } catch (caught) {
     console.warn('[local-workspace] 本地镜像写入失败', caught)
@@ -254,6 +295,7 @@ async function mirrorConfirmedMinutes(
   meetingId: string,
   content: string,
   meetingTitle?: string,
+  remote?: { minutesId?: string; updatedAt?: string; version?: number | null },
 ): Promise<MirrorResult> {
   if (!connected()) {
     return 'skipped'
@@ -263,7 +305,11 @@ async function mirrorConfirmedMinutes(
     meetingId,
     meetingTitle: title,
     fileName: `会议纪要_${title}.md`,
-    content: normalizeText(minutesToMarkdown(content)),
+    content: minutesToMarkdown(content),
+    remoteId: remote?.minutesId,
+    category: 'minutes',
+    remoteUpdatedAt: remote?.updatedAt,
+    remoteVersion: remote?.version ?? null,
   })
 }
 
@@ -500,6 +546,7 @@ export function useLocalWorkspace() {
     loadMeetingBaselines,
     mirrorMeetingFile,
     mirrorConfirmedMinutes,
+    wasJustWritten,
     storedMeetingSegments,
     meetingSegmentsOf,
     syncCategoryFolder,

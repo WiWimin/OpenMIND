@@ -346,13 +346,16 @@ async function upload(payload: MaterialUploadPayload): Promise<void> {
   uploading.value = true
   uploadError.value = null
   try {
-    await materialsApi.uploadMaterial(meetingId.value, payload)
+    const material = await materialsApi.uploadMaterial(meetingId.value, payload)
     toast.success('资料已上传并解析')
     materialsKey.value += 1
     void mirrorMeetingFile({
       meetingId: meetingId.value,
       fileName: payload.file.name,
       content: payload.file,
+      remoteId: material.material_id,
+      category: 'material',
+      remoteUpdatedAt: material.created_at,
     })
   } catch (caught) {
     // 解析失败（422 FILE_PARSE_FAILED）与其他失败都显示在上传框内，可直接重试
