@@ -195,13 +195,16 @@ async function upload(payload: MaterialUploadPayload): Promise<void> {
   uploading.value = true
   uploadError.value = null
   try {
-    await materialsApi.uploadMaterial(props.meetingId, payload)
+    const material = await materialsApi.uploadMaterial(props.meetingId, payload)
     await load(1)
     toast.success('资料已上传并解析')
     void mirrorMeetingFile({
       meetingId: props.meetingId,
       fileName: payload.file.name,
       content: payload.file,
+      remoteId: material.material_id,
+      category: 'material',
+      remoteUpdatedAt: material.created_at,
     })
   } catch (caught) {
     // 解析失败与其他失败都显示在上传框内，可直接重试
