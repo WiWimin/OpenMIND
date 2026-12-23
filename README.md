@@ -29,8 +29,9 @@ OpenMIND 是面向**个人参会者**的 AI 会议助理。它不替代会议软
 | 阶段 | 能力 | 说明 |
 | --- | --- | --- |
 | **会前** | 会议管理 | 创建 / 编辑 / 归档 / 删除；内置与自定义模板（可由 AI 生成草稿），注入后续生成链路 |
-| | 资料导入与索引 | PDF / DOCX / TXT 解析 → 800/120 分块 → 1024 维向量 → HNSW 近邻索引；同用户同内容文件复用分块，零重复 Embedding |
+| | 资料导入与索引 | PDF / DOCX / TXT 解析（表格保留结构）→ 800/120 分块 → 1024 维向量 → HNSW 近邻索引；同用户同内容文件复用分块，零重复 Embedding |
 | | 会前速览与准备 | 速览卡（60 秒读完：要谈什么、要决定什么）+ 准备要点与清单 |
+| | 图文识别 | 材料内嵌图片走 BYOK 多模态识别（`VISION_OCR_*`，默认开启、可关）；未配视觉模型时降级保留原文，不阻塞解析 |
 | **会中** | 记录 | 手动记录与重点 / 决议 / 疑问标记；音频转写（外部 OpenAI 兼容 ASR 或本地 FunASR） |
 | | AI 问答 | SSE 流式输出、来源标注、低分带 LLM Judge 复核；材料与记录全无证据时才联网补救 |
 | **会后** | 纪要 | 转写确认后自动产出**草稿**（绝不自动确认）；模板渲染、富文本编辑、DOCX 导出 |
@@ -153,6 +154,7 @@ docker compose -f docker/compose.dev.yml restart frontend
 | `RAG_TOP_K` / `RAG_MIN_SCORE` | 检索条数与相似度阈值 | `5` / `0.3` |
 | `RAG_VECTOR_BACKEND` | 向量后端：`auto`（PG→HNSW / SQLite→应用层）、`pgvector`、`python`（回滚） | `auto` |
 | `RAG_JUDGE_ENABLED` / `RAG_JUDGE_MIN_SCORE` | 低分带相关性 Judge 开关与触发阈值 | `true` / `0.6` |
+| `VISION_OCR_*` | 材料内嵌图片识别：总开关、最多图片数、单图上限、模型与输出上限 | `true` / `8` / `8MB` |
 | `AGENT_MAX_STEPS` / `AGENT_MAX_WALL_SECONDS` | 单次 Agent 运行的步数与墙钟上限 | `20` / `600` |
 | `AGENT_ENABLED` / `AGENT_INTENT_LLM_ENABLED` | Agent 总开关；是否允许 LLM 兜底判意图 | `true` / `true` |
 | `JOB_WORKER_ENABLED` | 使用独立 worker 处理异步任务（关闭时回落进程内任务） | `true` |
@@ -165,10 +167,10 @@ docker compose -f docker/compose.dev.yml restart frontend
 | 目标 | 命令 |
 | --- | --- |
 | 后端 Lint | `cd backend && ruff check .` |
-| 后端测试 | `cd backend && pytest`（736 用例） |
+| 后端测试 | `cd backend && pytest`（66 文件 / 778 用例） |
 | 前端类型检查 | `cd frontend && npm run typecheck` |
 | 前端 Lint | `cd frontend && npm run lint` |
-| 前端单测 | `cd frontend && npm run test`（93 文件 / 531 用例） |
+| 前端单测 | `cd frontend && npm run test`（98 文件 / 573 用例） |
 | 浏览器 E2E | `cd frontend && npm run test:e2e`（需模型与 ASR 配置） |
 | 前端构建 | `cd frontend && npm run build` |
 | 一键全量 | `scripts/test.ps1`（Windows）/ `scripts/test.sh` |
@@ -181,7 +183,7 @@ docker compose -f docker/compose.dev.yml restart frontend
 
 CI（[`.github/workflows/ci.yml`](.github/workflows/ci.yml)）在每次 push / PR 上跑「后端 ruff + pytest」与「前端 typecheck + lint + test + build」，只做检查，不包含自动部署。
 
-数据库迁移当前 head 为 `0033_agent_pending_unique`（共 33 个版本，`0001`–`0033`）。
+数据库迁移当前 head 为 `0034_material_parse_meta`（共 34 个版本，`0001`–`0034`）。
 
 ## 8. 目录结构
 
@@ -211,7 +213,7 @@ OpenMIND/
 │   │   ├── services/             # 业务规则、权限与状态流转
 │   │   ├── agent/                # 意图路由、工作流、工具注册表、编排
 │   │   └── ai/                   # LLM、Embedding、RAG、Prompt、解析、ASR
-│   ├── alembic/versions/         # 迁移 0001–0033
+│   ├── alembic/versions/         # 迁移 0001–0034
 │   ├── scripts/                  # check_ai / check_rag / eval_rag / reindex_all
 │   │   └── eval/                 # AI 问答与补丁对比评测（结果落在本地，不入库）
 │   └── tests/                    # pytest（API / 单元 / 集成）
@@ -230,7 +232,7 @@ OpenMIND/
 
 - [接口契约](docs/api.md) — 全部端点、错误码、SSE 事件与确认门
 - [数据库设计](docs/database.md) — 表、字段、状态、约束与索引
-- [设计基线](docs/design-baseline.md) — 文档职责、决策日志 D-01…D-44
+- [设计基线](docs/design-baseline.md) — 文档职责、决策日志 D-01…D-45
 - [协作规则](docs/collaboration-rules.md) — 分支、合并、发布流程
 
 **设计**
@@ -248,6 +250,7 @@ OpenMIND/
 - [响应式与视觉走查](docs/test-reports/responsive-layout.md) · [新建会议流程 UX 走查](docs/test-reports/new-meeting-ux-review.md)
 - [AI 输出与 Prompt 评测](docs/test-reports/ai-output-prompt-optimization.md) · [AI 问答 UX 实测](docs/test-reports/ai-chat-ux-optimization.md)
 - [RAG 评测](docs/test-reports/rag-eval-report.md) · [BYOK 审计](docs/test-reports/byok-audit-report.md) · [集成验收](docs/test-reports/integration-acceptance-report.md)
+- [本地文件夹同步人工验收清单](docs/test-reports/local-workspace-sync-acceptance.md) — 会议管理页绑定、待确认导入/回写、冲突处理与权限恢复
 - [文档勘误清单](docs/test-reports/doc-errata-2026-12.md) — 参赛文档与代码实现的事实核对记录
 - [仓库历史遗留清理审计](docs/test-reports/repo-cleanup-audit-2026-12.md) — 2026-12-19 清理范围与保留依据
 
@@ -260,7 +263,8 @@ OpenMIND/
 
 - **会议转写与记录不进向量库**：语义检索只覆盖会议材料与个人知识库；问答时从当前会议最近 20 条记录中按问题相关性取 top5（合计 ≤4000 字符）作辅助上下文。
 - **完整历史记录的语义检索尚未实现**，rerank 待数据量确定后再评估。
-- **实时流式 ASR 未纳入**：音频按整段上传后转写；PDF 扫描件不做 OCR。
+- **实时流式 ASR 未纳入**：音频按整段上传后转写（另有实时录音会话按分片上传，非端到端流式）。
+- **图片/扫描件靠外部视觉模型**：材料内嵌图片与扫描页由 BYOK 多模态识别，无本地 OCR 引擎；未配置视觉模型时退回「保留原文 + 标注未识别」，不阻塞入库。
 - **本地 FunASR 无鉴权**，只应在本地或内网使用；模型权重许可以模型页面为准。
 - **Agent 会话留存清理待建**：`AGENT_SESSION_RETENTION_DAYS`（默认 90）已定义，清理作业留待下一批。
 
