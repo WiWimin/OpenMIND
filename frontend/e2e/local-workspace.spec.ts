@@ -2,14 +2,17 @@ import { expect, test } from '@playwright/test'
 
 import { createMeeting, openLocalSync, register, uniqueName } from './support'
 
-/** 合成目录句柄：权限状态由 window.__perm 控制，避免驱动系统目录选择框 */
+/**
+ * 合成目录句柄：权限状态存 sessionStorage（'e2e-perm'，缺省 granted），
+ * 这样即使刷新页面也能保持用例设定的权限，避免驱动系统目录选择框。
+ */
 async function stubDirectoryPicker(page: import('@playwright/test').Page): Promise<void> {
   await page.addInitScript(() => {
     const w = window as unknown as {
-      __perm: PermissionState
       showDirectoryPicker?: () => Promise<unknown>
     }
-    w.__perm = 'granted'
+    const permState = (): PermissionState =>
+      (window.sessionStorage.getItem('e2e-perm') as PermissionState | null) ?? 'granted'
     const makeHandle = (): Record<string, unknown> => ({
       kind: 'directory',
       name: 'e2e-fixture-dir',
@@ -24,8 +27,8 @@ async function stubDirectoryPicker(page: import('@playwright/test').Page): Promi
       getFileHandle: async () => ({
         createWritable: async () => ({ write: async () => {}, close: async () => {} }),
       }),
-      queryPermission: async () => w.__perm,
-      requestPermission: async () => w.__perm,
+      queryPermission: async () => permState(),
+      requestPermission: async () => permState(),
     })
     w.showDirectoryPicker = async () => makeHandle()
   })
@@ -93,20 +96,29 @@ test.describe('本地文件夹同步（会议管理页）', () => {
     await expect(dialog.getByText('本地文件夹已绑定', { exact: false })).toBeVisible()
     await dialog.getByRole('button', { name: '完成', exact: true }).click()
 
-    // 权限被撤销 → 重新进入页面时状态条提示过期并给出「恢复权限」
+    // 权限被浏览器撤销 → 页面回到前台时状态条刷新为过期并给出「恢复权限」
+    // （合成的目录句柄无法跨刷新持久化，这里用 visibility/focus 触发权限探测）
     await page.evaluate(() => {
-      ;(window as unknown as { __perm: PermissionState }).__perm = 'prompt'
+      window.sessionStorage.setItem('e2e-perm', 'prompt')
+      window.dispatchEvent(new Event('focus'))
     })
-    await page.reload()
     await expect(page.getByText('本地文件夹权限已过期', { exact: false })).toBeVisible()
     const restoreButton = page.getByRole('button', { name: '恢复权限', exact: true })
     await expect(restoreButton).toBeVisible()
 
-    // 权限恢复（句柄仍在，无需重新选目录）
+    // 权限恢复（句柄仍在，无需重新选目录）：状态条入口打开配置弹窗 → 弹窗内「恢复权限」
     await page.evaluate(() => {
-      ;(window as unknown as { __perm: PermissionState }).__perm = 'granted'
+      window.sessionStorage.setItem('e2e-perm', 'granted')
     })
     await restoreButton.click()
+    const setup = page.getByRole('dialog', { name: '绑定本地文件夹' })
+    await expect(setup).toBeVisible()
+    await setup.getByRole('button', { name: '恢复权限', exact: true }).click()
+    await expect(setup.getByText('本地文件夹权限已恢复', { exact: false })).toBeVisible()
+    await setup.getByRole('button', { name: '完成', exact: true }).click()
+
+    // 状态条回到已连接，且「同步」入口重新可用
     await expect(page.getByText('本地文件夹：e2e-fixture-dir', { exact: false })).toBeVisible()
+    await expect(page.getByRole('button', { name: '同步', exact: true })).toBeVisible()
   })
 })

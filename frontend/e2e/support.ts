@@ -16,6 +16,25 @@ export function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
+/**
+ * 首次注册后有两级引导弹窗（记忆中心 → 绑定本地文件夹），都会全屏遮罩并吞掉点击。
+ * 用例不验证引导本身，注册后统一走完并关闭；未出现时为空操作。
+ */
+export async function dismissOnboarding(page: Page): Promise<void> {
+  const memory = page.getByRole('dialog', { name: '记忆中心' })
+  if (await memory.isVisible().catch(() => false)) {
+    // 关闭会推进到下一级引导（@close="advanceFromMemory"）
+    await memory.getByRole('button', { name: '关闭', exact: true }).click()
+    await expect(memory).toBeHidden()
+  }
+  const workspace = page.getByRole('dialog', { name: '绑定本地文件夹' })
+  if (await workspace.isVisible().catch(() => false)) {
+    // 「完成」会写入已完成标记，之后同账号不再弹引导
+    await workspace.getByRole('button', { name: '完成', exact: true }).click()
+    await expect(workspace).toBeHidden()
+  }
+}
+
 export async function register(page: Page, name: string): Promise<void> {
   await page.goto('/register')
   await page.locator('#register-name').fill(name)
@@ -25,6 +44,7 @@ export async function register(page: Page, name: string): Promise<void> {
   await expect(page).toHaveURL(/\/dashboard$/)
   // Dashboard 首屏为问候语一级标题（如「晚上好，<用户名>」）
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
+  await dismissOnboarding(page)
 }
 
 async function authToken(page: Page): Promise<string> {
@@ -187,8 +207,8 @@ export async function openMeeting(page: Page, title: string): Promise<string> {
     await page.goto(`/meetings?meeting=${flowMeetingId}`)
   } else {
     await page.goto('/meetings')
-    // 双栏新布局：右栏会议卡片直接点开（左栏树负责分类导航）
-    await page.locator('.meeting-card').filter({ hasText: title }).first().click()
+    // 双栏新布局：右栏为会议列表表格，点击整行打开（左栏树负责分类导航）
+    await page.locator('.meeting-row').filter({ hasText: title }).first().click()
   }
 
   await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible()
@@ -220,7 +240,7 @@ export async function openStage(page: Page, stage: StageName, meetingId: string)
  */
 export async function openLocalSync(page: Page, title: string): Promise<void> {
   await page.goto('/meetings')
-  await page.locator('.meeting-card').filter({ hasText: title }).first().click()
+  await page.locator('.meeting-row').filter({ hasText: title }).first().click()
   await expect(page.locator('.sync-bar')).toBeVisible()
 }
 
