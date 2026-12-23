@@ -12,6 +12,7 @@ import * as materialsApi from '@/api/materials'
 import * as minutesApi from '@/api/minutes'
 import * as recordsApi from '@/api/records'
 import { buildManifest, writeManifest } from '@/services/localSync/manifest'
+import { isTextPath, normalizeText } from '@/services/localSync/normalize'
 import { reconcile, type ReconcileInput } from '@/services/localSync/reconcile'
 import type {
   LocalEntry,
@@ -133,7 +134,7 @@ async function buildRemoteSnapshot(ctx: RunSyncContext): Promise<RemoteEntry[]> 
     .sort((left, right) => right.updated_at.localeCompare(left.updated_at))[0]
   if (latest) {
     // 服务端纪要正文是 Markdown（历史数据可能是 HTML），统一规范化后再落盘
-    const md = minutesToMarkdown(latest.content)
+    const md = normalizeText(minutesToMarkdown(latest.content))
     entries.push({
       category: 'minutes',
       remoteId: latest.minutes_id,
@@ -151,15 +152,16 @@ async function buildRemoteSnapshot(ctx: RunSyncContext): Promise<RemoteEntry[]> 
   )
   for (const item of records) {
     const stamp = item.created_at.replace(/[:T]/g, '-').slice(0, 16)
+    const text = normalizeText(item.content)
     entries.push({
       category: 'record',
       remoteId: item.record_id,
       name: `记录/会议记录_${stamp}_${item.record_id}.md`,
       updatedAt: item.updated_at,
       version: null,
-      size: item.content.length,
-      content: item.content,
-      contentHash: await hashText(item.content),
+      size: text.length,
+      content: text,
+      contentHash: await hashText(text),
     })
   }
 
@@ -167,7 +169,7 @@ async function buildRemoteSnapshot(ctx: RunSyncContext): Promise<RemoteEntry[]> 
     actionItemsApi.listActionItems(ctx.meetingId, { page, page_size: pageSize }),
   )
   for (const item of actionItems) {
-    const text = actionItemToMarkdown(item)
+    const text = normalizeText(actionItemToMarkdown(item))
     entries.push({
       category: 'action_item',
       remoteId: item.action_id,
@@ -184,7 +186,7 @@ async function buildRemoteSnapshot(ctx: RunSyncContext): Promise<RemoteEntry[]> 
     issuesApi.listIssues(ctx.meetingId, { page, page_size: pageSize }),
   )
   for (const item of issues) {
-    const text = issueToMarkdown(item)
+    const text = normalizeText(issueToMarkdown(item))
     entries.push({
       category: 'issue',
       remoteId: item.issue_id,
@@ -277,6 +279,21 @@ async function buildLocalSnapshot(ctx: RunSyncContext): Promise<LocalSnapshot> {
   return { entries: locals, files, truncated }
 }
 
+/**
+ * 本地文件的统一哈希：文本走「规范化后哈希」，二进制走字节哈希。
+ * 必须与远端快照的 `contentHash` 用同一口径，否则「没改也会被判成已修改」。
+ */
+async function hashLocalFile(file: File, relPath: string): Promise<string | null> {
+  if (!isTextPath(relPath)) {
+    return hashFile(file)
+  }
+  try {
+    return await hashText(normalizeText(await file.text()))
+  } catch {
+    return hashFile(file)
+  }
+}
+
 /** 只对「相对基线有变化」的文件算哈希，避免大目录全量哈希 */
 async function enrichWithHashes(
   locals: LocalEntry[],
@@ -293,7 +310,7 @@ async function enrichWithHashes(
       continue
     }
     const file = files.get(local.relPath)
-    local.hash = file ? await hashFile(file.file) : null
+    local.hash = file ? await hashLocalFile(file.file, local.relPath) : null
   }
 }
 
@@ -335,7 +352,7 @@ async function statAfterWrite(
   return {
     size: found.size,
     mtime: found.file.lastModified,
-    hash: await hashFile(found.file),
+    hash: await hashLocalFile(found.file, relPath),
   }
 }
 

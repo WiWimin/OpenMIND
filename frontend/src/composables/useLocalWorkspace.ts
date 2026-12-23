@@ -3,6 +3,7 @@ import { computed, ref, shallowRef } from 'vue'
 import * as meetingsApi from '@/api/meetings'
 import { useAuthStore } from '@/stores/auth'
 import { executeConfirmedPush, runSync, type RunSyncContext } from '@/services/localSync/runSync'
+import { normalizeText } from '@/services/localSync/normalize'
 import { workspaceWatcher } from '@/composables/useWorkspaceWatcher'
 import {
   clearMeetingRoot,
@@ -35,6 +36,7 @@ import {
   type StoredConflict,
 } from '@/utils/localFileSystem'
 import type { SyncSummary } from '@/types/localWorkspace'
+import { minutesToMarkdown } from '@/utils/minutesContent'
 import { categoryOf, categoryNameOf } from '@/utils/meetingCategories'
 
 export type WorkspaceStatus = 'unsupported' | 'unconfigured' | 'needs-permission' | 'connected'
@@ -244,6 +246,8 @@ async function mirrorMeetingFile(options: MirrorMeetingFileOptions): Promise<Mir
 /**
  * 把用户确认后的纪要写入本地会议文件夹「会议纪要_<会议标题>.md」。
  * 确认版文件名固定：同一版本重复确认覆盖写入，不产生草稿版本残留。
+ * 正文与同步快照同口径（minutesToMarkdown + normalizeText），否则同一份纪要
+ * 会因为「磁盘是 HTML、快照是 Markdown」被误判成「本地已修改」。
  * 未连接本地文件夹时直接跳过，不发起会议标题解析请求。
  */
 async function mirrorConfirmedMinutes(
@@ -259,7 +263,7 @@ async function mirrorConfirmedMinutes(
     meetingId,
     meetingTitle: title,
     fileName: `会议纪要_${title}.md`,
-    content,
+    content: normalizeText(minutesToMarkdown(content)),
   })
 }
 

@@ -142,6 +142,77 @@ describe('reconcile：无基线', () => {
   })
 })
 
+describe('reconcile：身份锚定（去噪）', () => {
+  it('路径不同但内容相同 → 认成同一份，不重复拉取、不弹导入', () => {
+    const plan = run({
+      meetingId: MEETING,
+      baselines: [],
+      // 镜像写盘用的是「会议记录_<时间>.md」平铺命名，快照用的是「记录/…_<id>.md」
+      locals: [local({ relPath: '会议记录_20261223-1010.md', hash: 'sha256:same' })],
+      remotes: [
+        remote({
+          remoteId: 'rec_1',
+          category: 'record',
+          name: '记录/会议记录_20261223-1010_rec_1.md',
+          content: '正文',
+          contentHash: 'sha256:same',
+        }),
+      ],
+    })
+    expect(plan.conflicts).toHaveLength(0)
+    expect(plan.prompts).toHaveLength(0)
+    expect(plan.actions).toHaveLength(1)
+    expect(plan.actions[0]).toMatchObject({
+      kind: 'adopt',
+      relPath: '会议记录_20261223-1010.md',
+      remoteId: 'rec_1',
+    })
+  })
+
+  it('同名同大小的二进制资料 → 视为同一份，不报同名冲突', () => {
+    const plan = run({
+      meetingId: MEETING,
+      baselines: [],
+      locals: [local({ relPath: '方案.pdf', size: 4096, hash: null })],
+      remotes: [remote({ remoteId: 'mat_1', name: '方案.pdf', size: 4096 })],
+    })
+    expect(plan.conflicts).toHaveLength(0)
+    expect(plan.actions).toHaveLength(1)
+    expect(plan.actions[0]).toMatchObject({ kind: 'adopt', remoteId: 'mat_1' })
+  })
+
+  it('同名但大小不同 → 仍报同名冲突，不覆盖任何一侧', () => {
+    const plan = run({
+      meetingId: MEETING,
+      baselines: [],
+      locals: [local({ relPath: '方案.pdf', size: 4096, hash: null })],
+      remotes: [remote({ remoteId: 'mat_1', name: '方案.pdf', size: 8192 })],
+    })
+    expect(plan.conflicts).toHaveLength(1)
+    expect(plan.conflicts[0]).toMatchObject({ kind: 'same-name' })
+    expect(plan.actions).toHaveLength(0)
+  })
+
+  it('被认领的远端条目不会在第三步被重复拉取', () => {
+    const plan = run({
+      meetingId: MEETING,
+      baselines: [],
+      locals: [local({ relPath: '旧名记录.md', hash: 'sha256:same' })],
+      remotes: [
+        remote({
+          remoteId: 'rec_1',
+          category: 'record',
+          name: '记录/会议记录_20261223-1010_rec_1.md',
+          content: '正文',
+          contentHash: 'sha256:same',
+        }),
+      ],
+    })
+    const pulls = plan.actions.filter((item) => item.kind === 'pull-create')
+    expect(pulls).toHaveLength(0)
+  })
+})
+
 describe('reconcile：有基线', () => {
   const base = baseline({
     relPath: '纪要/会议纪要_周会.md',

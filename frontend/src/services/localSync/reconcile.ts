@@ -109,13 +109,25 @@ function remoteChanged(remote: RemoteEntry, baseline: SyncBaseline): boolean {
 
 /**
  * 同名条目判重：本地文件内容哈希与远端正文哈希一致时视为同一份内容，
- * 只建立基线、不重复导入。二进制条目不带正文哈希，按冲突处理。
+ * 只建立基线、不重复导入。
  */
 function sameContent(entry: LocalEntry, remote: RemoteEntry): boolean {
   if (remote.contentHash === undefined || remote.contentHash === null) {
     return false
   }
   return entry.hash === remote.contentHash
+}
+
+/**
+ * 二进制条目（资料/音频）的判重兜底：远端拿不到正文哈希，
+ * 名称相同且大小相同即视为同一份文件，避免「刚上传完就报同名冲突」。
+ * 二进制类别不支持回写，误判最坏结果是保留本地副本、不产生破坏性动作。
+ */
+function sameBinary(entry: LocalEntry, remote: RemoteEntry): boolean {
+  if (remote.contentHash !== undefined && remote.contentHash !== null) {
+    return false
+  }
+  return remote.size !== null && remote.size !== undefined && remote.size === entry.size
 }
 
 /* ============================================================
@@ -272,6 +284,19 @@ export function reconcile(input: ReconcileInput): SyncPlan {
   }
 
   /* ---------- 2. 无基线的本地条目 ---------- */
+  // 内容哈希 → 远端条目（仅带正文哈希的结构化条目），用于「路径不同但内容相同」的身份识别
+  const remoteByHash = new Map<string, RemoteEntry[]>()
+  for (const remote of remotes) {
+    if (!remote.contentHash) {
+      continue
+    }
+    const bucket = remoteByHash.get(remote.contentHash) ?? []
+    bucket.push(remote)
+    remoteByHash.set(remote.contentHash, bucket)
+  }
+  // 已被本地条目认领的远端条目：第 3 步不再当成「服务端新增」重复拉取
+  const claimedRemoteIds = new Set<string>()
+
   for (const local of locals) {
     if (seenPaths.has(local.relPath)) {
       continue
@@ -280,7 +305,7 @@ export function reconcile(input: ReconcileInput): SyncPlan {
     const category = categorize(local.relPath)
 
     if (remote) {
-      if (sameContent(local, remote)) {
+      if (sameContent(local, remote) || sameBinary(local, remote)) {
         actions.push({
           kind: 'adopt',
           relPath: local.relPath,
@@ -302,6 +327,26 @@ export function reconcile(input: ReconcileInput): SyncPlan {
       continue
     }
 
+    // 路径不同但内容相同：按内容认定为同一份（镜像文件命名与快照命名不一致时的兜底）
+    const hashMatches =
+      local.hash && !seenPaths.has(local.relPath)
+        ? (remoteByHash.get(local.hash) ?? []).filter(
+            (item) => !claimedRemoteIds.has(item.remoteId),
+          )
+        : []
+    if (hashMatches.length > 0) {
+      const matched = hashMatches[0]
+      claimedRemoteIds.add(matched.remoteId)
+      actions.push({
+        kind: 'adopt',
+        relPath: local.relPath,
+        category,
+        remoteId: matched.remoteId,
+        reason: '与服务端条目内容一致（路径不同），建立同步基线',
+      })
+      continue
+    }
+
     if (!allowPushCreate || !canPushCreate(category)) {
       noop += 1
       continue
@@ -318,7 +363,7 @@ export function reconcile(input: ReconcileInput): SyncPlan {
   /* ---------- 3. 无基线的远端条目：直接拉取 ---------- */
   for (const remote of remotes) {
     const matched = baselines.some((item) => item.remoteId === remote.remoteId)
-    if (matched) {
+    if (matched || claimedRemoteIds.has(remote.remoteId)) {
       continue
     }
     const local = localByPath.get(remote.name) ?? null
