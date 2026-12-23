@@ -477,3 +477,20 @@ def delete_by_user(db: Session, user_id: str) -> None:
     db.execute(delete(AgentRun).where(AgentRun.user_id == user_id))
     db.execute(delete(AgentMessage).where(AgentMessage.session_id.in_(session_ids)))
     db.execute(delete(AgentSession).where(AgentSession.user_id == user_id))
+
+
+def delete_by_meeting(db: Session, meeting_id: str) -> None:
+    """删除会议时清理挂在该会议下的 Agent 会话及其子数据。"""
+    session_ids = select(AgentSession.session_id).where(
+        AgentSession.meeting_id == meeting_id
+    )
+    run_ids = select(AgentRun.run_id).where(AgentRun.session_id.in_(session_ids))
+    db.execute(
+        delete(AgentPendingAction).where(
+            AgentPendingAction.session_id.in_(session_ids)
+        )
+    )
+    db.execute(delete(AgentRunStep).where(AgentRunStep.run_id.in_(run_ids)))
+    db.execute(delete(AgentRun).where(AgentRun.session_id.in_(session_ids)))
+    db.execute(delete(AgentMessage).where(AgentMessage.session_id.in_(session_ids)))
+    db.execute(delete(AgentSession).where(AgentSession.meeting_id == meeting_id))

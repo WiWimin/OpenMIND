@@ -310,15 +310,15 @@ frontend/src/
 - 字体依赖 Google Fonts，国内网络可能加载失败；Space Grotesk 对中文无意义。
 - 阴影与渐变使用较多，参考图更扁平、更克制；需要在「品牌感」与「企业后台密度」之间收敛。
 
-### 3.6 组件清单（45 个：`components/` 44 + `layouts/WorkspaceLayout`）
+### 3.6 组件清单（56 个：`components/` 55 + `layouts/WorkspaceLayout`）
 
 | 分组 | 组件 |
 | --- | --- |
-| 外壳与导航 | `WorkspaceLayout`、`AppBreadcrumb`、`NavIcon`、`PageHeader`、`StageShell`、`ToastHost` |
-| 基础原语 | `AppButton`、`AppModal`、`AppPagination`、`AppTag`、`ConfirmDialog`、`EmptyState`、`ErrorMessage`、`FormField`、`FormSelect`、`FormTextarea`、`LoadingSpinner`、`StatusBadge`、`MarkdownView`、`SourceRef`、`RichTextEditor` |
-| 会议 | `CreateMeetingDialog`、`MeetingForm`、`MeetingFormDialog`、`MeetingFilesPanel` |
-| 资料与本地工作区 | `MaterialSection`、`MaterialList`、`MaterialItem`、`MaterialUploader`、`LocalWorkspacePanel` |
-| AI 与产出 | `AgentChat`、`MinutesSection`、`ActionItemSection`、`SummaryCard`、`PolishDiffPanel`、`ChatFileCard` |
+| 外壳与导航 | `WorkspaceLayout`、`NavIcon`、`PageHeader`、`StageShell`、`ToastHost`、`CommandPalette`、`AppBackdrop`、`SkeletonRows` |
+| 基础原语 | `AppButton`、`IconButton`、`AppModal`、`AppPagination`、`AppTag`、`ConfirmDialog`、`EmptyState`、`ErrorMessage`、`FormField`、`FormSelect`、`FormTextarea`、`LoadingSpinner`、`StatusBadge`、`MarkdownView`、`SourceRef`、`RichTextEditor` |
+| 会议 | `CreateMeetingDialog`、`MeetingForm`、`MeetingFormDialog`、`MeetingFilesPanel`、`MeetingTable`、`CategoryTree`、`LocalSyncBar` |
+| 资料与本地工作区 | `MaterialSection`、`MaterialList`、`MaterialItem`、`MaterialUploader`、`WorkspaceSetupDialog` |
+| AI 与产出 | `AgentChat`、`AgentActionItemsCard`、`AgentDocCard`、`AgentDocDrawer`、`AgentReasoningPanel`、`BriefCard`、`MinutesSection`、`ActionItemSection`、`SummaryCard`、`PolishDiffPanel`、`ChatFileCard` |
 | 任务 | `TaskSection` |
 | 选择器 | `ModelPickerPopover`、`ModePicker`、`TemplatePickerPopover` |
 | 转写展示 | `TranscriptStream` |

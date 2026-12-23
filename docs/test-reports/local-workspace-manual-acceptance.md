@@ -1,4 +1,6 @@
-# 本地会议工作区人工验收清单
+# 本地会议工作区人工验收清单（历史记录 · 组件已下线）
+
+> ⚠️ **本文档为历史记录，请勿据此验收。** 验收对象 `LocalWorkspacePanel` 已随会议详情页一起下线，能力已并入会议管理页的本地同步状态条；当前验收清单见 `local-workspace-sync-acceptance.md`。正文保留 2026-11-04 当时的执行证据，不做改写。
 
 > 适用范围：`LocalWorkspacePanel` 的目录授权、资料导入与纪要导出。
 > 自动化限制：目录选择依赖浏览器原生 `showDirectoryPicker()`，Playwright 无法驱动系统目录选择框，因此只能人工验收；自动化用例仅覆盖浏览器不支持时的降级提示（`frontend/e2e/local-workspace.spec.ts`）。

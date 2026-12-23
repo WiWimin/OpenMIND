@@ -135,6 +135,28 @@ def test_delete_meeting_cascades_audio_files(
     assert not chunks_dir.exists() or not any(chunks_dir.iterdir())
 
 
+def test_delete_meeting_cascades_agent_sessions(client: TestClient) -> None:
+    headers = _auth(client)
+    meeting = _meeting(client, headers)
+    meeting_id = meeting["meeting_id"]
+
+    created = client.post(
+        "/api/v1/agent/sessions",
+        json={"scene": "minutes", "meeting_id": meeting_id},
+        headers=headers,
+    )
+    assert created.status_code == 200
+    session_id = created.json()["data"]["session_id"]
+
+    response = client.delete(f"{MEETINGS}/{meeting_id}", headers=headers)
+    assert response.status_code == 200
+    assert response.json()["data"] == {"deleted": True, "meeting_id": meeting_id}
+    assert (
+        client.get(f"/api/v1/agent/sessions/{session_id}", headers=headers).status_code
+        == 404
+    )
+
+
 def test_delete_meeting_blocked_by_converted_action(
     client: TestClient, fake_extract: None
 ) -> None:
