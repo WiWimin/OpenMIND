@@ -549,17 +549,27 @@ export async function scanEntries(
   return { entries, truncated }
 }
 
+/** 读取相对路径下的文件对象（用于把本地文件回传到服务端） */
+export async function readFileAtRelPath(
+  root: LocalDirHandle,
+  segments: string[],
+  relPath: string,
+): Promise<File> {
+  const parts = relPath.split('/').filter((part) => part.length > 0)
+  const leaf = (parts.pop() ?? relPath) as string
+  const dir = await resolveDirPath(root, [...segments, ...parts], false)
+  const fileHandle = await dir.getFileHandle(sanitizeFolderName(leaf))
+  return fileHandle.getFile()
+}
+
 /** 读取相对路径下的文本文件（如 `.openmind/manifest.json`） */
 export async function readTextAtRelPath(
   root: LocalDirHandle,
   segments: string[],
   relPath: string,
 ): Promise<string> {
-  const parts = relPath.split('/').filter((part) => part.length > 0)
-  const leaf = (parts.pop() ?? relPath) as string
-  const dir = await resolveDirPath(root, [...segments, ...parts], false)
-  const fileHandle = await dir.getFileHandle(sanitizeFolderName(leaf))
-  return (await fileHandle.getFile()).text()
+  const file = await readFileAtRelPath(root, segments, relPath)
+  return file.text()
 }
 
 /** 写入相对路径下的文本文件 */
@@ -896,6 +906,9 @@ export interface StoredConflict {
   detail: string
   detectedAt: string
   resolved: boolean
+  /** 冲突条目对应的远端 id 与分类：供「用本地覆盖/用服务端覆盖」直接定位 */
+  remoteId?: string | null
+  category?: string
 }
 
 export async function saveConflict(userId: string, conflict: StoredConflict): Promise<void> {

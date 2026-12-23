@@ -162,7 +162,11 @@ describe('MinutesSection', () => {
     await button(wrapper, '确认')?.trigger('click')
     await flushPromises()
 
-    expect(mirrorConfirmedMinutes).toHaveBeenCalledWith('mtg_1', '确认后的纪要', '项目周会')
+    expect(mirrorConfirmedMinutes).toHaveBeenCalledWith('mtg_1', '确认后的纪要', '项目周会', {
+      minutesId: 'min_1',
+      updatedAt: '2026-10-01T10:00:00+08:00',
+      version: 1,
+    })
     expect(useToast().toasts.value.some((toast) => toast.message.includes('已同步到本地文件夹'))).toBe(
       true,
     )
