@@ -172,17 +172,18 @@ export async function createMeeting(
   await page.locator('#meeting-title').fill(title)
   await page.locator('#meeting-topic').fill(topic)
   await page.getByRole('button', { name: '创建', exact: true }).click()
-  // 创建成功 → 进入会议流程页（三个功能卡片）
-  await expect(page).toHaveURL(/\/new-meeting\?meetingId=mtg_[0-9a-f]+/)
+  // 创建成功 → 直达资料预处理（3 卡片中间页已移除）
+  await expect(page).toHaveURL(/\/new-meeting\/preprocess\?meetingId=mtg_[0-9a-f]+/)
 }
 
 export async function openMeeting(page: Page, title: string): Promise<string> {
   const current = new URL(page.url())
-  const flowMeetingId =
-    current.pathname === '/new-meeting' ? current.searchParams.get('meetingId') : null
+  const flowMeetingId = current.pathname.startsWith('/new-meeting/')
+    ? current.searchParams.get('meetingId')
+    : null
 
   if (flowMeetingId) {
-    // 会议详情页已删除：创建后统一进会议管理的该会议文件列表
+    // 创建后直接进会议管理的该会议文件列表（原会议详情页已删除）
     await page.goto(`/meetings?meeting=${flowMeetingId}`)
   } else {
     await page.goto('/meetings')
@@ -214,15 +215,13 @@ export async function openStage(page: Page, stage: StageName, meetingId: string)
 }
 
 /**
- * 打开会议管理中该会议的「导入资料」弹窗（内含本地会议工作区面板）。
- * 原会议详情页已删除，本地工作区面板只在该弹窗内可用。
+ * 打开会议管理中该会议的本地同步状态条所在页面。
+ * 原会议详情页与「导入资料」弹窗均已删除，本地同步入口改为会议文件区顶部的状态条。
  */
-export async function openImportPanel(page: Page, title: string): Promise<void> {
+export async function openLocalSync(page: Page, title: string): Promise<void> {
   await page.goto('/meetings')
   await page.locator('.meeting-card').filter({ hasText: title }).first().click()
-  // 注意：「导入资料 · {title}」弹窗在当前代码中已无挂载点（LocalWorkspacePanel 孤立），
-  // 此助手为预存待修项，与本次双栏改版无关。
-  await expect(page.getByRole('dialog', { name: `导入资料 · ${title}` })).toBeVisible()
+  await expect(page.locator('.sync-bar')).toBeVisible()
 }
 
 export async function uploadTextMaterial(
