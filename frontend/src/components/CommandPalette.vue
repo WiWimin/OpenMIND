@@ -480,7 +480,10 @@ function moveActive(delta: number): void {
     const element = currentId
       ? panelEl.value?.querySelector<HTMLElement>(`[data-command-id="${currentId}"]`)
       : null
-    element?.scrollIntoView({ block: 'nearest' })
+    // jsdom 等环境没有 scrollIntoView，做能力检测避免抛错打断键盘导航
+    if (element && typeof element.scrollIntoView === 'function') {
+      element.scrollIntoView({ block: 'nearest' })
+    }
   })
 }
 
