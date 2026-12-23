@@ -28,6 +28,7 @@ import {
   resolveConflict as resolveStoredConflict,
   sanitizeFolderName,
   saveBaselineFor,
+  saveConflict,
   savePrefs,
   storeHandle,
   storeMeetingRoot,
@@ -36,7 +37,7 @@ import {
   type LocalDirHandle,
   type StoredConflict,
 } from '@/utils/localFileSystem'
-import type { SyncSummary, WorkspaceCategory } from '@/types/localWorkspace'
+import type { SyncAction, SyncSummary, WorkspaceCategory } from '@/types/localWorkspace'
 import { minutesToMarkdown } from '@/utils/minutesContent'
 import { categoryOf, categoryNameOf } from '@/utils/meetingCategories'
 
@@ -50,8 +51,16 @@ const userId = ref<string | null>(null)
 /* 双向同步状态 */
 const syncing = ref(false)
 const lastSummary = ref<SyncSummary | null>(null)
+const lastSyncAt = ref<string | null>(null)
+/** 本轮对账中等待用户确认的动作（本地新增导入 / 本地修改回写） */
+const pendingActions = ref<SyncAction[]>([])
 const conflicts = ref<StoredConflict[]>([])
 const autoPull = ref(true)
+
+/** 冲突记录的主键：同一会议同一路径只保留一条 */
+function conflictIdOf(meetingId: string, relPath: string): string {
+  return `cf_${meetingId}_${relPath}`
+}
 
 function currentUserId(): string | null {
   if (userId.value) {
@@ -457,8 +466,24 @@ async function syncNow(meetingId: string, meetingTitle?: string): Promise<SyncSu
   try {
     const result = await runSync(ctx, { autoPull: autoPull.value })
     lastSummary.value = result.summary
-    if (userId.value) {
-      conflicts.value = await loadConflicts(userId.value, ctx.meetingId)
+    lastSyncAt.value = result.summary.finishedAt
+    // 待用户确认的动作（本地新增导入、本地修改回写）取本轮对账结果
+    pendingActions.value = result.plan.prompts
+    // 冲突落库（同一路径用固定 conflictId，重复对账不会堆叠），再以库为准读回
+    const uid = userId.value
+    if (uid) {
+      for (const conflict of result.plan.conflicts) {
+        await saveConflict(uid, {
+          conflictId: conflictIdOf(ctx.meetingId, conflict.relPath),
+          meetingId: ctx.meetingId,
+          relPath: conflict.relPath,
+          kind: conflict.kind,
+          detail: conflict.detail,
+          detectedAt: result.summary.finishedAt,
+          resolved: false,
+        })
+      }
+      conflicts.value = await loadConflicts(uid, ctx.meetingId)
     }
     return result.summary
   } catch (caught) {
@@ -466,6 +491,65 @@ async function syncNow(meetingId: string, meetingTitle?: string): Promise<SyncSu
     return null
   } finally {
     syncing.value = false
+  }
+}
+
+/* ===== 变更监听生命周期（仅会议页在挂载期间生效，不做常驻后台） ===== */
+
+let watchedMeetingId: string | null = null
+
+/**
+ * 开始监听当前会议的本地目录。
+ * 自己刚写过盘（<2s）时跳过这一轮，避免「保存 → 触发扫描 → 再对账」的回环。
+ */
+function startWatch(meetingId: string, meetingTitle?: string): void {
+  if (!connected() || !handle.value) {
+    return
+  }
+  watchedMeetingId = meetingId
+  workspaceWatcher.start(handle.value, {
+    onScanNeeded: () => {
+      if (wasJustWritten()) {
+        return
+      }
+      void syncNow(meetingId, meetingTitle)
+    },
+    onPermissionProbe: () => {
+      void probePermission()
+    },
+    onResume: () => {
+      void probePermission()
+      if (!wasJustWritten()) {
+        void syncNow(meetingId, meetingTitle)
+      }
+    },
+    onOnlineChange: (online) => {
+      if (online) {
+        void probePermission()
+      }
+    },
+  })
+}
+
+function stopWatch(): void {
+  watchedMeetingId = null
+  workspaceWatcher.stop()
+}
+
+function watchingMeetingId(): string | null {
+  return watchedMeetingId
+}
+
+/** 权限过期后不改句柄，只重新查询状态；恢复授权由用户手势触发 restore() */
+async function probePermission(): Promise<void> {
+  const current = handle.value
+  if (!current) {
+    return
+  }
+  try {
+    permission.value = await queryPermission(current)
+  } catch {
+    /* 查询失败保持原状态 */
   }
 }
 
@@ -533,6 +617,8 @@ export function useLocalWorkspace() {
     rootHandle: handle,
     syncing,
     lastSummary,
+    lastSyncAt,
+    pendingActions,
     conflicts,
     autoPull,
     init,
@@ -540,6 +626,9 @@ export function useLocalWorkspace() {
     restore,
     disconnect,
     syncNow,
+    startWatch,
+    stopWatch,
+    watchingMeetingId,
     confirmPush,
     resolveConflict,
     setAutoPull,

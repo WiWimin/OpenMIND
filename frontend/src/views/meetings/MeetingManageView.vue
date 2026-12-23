@@ -148,6 +148,12 @@
           <SkeletonRows v-if="loading && items.length === 0" :rows="6" />
           <ErrorMessage v-else-if="error" :error="error" retryable @retry="load()" />
           <div v-else class="meeting-files-view">
+            <LocalSyncBar
+              v-if="activeMeeting"
+              :meeting-id="activeMeeting.meeting_id"
+              :meeting-title="activeMeeting.title"
+              :readonly="activeMeeting.status === 'archived'"
+            />
             <MeetingFilesPanel v-if="activeMeeting" :meeting-id="activeMeeting.meeting_id" />
           </div>
         </template>
@@ -249,6 +255,7 @@ import EmptyState from '@/components/EmptyState.vue'
 import ErrorMessage from '@/components/ErrorMessage.vue'
 import SkeletonRows from '@/components/SkeletonRows.vue'
 import MeetingFilesPanel from '@/components/MeetingFilesPanel.vue'
+import LocalSyncBar from '@/components/meetings/LocalSyncBar.vue'
 import MeetingFormDialog, { type MeetingFormPayload } from '@/components/MeetingFormDialog.vue'
 import CategoryTree, { type TreeCategory } from '@/components/meetings/CategoryTree.vue'
 import MeetingTable from '@/components/meetings/MeetingTable.vue'
