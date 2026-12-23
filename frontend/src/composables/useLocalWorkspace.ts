@@ -1,6 +1,11 @@
 import { computed, ref, shallowRef } from 'vue'
 
 import * as meetingsApi from '@/api/meetings'
+import * as materialsApi from '@/api/materials'
+import * as minutesApi from '@/api/minutes'
+import * as recordsApi from '@/api/records'
+import * as actionItemsApi from '@/api/actionItems'
+import * as issuesApi from '@/api/issues'
 import { useAuthStore } from '@/stores/auth'
 import { executeConfirmedPush, runSync, type RunSyncContext } from '@/services/localSync/runSync'
 import { hashLocalContent } from '@/services/localSync/hashLocal'
@@ -23,6 +28,8 @@ import {
   moveDirPath,
   pickDirectory,
   queryPermission,
+  readFileAtRelPath,
+  readTextAtRelPath,
   removeDirPath,
   requestPermission,
   resolveConflict as resolveStoredConflict,
@@ -34,10 +41,16 @@ import {
   storeMeetingRoot,
   storeRootHandle,
   writeBlobToPath,
+  writeTextAtRelPath,
   type LocalDirHandle,
   type StoredConflict,
 } from '@/utils/localFileSystem'
-import type { SyncAction, SyncSummary, WorkspaceCategory } from '@/types/localWorkspace'
+import type {
+  SyncAction,
+  SyncBaseline,
+  SyncSummary,
+  WorkspaceCategory,
+} from '@/types/localWorkspace'
 import { minutesToMarkdown } from '@/utils/minutesContent'
 import { categoryOf, categoryNameOf } from '@/utils/meetingCategories'
 
@@ -481,6 +494,8 @@ async function syncNow(meetingId: string, meetingTitle?: string): Promise<SyncSu
           detail: conflict.detail,
           detectedAt: result.summary.finishedAt,
           resolved: false,
+          remoteId: conflict.remoteId,
+          category: conflict.category,
         })
       }
       conflicts.value = await loadConflicts(uid, ctx.meetingId)
@@ -553,27 +568,222 @@ async function probePermission(): Promise<void> {
   }
 }
 
-/** 用户确认后的回写；乐观锁失败（409）会抛给调用方转成冲突展示 */
-async function confirmPush(
+function actionKey(action: SyncAction): string {
+  return `${action.kind}:${action.relPath}`
+}
+
+/** 回写成功后按落盘的真实状态补全基线，避免下一轮又被判成「本地已修改」 */
+async function finalizeBaseline(
   meetingId: string,
-  action: Parameters<typeof executeConfirmedPush>[0]['action'],
-  payload: { file?: File; text?: string; expectedUpdatedAt?: string; expectedVersion?: number },
+  relPath: string,
+  remote: SyncBaseline,
+  content: Blob | string,
+): Promise<void> {
+  const uid = userId.value
+  if (!uid) {
+    return
+  }
+  const hash = await hashLocalContent(content, relPath)
+  const size = typeof content === 'string' ? new Blob([content]).size : content.size
+  await saveBaselineFor(uid, meetingId, {
+    ...remote,
+    localSize: size,
+    localMtime: Date.now(),
+    localHash: hash,
+  })
+}
+
+/** 读取本地条目：文本给正文，二进制给文件对象 */
+async function readLocalEntry(
+  ctx: RunSyncContext,
+  relPath: string,
+): Promise<{ text?: string; file?: File }> {
+  if (isTextPath(relPath)) {
+    return { text: await readTextAtRelPath(ctx.root, ctx.meetingRoot, relPath) }
+  }
+  return { file: await readFileAtRelPath(ctx.root, ctx.meetingRoot, relPath) }
+}
+
+/**
+ * 执行一条「待确认」动作（本地新增导入 / 本地修改回写）。
+ * 走 `client_op_id` 幂等键与乐观锁；成功后补全基线并移出待确认列表。
+ */
+async function pushPending(
+  meetingId: string,
+  action: SyncAction,
   meetingTitle?: string,
 ): Promise<boolean> {
   const ctx = await buildSyncContext(meetingId, meetingTitle)
-  if (!ctx || !userId.value) {
+  const uid = userId.value
+  if (!ctx || !uid) {
     return false
   }
   try {
-    const baseline = await executeConfirmedPush({ ctx, action, ...payload })
-    if (baseline) {
-      await saveBaselineFor(userId.value, ctx.meetingId, baseline)
+    const local = await readLocalEntry(ctx, action.relPath)
+    const payload: {
+      file?: File
+      text?: string
+      expectedUpdatedAt?: string
+      expectedVersion?: number
+    } = { ...local }
+    if (action.kind === 'push-update') {
+      const baselines = await loadBaselines(uid, meetingId)
+      const baseline = baselines.find((item) => item.relPath === action.relPath)
+      if (baseline) {
+        payload.expectedUpdatedAt = baseline.remoteUpdatedAt
+        payload.expectedVersion = baseline.remoteVersion ?? undefined
+      }
     }
+    const next = await executeConfirmedPush({ ctx, action, ...payload })
+    if (!next) {
+      return false
+    }
+    await finalizeBaseline(meetingId, action.relPath, next, local.file ?? local.text ?? '')
+    pendingActions.value = pendingActions.value.filter(
+      (item) => actionKey(item) !== actionKey(action),
+    )
     return true
   } catch (caught) {
-    console.warn('[local-workspace] 回写失败', caught)
+    console.warn('[local-workspace] 待确认动作执行失败', caught)
     return false
   }
+}
+
+function dismissPending(action: SyncAction): void {
+  pendingActions.value = pendingActions.value.filter((item) => actionKey(item) !== actionKey(action))
+}
+
+/** 取远端最新内容与版本号，用于「用服务端覆盖本地」 */
+async function fetchRemoteEntry(
+  meetingId: string,
+  category: WorkspaceCategory,
+  remoteId: string,
+): Promise<{ text?: string; blob?: Blob; updatedAt: string; version: number | null } | null> {
+  if (category === 'material') {
+    const blob = await materialsApi.downloadMaterial(remoteId)
+    const list = await materialsApi.listMaterials(meetingId, { page: 1, page_size: 100 })
+    const item = list.items.find((entry) => entry.material_id === remoteId)
+    return { blob, updatedAt: item?.created_at ?? new Date().toISOString(), version: null }
+  }
+  if (category === 'minutes') {
+    const minutes = await minutesApi.getMinutes(remoteId)
+    return {
+      text: normalizeText(minutesToMarkdown(minutes.content)),
+      updatedAt: minutes.updated_at,
+      version: minutes.version,
+    }
+  }
+  if (category === 'record') {
+    const list = await recordsApi.listRecords(meetingId, { page: 1, page_size: 100 })
+    const item = list.items.find((entry) => entry.record_id === remoteId)
+    return item
+      ? { text: normalizeText(item.content), updatedAt: item.updated_at, version: null }
+      : null
+  }
+  if (category === 'action_item') {
+    const list = await actionItemsApi.listActionItems(meetingId, { page: 1, page_size: 100 })
+    const item = list.items.find((entry) => entry.action_id === remoteId)
+    return item
+      ? { text: normalizeText(item.content), updatedAt: item.updated_at, version: null }
+      : null
+  }
+  if (category === 'issue') {
+    const list = await issuesApi.listIssues(meetingId, { page: 1, page_size: 100 })
+    const item = list.items.find((entry) => entry.issue_id === remoteId)
+    return item
+      ? { text: normalizeText(item.description), updatedAt: item.updated_at, version: null }
+      : null
+  }
+  return null
+}
+
+/** 冲突处理：用服务端版本覆盖本地 */
+async function pullConflict(conflict: StoredConflict): Promise<boolean> {
+  const uid = userId.value
+  if (!connected() || !uid || !conflict.remoteId) {
+    return false
+  }
+  const ctx = await buildSyncContext(conflict.meetingId)
+  if (!ctx) {
+    return false
+  }
+  const category = (conflict.category ?? 'material') as WorkspaceCategory
+  try {
+    const remote = await fetchRemoteEntry(conflict.meetingId, category, conflict.remoteId)
+    if (!remote) {
+      return false
+    }
+    const content: Blob | string = remote.text !== undefined ? remote.text : (remote.blob as Blob)
+    if (remote.text !== undefined) {
+      await writeTextAtRelPath(ctx.root, ctx.meetingRoot, conflict.relPath, remote.text)
+    } else {
+      await writeBlobToPath(ctx.root, ctx.meetingRoot, conflict.relPath, content as Blob)
+    }
+    lastSelfWriteAt = Date.now()
+    await finalizeBaseline(conflict.meetingId, conflict.relPath, {
+      relPath: conflict.relPath,
+      category,
+      remoteId: conflict.remoteId,
+      localSize: 0,
+      localMtime: Date.now(),
+      localHash: null,
+      remoteUpdatedAt: remote.updatedAt,
+      remoteVersion: remote.version,
+      syncedAt: new Date().toISOString(),
+    }, content)
+    await resolveStoredConflict(uid, conflict.conflictId)
+    conflicts.value = conflicts.value.filter((item) => item.conflictId !== conflict.conflictId)
+    return true
+  } catch (caught) {
+    console.warn('[local-workspace] 拉取覆盖失败', caught)
+    return false
+  }
+}
+
+/** 冲突处理：用本地版本覆盖服务端（仅文本类；二进制类不支持回写） */
+async function pushConflict(conflict: StoredConflict, meetingTitle?: string): Promise<boolean> {
+  const uid = userId.value
+  const category = (conflict.category ?? '') as WorkspaceCategory
+  if (!connected() || !uid || !conflict.remoteId || category === 'material' || category === 'audio') {
+    return false
+  }
+  const ctx = await buildSyncContext(conflict.meetingId, meetingTitle)
+  if (!ctx) {
+    return false
+  }
+  try {
+    const baselines = await loadBaselines(uid, conflict.meetingId)
+    const baseline = baselines.find((item) => item.relPath === conflict.relPath)
+    const text = await readTextAtRelPath(ctx.root, ctx.meetingRoot, conflict.relPath)
+    const next = await executeConfirmedPush({
+      ctx,
+      action: {
+        kind: 'push-update',
+        relPath: conflict.relPath,
+        category,
+        remoteId: conflict.remoteId,
+        reason: '用户选择用本地版本覆盖服务端',
+      },
+      text,
+      expectedUpdatedAt: baseline?.remoteUpdatedAt,
+      expectedVersion: baseline?.remoteVersion ?? undefined,
+    })
+    if (!next) {
+      return false
+    }
+    await finalizeBaseline(conflict.meetingId, conflict.relPath, next, text)
+    await resolveStoredConflict(uid, conflict.conflictId)
+    conflicts.value = conflicts.value.filter((item) => item.conflictId !== conflict.conflictId)
+    return true
+  } catch (caught) {
+    console.warn('[local-workspace] 本地覆盖失败', caught)
+    return false
+  }
+}
+
+/** 冲突处理：保留两端，先移除待处理标记（下次改动会重新生成） */
+async function dismissConflict(conflictId: string): Promise<void> {
+  await resolveConflict(conflictId)
 }
 
 /** 用户处理完冲突后移除记录 */
@@ -629,7 +839,11 @@ export function useLocalWorkspace() {
     startWatch,
     stopWatch,
     watchingMeetingId,
-    confirmPush,
+    pushPending,
+    dismissPending,
+    pushConflict,
+    pullConflict,
+    dismissConflict,
     resolveConflict,
     setAutoPull,
     loadMeetingBaselines,

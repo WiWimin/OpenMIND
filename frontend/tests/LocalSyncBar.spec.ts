@@ -15,6 +15,11 @@ const state = vi.hoisted(() => ({
   syncNow: vi.fn(),
   startWatch: vi.fn(),
   stopWatch: vi.fn(),
+  pushPending: vi.fn(),
+  dismissPending: vi.fn(),
+  pushConflict: vi.fn(),
+  pullConflict: vi.fn(),
+  dismissConflict: vi.fn(),
 }))
 
 const supported = vi.hoisted(() => ({ value: true }))
@@ -31,6 +36,11 @@ vi.mock('@/composables/useLocalWorkspace', () => ({
     syncNow: state.syncNow,
     startWatch: state.startWatch,
     stopWatch: state.stopWatch,
+    pushPending: state.pushPending,
+    dismissPending: state.dismissPending,
+    pushConflict: state.pushConflict,
+    pullConflict: state.pullConflict,
+    dismissConflict: state.dismissConflict,
   }),
 }))
 
@@ -126,5 +136,101 @@ describe('LocalSyncBar', () => {
     await flushPromises()
     wrapper.unmount()
     expect(state.stopWatch).toHaveBeenCalled()
+  })
+
+  it('展开待确认队列后可按条目导入到会议', async () => {
+    state.status = ref('connected')
+    state.pendingActions = ref([
+      {
+        kind: 'push-create',
+        relPath: '资料/周报.pdf',
+        category: 'material',
+        remoteId: null,
+        reason: '本地新增文件，可导入为会议资料',
+      },
+    ])
+    state.pushPending.mockResolvedValue(true)
+    const wrapper = mountBar()
+    await flushPromises()
+    await wrapper.get('.sync-queue__toggle').trigger('click')
+
+    expect(wrapper.text()).toContain('本地新增')
+    expect(wrapper.text()).toContain('资料/周报.pdf')
+
+    const importButton = wrapper
+      .findAll('button')
+      .find((button) => button.text().includes('导入到会议'))
+    expect(importButton).toBeTruthy()
+    await importButton!.trigger('click')
+    await flushPromises()
+    expect(state.pushPending).toHaveBeenCalledWith(
+      'mtg_1',
+      expect.objectContaining({ relPath: '资料/周报.pdf' }),
+      '项目周会',
+    )
+  })
+
+  it('冲突可用服务端覆盖，二进制文件不允许本地覆盖', async () => {
+    state.status = ref('connected')
+    state.conflicts = ref([
+      {
+        conflictId: 'cf_pdf',
+        meetingId: 'mtg_1',
+        relPath: '资料/纲要.pdf',
+        kind: 'same-name',
+        detail: '同名文件内容不一致',
+        detectedAt: '',
+        resolved: false,
+        remoteId: 'mat_1',
+        category: 'material',
+      },
+    ])
+    state.pullConflict.mockResolvedValue(true)
+    const wrapper = mountBar()
+    await flushPromises()
+    await wrapper.get('.sync-queue__toggle').trigger('click')
+
+    const pullButton = wrapper
+      .findAll('button')
+      .find((button) => button.text().includes('用服务端覆盖'))
+    expect(pullButton).toBeTruthy()
+    await pullButton!.trigger('click')
+    await flushPromises()
+    expect(state.pullConflict).toHaveBeenCalledWith(
+      expect.objectContaining({ conflictId: 'cf_pdf' }),
+    )
+
+    const pushButton = wrapper
+      .findAll('button')
+      .find((button) => button.text().includes('用本地覆盖'))
+    expect(pushButton!.attributes('disabled')).toBeDefined()
+  })
+
+  it('保留两端会移除冲突标记', async () => {
+    state.status = ref('connected')
+    state.conflicts = ref([
+      {
+        conflictId: 'cf_md',
+        meetingId: 'mtg_1',
+        relPath: '纪要/项目周会.md',
+        kind: 'both-modified',
+        detail: '两端都改过',
+        detectedAt: '',
+        resolved: false,
+        remoteId: 'min_1',
+        category: 'minutes',
+      },
+    ])
+    state.dismissConflict.mockResolvedValue(undefined)
+    const wrapper = mountBar()
+    await flushPromises()
+    await wrapper.get('.sync-queue__toggle').trigger('click')
+
+    const keepButton = wrapper
+      .findAll('button')
+      .find((button) => button.text().includes('保留两端'))
+    await keepButton!.trigger('click')
+    await flushPromises()
+    expect(state.dismissConflict).toHaveBeenCalledWith('cf_md')
   })
 })
