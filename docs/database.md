@@ -592,11 +592,13 @@ AI（LLM）调用的元数据审计（`ai-design.md 3.11`；迁移 `0025_ai_call
 采用**受控级联**，由业务服务在事务中显式执行，不依赖隐式数据库行为。
 
 - **删除会议**：
-  - 若存在**已转换行动项**（`action_items.status = converted`）或**引用该会议的个人任务**（`personal_tasks.meeting_id`），**禁止删除**，业务层返回 `409 BUSINESS_RULE_VIOLATION`。
-  - 否则在事务中删除该会议的材料、分块、记录、准备稿、纪要、行动项与问题。
+  - 若存在**未完成的个人任务**（`personal_tasks.meeting_id` 指向该会议且 `status ∈ {todo, in_progress}`），**禁止删除**，业务层返回 `409 BUSINESS_RULE_VIOLATION`（`details.reason = meeting_has_active_personal_tasks`）。已取消（`cancelled`）与已完成（`completed`）任务不阻塞删除。
+  - 删除前先释放任务（`task.action_id` 引用待删行动项，必须先行处理）：`cancelled` 任务物理删除；`completed` 任务保留，`meeting_id`、`action_id` 置空，成为无会议归属的历史任务。
+  - 随后在事务中删除该会议的材料、分块、记录、准备稿、纪要、行动项与问题。
 - 删除材料：删除文件对象、`document_chunks` 与向量；`meeting_records.source_material_id` 引用该材料时置空，不删除原始记录。
 - 删除记录：若被行动项（`source_record_id`）或问题（`source_record_id`）引用，返回 `409 BUSINESS_RULE_VIOLATION`，避免来源失去可追溯性。
-- 删除行动项：已转换为任务的不允许直接删除（应取消状态或保留关联），避免任务失去来源。
+- 删除行动项：已转换为任务的不允许直接删除（应取消任务或保留关联），避免任务失去来源。
+- 取消任务：若任务由行动项转换而来，来源行动项从 `converted` 退回 `confirmed`，`personal_tasks.action_id` 置空（释放唯一约束），行动项恢复可删除/可再次转任务。
 - 用户删除：MVP 不提供。
 - 文件存储不支持事务时，须设计失败补偿/清理机制。
 

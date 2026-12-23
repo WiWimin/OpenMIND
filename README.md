@@ -251,12 +251,13 @@ OpenMIND/
 - [AI 输出与 Prompt 评测](docs/test-reports/ai-output-prompt-optimization.md) · [AI 问答 UX 实测](docs/test-reports/ai-chat-ux-optimization.md)
 - [RAG 评测](docs/test-reports/rag-eval-report.md) · [BYOK 审计](docs/test-reports/byok-audit-report.md) · [集成验收](docs/test-reports/integration-acceptance-report.md)
 - [本地文件夹同步人工验收清单](docs/test-reports/local-workspace-sync-acceptance.md) — 会议管理页绑定、待确认导入/回写、冲突处理与权限恢复
-- [文档勘误清单](docs/test-reports/doc-errata-2026-12.md) — 参赛文档与代码实现的事实核对记录
+- [文档勘误清单](docs/test-reports/doc-errata-2026-12.md) — 参赛文档与代码实现的事实核对记录（2.2 版）；[最新一版](docs/test-reports/doc-errata-2026-12-23.md)核对 2.3 版与 v1.0.3 基线
+- [会议模拟与纪要评测](docs/test-reports/demo-meeting-simulation-2026-12-21.md) — 10 场语料的导入、生成与人工评分记录
 - [仓库历史遗留清理审计](docs/test-reports/repo-cleanup-audit-2026-12.md) — 2026-12-19 清理范围与保留依据
 
 **交付文档**
 
-- 技术文档 [2.3](docs/OpenMIND-技术文档2.3.docx) · 作品介绍文档 [2.2](docs/OpenMIND-作品介绍文档2.2.docx) · [v1.0.2 发布说明](docs/release-notes-v1.0.2.md) · [v1.0.0 发布说明](docs/release-notes-v1.0.0.md)
+- 技术文档 [2.3](docs/OpenMIND-技术文档2.3.docx) · 作品介绍文档 [2.3](docs/OpenMIND-作品介绍文档2.3.docx) · [v1.0.3 发布说明](docs/release-notes-v1.0.3.md) · [v1.0.2 发布说明](docs/release-notes-v1.0.2.md) · [v1.0.0 发布说明](docs/release-notes-v1.0.0.md)
 - 历史版本统一在 [`docs/archive/`](docs/archive/README.md)：技术文档 5.0 / 8.4、5.0 期评审与日志。**评审只看上面两份现行稿。**
 
 ## 10. 已知边界

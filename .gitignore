@@ -65,6 +65,9 @@ htmlcov/
 # Logs
 *.log
 
+# Local screen-recording evidence (keep the scripts/subtitles, not raw video)
+docs/assets/*.mp4
+
 # Test runtime storage / local artifacts
 tests/storage-test/
 frontend/e2e-artifacts/
@@ -72,6 +75,8 @@ backend/.pytest-out.txt
 
 # Generated meeting test corpus (keep the generator + 可读文本，丢弃二进制产物)
 # 重建：cd tests/fixtures/meetings/build && python main.py
+tests/fixtures/meetings.zip
+tests/fixtures/meetings/_upload/
 tests/fixtures/meetings/*/audio/*.wav
 tests/fixtures/meetings/*/audio/*.mp3
 tests/fixtures/meetings/*/materials/*.docx

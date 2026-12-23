@@ -32,7 +32,7 @@ def create_app() -> FastAPI:
             # 关闭池化的模型 HTTP 客户端（同步 + 异步），释放 keep-alive 连接
             await aclose_ai_clients()
 
-    app = FastAPI(title=settings.app_name, version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title=settings.app_name, version="1.0.3", lifespan=lifespan)
 
     # 注册顺序 = 由内到外（Starlette 后注册者在最外层）：
     #   UploadGuard → RateLimit → CatchAll → CORS（最外层）
