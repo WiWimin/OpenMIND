@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.core.exceptions import AppError, resource_not_found
 from app.models.task import PersonalTask
-from app.repositories import meeting_repository, task_repository
+from app.repositories import action_item_repository, meeting_repository, task_repository
 from app.schemas.task import TaskPriority, TaskStatus, TaskUpdate
 from app.utils.ids import new_id
 from app.utils.pagination import paginate_by
@@ -15,6 +15,10 @@ _TODO = "todo"
 _IN_PROGRESS = "in_progress"
 _COMPLETED = "completed"
 _CANCELLED = "cancelled"
+
+# 行动项状态（与 action_item_service 保持一致）
+_CONFIRMED = "confirmed"
+_CONVERTED = "converted"
 
 _ALLOWED_TRANSITIONS: dict[str, set[str]] = {
     _TODO: {_IN_PROGRESS, _COMPLETED, _CANCELLED},
@@ -101,6 +105,21 @@ def update_task(
     return task_repository.update(db, task)
 
 
+def _release_source_action_item(db: Session, task: PersonalTask) -> None:
+    """取消任务时把来源行动项退回「已确认」，并解除一对一占用。
+
+    ``personal_tasks.action_id`` 是唯一外键，只改行动项状态而不解除关联，
+    再次「转为任务」会命中这条已取消任务而无法新建，形成死结。
+    """
+    if not task.action_id:
+        return
+    item = action_item_repository.get_owned(db, task.action_id, task.user_id)
+    if item is not None and item.status == _CONVERTED:
+        item.status = _CONFIRMED
+        action_item_repository.update(db, item)
+    task.action_id = None
+
+
 def cancel_task(db: Session, task_id: str, user_id: str) -> PersonalTask:
     task = get_owned_task(db, task_id, user_id)
     if task.status == _CANCELLED:
@@ -108,4 +127,5 @@ def cancel_task(db: Session, task_id: str, user_id: str) -> PersonalTask:
     if task.status == _COMPLETED:
         raise AppError("BUSINESS_RULE_VIOLATION", "已完成任务不可取消", http_status=409)
     task.status = _CANCELLED
+    _release_source_action_item(db, task)
     return task_repository.update(db, task)

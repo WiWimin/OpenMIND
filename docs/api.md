@@ -1351,6 +1351,7 @@ AI 提取默认 `pending_confirmation`，不得自动转任务。
 - 列表查询参数：`page`、`page_size`、`status`（MVP）；`keyword`、`due_before`、`due_after` 为后续增强。
 - 编辑可更新 `title`、`due_date`、`status`、`priority`（后端校验状态流转，非法流转返回 `409 BUSINESS_RULE_VIOLATION`）。
 - 取消：幂等成功，返回 `status = cancelled`；已完成任务不可取消（`409`）。
+- 由行动项转换而来的任务被取消时，来源行动项同步退回 `confirmed`（可重新转任务或删除），任务的 `action_id` 置空以释放唯一约束。
 
 ## 七、未解决问题（M09，A）
 

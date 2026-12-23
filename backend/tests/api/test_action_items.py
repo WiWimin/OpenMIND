@@ -210,6 +210,53 @@ def test_delete_converted_action_conflict(client: TestClient, fake_extract: None
     assert response.status_code == 409
 
 
+def test_cancel_task_reopens_action_item(client: TestClient, fake_extract: None) -> None:
+    """取消任务 → 行动项退回已确认、占用解除，可再次转任务。"""
+    headers = _auth(client)
+    meeting = _meeting(client, headers)
+    action = _extract(client, headers, meeting["meeting_id"])[0]
+    action_url = f"/api/v1/action-items/{action['action_id']}"
+    client.post(f"{action_url}/confirm", headers=headers)
+    task = client.post(
+        f"{action_url}/convert-to-task", json={"title": "任务"}, headers=headers
+    ).json()["data"]
+
+    cancelled = client.post(f"/api/v1/tasks/{task['task_id']}/cancel", headers=headers)
+    assert cancelled.status_code == 200
+    assert cancelled.json()["data"]["status"] == "cancelled"
+    assert cancelled.json()["data"]["action_id"] is None
+
+    item = client.get(action_url, headers=headers).json()["data"]
+    assert item["status"] == "confirmed"
+
+    # 唯一外键已释放，可再次转任务并生成新任务
+    again = client.post(
+        f"{action_url}/convert-to-task", json={"title": "任务2"}, headers=headers
+    )
+    assert again.status_code == 201
+    assert again.json()["data"]["task_id"] != task["task_id"]
+    assert again.json()["data"]["title"] == "任务2"
+
+
+def test_cancel_task_allows_deleting_action_item(
+    client: TestClient, fake_extract: None
+) -> None:
+    headers = _auth(client)
+    meeting = _meeting(client, headers)
+    action = _extract(client, headers, meeting["meeting_id"])[0]
+    action_url = f"/api/v1/action-items/{action['action_id']}"
+    client.post(f"{action_url}/confirm", headers=headers)
+    task = client.post(
+        f"{action_url}/convert-to-task", json={"title": "任务"}, headers=headers
+    ).json()["data"]
+
+    client.post(f"/api/v1/tasks/{task['task_id']}/cancel", headers=headers)
+    deleted = client.delete(action_url, headers=headers)
+
+    assert deleted.status_code == 200
+    assert client.get(action_url, headers=headers).status_code == 404
+
+
 def test_extract_discards_unknown_source_record(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
